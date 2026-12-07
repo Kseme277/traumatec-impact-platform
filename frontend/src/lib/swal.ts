@@ -88,3 +88,38 @@ export function showError(title: string, text?: string) {
     confirmButtonText: "Fermer",
   });
 }
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/** Modale « informations manquantes » : liste des champs + action pour les compléter. */
+export function showMissingInfo(options: {
+  title: string;
+  description?: string;
+  items: string[];
+  confirmText: string;
+  cancelText: string;
+}) {
+  const list = options.items
+    .map((item) => `<li style="margin:4px 0">${escapeHtml(item)}</li>`)
+    .join("");
+  return Swal.fire({
+    title: options.title,
+    icon: "warning",
+    html:
+      (options.description
+        ? `<p style="margin:0 0 12px;color:#667085">${escapeHtml(options.description)}</p>`
+        : "") + `<ul style="text-align:left;margin:0 auto;max-width:420px;padding-left:20px;list-style:disc">${list}</ul>`,
+    showCancelButton: true,
+    confirmButtonColor: brandColor,
+    cancelButtonColor: "#667085",
+    confirmButtonText: options.confirmText,
+    cancelButtonText: options.cancelText,
+    reverseButtons: true,
+  });
+}

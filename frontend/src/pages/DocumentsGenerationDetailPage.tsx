@@ -66,7 +66,7 @@ import GenerationLogPanel from "../features/documents/GenerationLogPanel";
 import type { GenerationJob } from "../features/documents/types";
 import { jobStatusColor, jobStatusLabel } from "../features/documents/types";
 import { useTranslation } from "../i18n/useTranslation";
-import { confirmAction, showError, showSuccess } from "../lib/swal";
+import { confirmAction, showError, showMissingInfo, showSuccess } from "../lib/swal";
 import PackageFileRemarksPanel from "../features/documents/PackageFileRemarksPanel";
 import { isEventPackageApproved } from "../features/documents/eventWorkflowUi";
 import { getCentralRejectComment, getRemarksJob } from "../features/documents/workflowRemarks";
@@ -402,7 +402,14 @@ export default function DocumentsGenerationDetailPage() {
     const eventForReadiness = eventDetail ?? selectedEvent;
     const issues = validateEventForGeneration(eventForReadiness, t);
     if (issues.length > 0) {
-      await showError(t("events.readinessTitle"), issues.join("\n"));
+      const answer = await showMissingInfo({
+        title: t("events.readinessTitle"),
+        description: t("events.readinessModalHint"),
+        items: issues,
+        confirmText: t("events.editEventLink"),
+        cancelText: t("events.completeLater"),
+      });
+      if (answer.isConfirmed) navigate(`/evenements/${selectedEvent.id}/modifier`);
       return;
     }
 
@@ -655,15 +662,6 @@ export default function DocumentsGenerationDetailPage() {
                 ) : null}
               </div>
 
-            {selectedIsGeneratable && needsEventData && (
-              <HelpTipAlert
-                variant="warning"
-                title={t("events.readinessTitle")}
-                message={`${t("events.readinessDesc")} ${readinessIssues.join(" · ")}`}
-                linkHref={`/evenements/${selectedEvent.id}/modifier`}
-                linkText={t("events.editEventLink")}
-              />
-            )}
 
             {hasCompletedPackage(history) && latestPackageWorkflow ? (
               <HelpTipAlert
@@ -793,7 +791,6 @@ export default function DocumentsGenerationDetailPage() {
                   !canGenerate ||
                   !selectedEvent ||
                   !selectedIsGeneratable ||
-                  needsEventData ||
                   (showThemePanel && needsTheme)
                 }
                 onClick={() => void handleGenerate()}
