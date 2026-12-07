@@ -1,54 +1,62 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router";
-import { useEffect } from "react";
-import NotFound from "./pages/OtherPage/NotFound";
-import UserProfiles from "./pages/UserProfiles";
-import Videos from "./pages/UiElements/Videos";
-import Images from "./pages/UiElements/Images";
-import Alerts from "./pages/UiElements/Alerts";
-import Badges from "./pages/UiElements/Badges";
-import Avatars from "./pages/UiElements/Avatars";
-import Buttons from "./pages/UiElements/Buttons";
-import LineChart from "./pages/Charts/LineChart";
-import BarChart from "./pages/Charts/BarChart";
-import Calendar from "./pages/Calendar";
-import BasicTables from "./pages/Tables/BasicTables";
-import FormElements from "./pages/Forms/FormElements";
-import Blank from "./pages/Blank";
+import { lazy, Suspense, useEffect } from "react";
+const NotFound = lazy(() => import("./pages/OtherPage/NotFound"));
+const UserProfiles = lazy(() => import("./pages/UserProfiles"));
+const Videos = lazy(() => import("./pages/UiElements/Videos"));
+const Images = lazy(() => import("./pages/UiElements/Images"));
+const Alerts = lazy(() => import("./pages/UiElements/Alerts"));
+const Badges = lazy(() => import("./pages/UiElements/Badges"));
+const Avatars = lazy(() => import("./pages/UiElements/Avatars"));
+const Buttons = lazy(() => import("./pages/UiElements/Buttons"));
+const LineChart = lazy(() => import("./pages/Charts/LineChart"));
+const BarChart = lazy(() => import("./pages/Charts/BarChart"));
+const Calendar = lazy(() => import("./pages/Calendar"));
+const BasicTables = lazy(() => import("./pages/Tables/BasicTables"));
+const FormElements = lazy(() => import("./pages/Forms/FormElements"));
+const Blank = lazy(() => import("./pages/Blank"));
 import AppLayout from "./layout/AppLayout";
 import { ScrollToTop } from "./components/common/ScrollToTop";
-import Home from "./pages/Dashboard/Home";
-import EvenementsPage from "./pages/EvenementsPage";
-import EvenementDetailPage from "./pages/EvenementDetailPage";
-import EvenementCreatePage from "./pages/EvenementCreatePage";
-import EvenementEditPage from "./pages/EvenementEditPage";
-import CertificatesPage from "./pages/CertificatesPage";
-import EventParticipantsPage from "./pages/EventParticipantsPage";
-import ParticipantDetailPage from "./pages/ParticipantDetailPage";
+const Home = lazy(() => import("./pages/Dashboard/Home"));
+const EvenementsPage = lazy(() => import("./pages/EvenementsPage"));
+const EvenementDetailPage = lazy(() => import("./pages/EvenementDetailPage"));
+const EvenementCreatePage = lazy(() => import("./pages/EvenementCreatePage"));
+const EvenementEditPage = lazy(() => import("./pages/EvenementEditPage"));
+const CertificatesPage = lazy(() => import("./pages/CertificatesPage"));
+const EventParticipantsPage = lazy(() => import("./pages/EventParticipantsPage"));
+const ParticipantDetailPage = lazy(() => import("./pages/ParticipantDetailPage"));
 import ProtectedRoute from "./features/auth/ProtectedRoute";
 import SignIn from "./pages/AuthPages/SignIn";
-import ResetPassword from "./pages/AuthPages/ResetPassword";
-import AcceptInvitation from "./pages/AuthPages/AcceptInvitation";
-import SsoCallback from "./pages/AuthPages/SsoCallback";
-import UtilisateursListPage from "./pages/admin/UtilisateursListPage";
-import UtilisateurCreatePage from "./pages/admin/UtilisateurCreatePage";
-import UtilisateurDetailPage from "./pages/admin/UtilisateurDetailPage";
-import AuditPage from "./pages/admin/AuditPage";
-import ParametresStockagePage from "./pages/admin/ParametresStockagePage";
-import ParametresGuideHubPage from "./pages/admin/ParametresGuideHubPage";
-import ProfilMotDePassePage from "./pages/ProfilMotDePassePage";
-import DocumentsTemplatesPage from "./pages/DocumentsTemplatesPage";
-import DocumentsGenerationPage from "./pages/DocumentsGenerationPage";
-import DocumentsGenerationDetailPage from "./pages/DocumentsGenerationDetailPage";
-import GuidesAdminHandoffGate from "./pages/GuidesAdminHandoffGate";
-import NotificationsPage from "./pages/NotificationsPage";
-import WorkflowControlePage from "./pages/WorkflowControlePage";
-import WorkflowControleDetailPage from "./pages/WorkflowControleDetailPage";
-import WorkflowValidationPage from "./pages/WorkflowValidationPage";
-import WorkflowValidationDetailPage from "./pages/WorkflowValidationDetailPage";
-import UtilisateursRoutePage from "./pages/UtilisateursRoutePage";
-import ReferentielsAdminPage from "./pages/admin/ReferentielsAdminPage";
-import PackageCatalogAdminPage from "./pages/admin/PackageCatalogAdminPage";
-import PredictionsPage from "./pages/PredictionsPage";
+const ResetPassword = lazy(() => import("./pages/AuthPages/ResetPassword"));
+const AcceptInvitation = lazy(() => import("./pages/AuthPages/AcceptInvitation"));
+const SsoCallback = lazy(() => import("./pages/AuthPages/SsoCallback"));
+const UtilisateursListPage = lazy(() => import("./pages/admin/UtilisateursListPage"));
+const UtilisateurCreatePage = lazy(() => import("./pages/admin/UtilisateurCreatePage"));
+const UtilisateurDetailPage = lazy(() => import("./pages/admin/UtilisateurDetailPage"));
+const AuditPage = lazy(() => import("./pages/admin/AuditPage"));
+const ParametresStockagePage = lazy(() => import("./pages/admin/ParametresStockagePage"));
+const ParametresGuideHubPage = lazy(() => import("./pages/admin/ParametresGuideHubPage"));
+const ProfilMotDePassePage = lazy(() => import("./pages/ProfilMotDePassePage"));
+const DocumentsTemplatesPage = lazy(() => import("./pages/DocumentsTemplatesPage"));
+const DocumentsGenerationPage = lazy(() => import("./pages/DocumentsGenerationPage"));
+const DocumentsGenerationDetailPage = lazy(() => import("./pages/DocumentsGenerationDetailPage"));
+const GuidesAdminHandoffGate = lazy(() => import("./pages/GuidesAdminHandoffGate"));
+const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
+const WorkflowControlePage = lazy(() => import("./pages/WorkflowControlePage"));
+const WorkflowControleDetailPage = lazy(() => import("./pages/WorkflowControleDetailPage"));
+const WorkflowValidationPage = lazy(() => import("./pages/WorkflowValidationPage"));
+const WorkflowValidationDetailPage = lazy(() => import("./pages/WorkflowValidationDetailPage"));
+const UtilisateursRoutePage = lazy(() => import("./pages/UtilisateursRoutePage"));
+const ReferentielsAdminPage = lazy(() => import("./pages/admin/ReferentielsAdminPage"));
+const PackageCatalogAdminPage = lazy(() => import("./pages/admin/PackageCatalogAdminPage"));
+const PredictionsPage = lazy(() => import("./pages/PredictionsPage"));
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
+      <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-500 border-t-transparent" />
+    </div>
+  );
+}
 
 function GuideHubProxyRedirect({ target }: { target: string }) {
   useEffect(() => {
@@ -61,6 +69,7 @@ export default function App() {
   return (
     <Router>
       <ScrollToTop />
+      <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route index path="/" element={<SignIn />} />
         <Route path="/signin" element={<Navigate to="/" replace />} />
@@ -137,6 +146,7 @@ export default function App() {
 
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
     </Router>
   );
 }

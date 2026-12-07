@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { City, Country } from "country-state-city";
+import Country from "country-state-city/lib/country";
 import Label from "./Label";
 import Select from "./Select";
 import Input from "./input/InputField";
@@ -51,11 +51,35 @@ export default function GeoLocationSelect({
     setCountryCode(match?.isoCode ?? "");
   }, [country]);
 
-  const cities = useMemo(() => {
-    if (!countryCode) return [];
-    const list = City.getCitiesOfCountry(countryCode) ?? [];
-    const names = [...new Set(list.map((c) => c.name))].sort((a, b) => a.localeCompare(b, "fr"));
-    return names.map((name) => ({ value: name, label: name }));
+  // La base des villes (~8 Mo) n'est chargée qu'à la sélection d'un pays.
+  const [cities, setCities] = useState<{ value: string; label: string }[]>([]);
+  const [citiesLoading, setCitiesLoading] = useState(false);
+
+  useEffect(() => {
+    if (!countryCode) {
+      setCities([]);
+      return;
+    }
+    let cancelled = false;
+    setCitiesLoading(true);
+    void import("country-state-city/lib/city")
+      .then(({ default: City }) => {
+        if (cancelled) return;
+        const list = City.getCitiesOfCountry(countryCode) ?? [];
+        const names = [...new Set(list.map((c) => c.name))].sort((a, b) =>
+          a.localeCompare(b, "fr"),
+        );
+        setCities(names.map((name) => ({ value: name, label: name })));
+      })
+      .catch(() => {
+        if (!cancelled) setCities([]);
+      })
+      .finally(() => {
+        if (!cancelled) setCitiesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [countryCode]);
 
   const cityOptions = useMemo(() => {
@@ -66,7 +90,7 @@ export default function GeoLocationSelect({
     return base;
   }, [cities, city]);
 
-  const useCityInput = Boolean(countryCode && cities.length === 0);
+  const useCityInput = Boolean(countryCode && !citiesLoading && cities.length === 0);
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -109,7 +133,7 @@ export default function GeoLocationSelect({
             options={cityOptions}
             value={city}
             onChange={(name) => onChange({ country, region, city: name })}
-            disabled={disabled || !countryCode}
+            disabled={disabled || !countryCode || citiesLoading}
           />
         )}
       </div>

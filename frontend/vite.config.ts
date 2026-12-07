@@ -118,7 +118,25 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/[\\/](react|react-dom|react-router|scheduler)[\\/]/.test(id)) return "vendor-react";
+          if (id.includes("@clerk")) return "vendor-clerk";
+          if (id.includes("apexcharts")) return "vendor-charts";
+          if (id.includes("@fullcalendar")) return "vendor-calendar";
+          if (id.includes("jvectormap")) return "vendor-map";
+          if (id.includes("sweetalert2")) return "vendor-swal";
+          if (id.includes("country-state-city") && id.includes("city.json")) return "vendor-cities";
+          return undefined;
+        },
+      },
+    },
+  },
   optimizeDeps: {
-    include: ["country-state-city"],
+    include: ["country-state-city/lib/country"],
   },
 });
