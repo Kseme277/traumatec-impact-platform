@@ -25,7 +25,7 @@ class EmailService:
         nom: str,
         invitation_url: str,
     ) -> None:
-        subject = "Invitation — Traumatec Impact Platform"
+        subject = "Invitation — Processing Support Platform"
         html = render_invitation_email(
             settings=self._settings,
             prenom=prenom,
@@ -35,7 +35,7 @@ class EmailService:
         await self._send(to_email=to_email, subject=subject, html=html)
 
     async def send_password_reset_code(self, *, to_email: str, code: str) -> None:
-        subject = "Code de réinitialisation — Traumatec Impact Platform"
+        subject = "Code de réinitialisation — Processing Support Platform"
         html = render_password_reset_email(settings=self._settings, code=code)
         await self._send(to_email=to_email, subject=subject, html=html)
 
@@ -53,7 +53,7 @@ class EmailService:
             return
 
         if html_body:
-            await self._send(to_email=to_email, subject=subject or "Traumatec Impact Platform", html=html_body)
+            await self._send(to_email=to_email, subject=subject or "Processing Support Platform", html=html_body)
             return
 
         if otp_code:

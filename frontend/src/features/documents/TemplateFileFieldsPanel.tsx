@@ -67,7 +67,7 @@ export default function TemplateFileFieldsPanel({ template }: TemplateFileFields
             <TableBody>
               {fields.slice(0, 24).map((field, index) => (
                 <TableRow key={`${field.sample}-${index}`}>
-                  <TableCell className="max-w-[180px] truncate px-2 py-1.5 text-xs" title={field.sample}>
+                  <TableCell className="max-w-[180px] truncate px-2 py-1.5 text-xs" >
                     {field.sample ?? "—"}
                   </TableCell>
                   <TableCell className="px-2 py-1.5 text-xs font-medium text-brand-700 dark:text-brand-300">

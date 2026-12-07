@@ -132,7 +132,7 @@ PackageTemplate -[hidden]right- JeuCertificats
 Utilisateur -[hidden]down- ImportAnnuel
 Evenement -[hidden]down- CategorieActivite
 
-Utilisateur "1" -down-> "0..*" Role : possède
+Utilisateur "1" -down-> "1..*" Role : possède
 Utilisateur "1" -down-> "0..*" Notification : reçoit
 Utilisateur "1" -down-> "0..*" Evenement : organise
 ImportAnnuel "1" -down-> "0..*" Evenement : alimente

@@ -19,7 +19,7 @@ class Settings(BaseServiceSettings):
     clerk_webhook_secret: str = ""
 
     app_public_url: str = "http://localhost:5173"
-    app_name: str = "Traumatec Impact Platform"
+    app_name: str = "Processing Support Platform"
 
     smtp_enabled: bool = False
     invitation_smtp_fallback: bool = True
@@ -27,7 +27,7 @@ class Settings(BaseServiceSettings):
     smtp_port: int = 1025
     smtp_use_tls: bool = False
     smtp_from_email: str = "noreply@traumatec.org"
-    smtp_from_name: str = "Traumatec Impact Platform"
+    smtp_from_name: str = "Processing Support Platform"
 
     # Admin par défaut — créé au démarrage si absent en base
     bootstrap_admin_email: str = ""

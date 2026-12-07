@@ -118,10 +118,10 @@ export const FALLBACK_PACKAGE_TYPES: EventPackageTypeCatalog = {
 export function mergePackageCatalog(
   api: Partial<EventPackageTypeCatalog> | PackageCatalogApiResponse,
 ): EventPackageTypeCatalog {
-  const types =
-    "types" in api && api.types ? api.types : (api as Partial<EventPackageTypeCatalog>);
-  const apiCategoryCodes =
-    "categories" in api && api.categories ? api.categories.map((item) => item.code) : [];
+  const asCatalog = api as Partial<PackageCatalogApiResponse>;
+  const types: Partial<EventPackageTypeCatalog> =
+    asCatalog.types ?? (api as Partial<EventPackageTypeCatalog>);
+  const apiCategoryCodes = asCatalog.categories ? asCatalog.categories.map((item) => item.code) : [];
   const kindSet = new Set<string>([
     ...DEFAULT_ACTIVITY_KINDS,
     ...apiCategoryCodes,
@@ -147,7 +147,7 @@ export function activityKindsFromCatalog(
 ): ActivityKind[] {
   if ("categories" in catalog && catalog.categories?.length) {
     return [...catalog.categories]
-      .sort((a, b) => a.sort_order - b.sort_order || a.label.localeCompare(b.label))
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.label.localeCompare(b.label))
       .map((item) => item.code);
   }
   return activityKindsFromTypes(catalog as EventPackageTypeCatalog);
@@ -211,7 +211,7 @@ export function eventPackageTypeCode(event: {
 /** Filtre type de paquet : code inféré, sinon thème catalogue. */
 export function eventMatchesPackageType(
   event: {
-    inferred_package?: { package_type?: string; preparation_theme?: string } | null;
+    inferred_package?: { package_type?: string; preparation_theme?: string | null } | null;
     preparation_theme?: string | null;
   },
   packageTypeCode: string,

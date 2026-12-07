@@ -437,7 +437,7 @@ def build_participant_import_template_xlsx() -> bytes:
 
     style_import_workbook(
         ws,
-        title="TIP — Modèle import participants / certificats",
+        title="PSP — Modèle import participants / certificats",
         subtitle="Remplissez une ligne par personne · Téléchargez depuis Certificats → Modèle import · Puis importez sur l'événement",
         headers=headers,
         example_rows=[example, example2],

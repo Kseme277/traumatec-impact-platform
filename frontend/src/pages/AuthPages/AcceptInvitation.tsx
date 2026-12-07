@@ -6,8 +6,8 @@ export default function AcceptInvitation() {
   return (
     <>
       <PageMeta
-        title="Activer mon compte | Traumatec Impact Platform"
-        description="Activez votre compte invité Traumatec Impact Platform et définissez votre mot de passe."
+        title="Activer mon compte | Processing Support Platform"
+        description="Activez votre compte invité Processing Support Platform et définissez votre mot de passe."
       />
       <AuthLayout>
         <AcceptInvitationForm />

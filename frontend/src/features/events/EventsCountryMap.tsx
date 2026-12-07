@@ -75,7 +75,7 @@ export default function EventsCountryMap({ byCountry, isLoading = false }: Event
               hover: { fillOpacity: 0.8, fill: "#465fff" },
             }}
             markerStyle={{
-              initial: { fill: "#465FFF", r: 5 },
+              initial: { fill: "#465FFF", r: 5 } as Record<string, string | number>,
             }}
           />
         </div>

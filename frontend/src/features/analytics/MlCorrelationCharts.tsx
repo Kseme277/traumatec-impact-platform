@@ -220,13 +220,13 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
       t("analytics.predictedParticipants"),
       t("analytics.corrRealParticipants"),
     ];
-    return {
+    const options = {
       ...baseChart,
       chart: { ...baseChart.chart, type: "heatmap" },
       dataLabels: {
         enabled: true,
         style: { colors: [chartPrimaryTextColor(isDark)] },
-        formatter: (val) => (val === null || val === undefined ? "—" : Number(val).toFixed(2)),
+        formatter: (val: number | null | undefined) => (val === null || val === undefined ? "—" : Number(val).toFixed(2)),
       },
       plotOptions: {
         heatmap: {
@@ -243,6 +243,7 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
       xaxis: { categories: labels },
       yaxis: { categories: labels },
     };
+    return options as unknown as ApexOptions;
   }, [baseChart, isDark, t]);
 
   const heatmapSeries = useMemo(() => {

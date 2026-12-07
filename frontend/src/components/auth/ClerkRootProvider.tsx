@@ -40,8 +40,8 @@ export default function ClerkRootProvider({ publishableKey, children }: ClerkRoo
 
   return (
     <ClerkProvider
+      {...({ domain } as Record<string, unknown>)}
       publishableKey={publishableKey}
-      domain={domain}
       proxyUrl={proxyUrl}
       afterSignOutUrl="/"
       signInFallbackRedirectUrl="/"

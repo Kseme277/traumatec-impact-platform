@@ -72,7 +72,6 @@ export default function TipAnimatedLogo({
   layout,
   iconOnly = false,
   showWordmark = true,
-  showPlatformName = false,
   showSlogan = false,
   animate = true,
   title,
@@ -80,7 +79,7 @@ export default function TipAnimatedLogo({
   const { t } = useTranslation();
   const config = SIZE_CONFIG[size];
   const label = title ?? t("common.appName");
-  const brandName = showPlatformName ? "Traumatec" : label;
+  const brandName = label;
   const resolvedLayout = layout ?? (showSlogan ? "stack" : "row");
   const variantClass = variant === "onDark" ? "tip-logo--on-dark" : "tip-logo--default";
   const showBrand = !iconOnly && showWordmark;

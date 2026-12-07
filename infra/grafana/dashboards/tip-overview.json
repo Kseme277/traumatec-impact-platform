@@ -655,7 +655,7 @@
   "timepicker": {},
   "timezone": "browser",
   "description": "Supervision TIP : microservices (identity, events, catalog, docgen, analytics), PostgreSQL, Redis, MinIO (alerte 5 Go), charge API.",
-  "title": "Traumatec Impact Platform — Vue d'ensemble",
+  "title": "Processing Support Platform — Vue d'ensemble",
   "uid": "tip-overview",
   "version": 2,
   "weekStart": ""

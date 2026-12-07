@@ -470,8 +470,6 @@ export default function DocumentsGenerationDetailPage() {
     }
   };
 
-  const canSubmitWorkflow = (job: GenerationJob) => canSubmitPackageWorkflow(job);
-
   const handleSubmit = async (job: GenerationJob) => {
     const reviewerId = Number(submitReviewerId);
     if (!reviewerId) {

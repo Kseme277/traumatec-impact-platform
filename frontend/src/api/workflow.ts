@@ -1,4 +1,4 @@
-import { apiFetch } from "./client";
+import { apiFetch, ApiError } from "./client";
 import type { RoleUtilisateur, Utilisateur, WorkflowStatus } from "../features/auth/types";
 
 export interface WorkflowFileReview {

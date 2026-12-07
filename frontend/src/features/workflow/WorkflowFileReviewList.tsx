@@ -164,7 +164,7 @@ export default function WorkflowFileReviewList({
     setSubmitting(fileReviewId);
     try {
       const token = await getApiToken(getToken);
-      const state = await reviewFile(token, jobId, fileReviewId, status, comment || null);
+      const state = await reviewFile(token, jobId, fileReviewId, status, comment || undefined);
       setLocalFiles(state.files);
       syncRemarksFromFiles(state.files);
       onUpdated(state);

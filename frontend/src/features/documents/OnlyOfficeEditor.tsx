@@ -265,7 +265,7 @@ export default function OnlyOfficeEditor({
     setSavePending(true);
     startSaveTimeout();
     startSavePoll();
-    editorRef.current?.serviceCommand("forcesave", "");
+    editorRef.current?.serviceCommand?.("forcesave", "");
 
     void (async () => {
       const backendSave = onBackendForceSaveRef.current;

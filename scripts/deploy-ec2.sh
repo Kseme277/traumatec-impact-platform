@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Déploiement production EC2 — Traumatec Impact Platform
+# Déploiement production EC2 — Processing Support Platform
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/traumatec-impact-platform}"
 COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
 BRANCH="${DEPLOY_BRANCH:-staging}"
+# Sous-ensemble de services (vide = tous). Ex: petite VM sans monitoring/OnlyOffice
+SERVICES="${SERVICES:-}"
 
 echo "==> Prérequis système"
 if ! command -v docker >/dev/null 2>&1; then
   curl -fsSL https://get.docker.com | sudo sh
-  sudo usermod -aG docker ubuntu
+  sudo usermod -aG docker "$USER"
 fi
 
 if ! docker compose version >/dev/null 2>&1; then
@@ -18,7 +20,7 @@ if ! docker compose version >/dev/null 2>&1; then
 fi
 
 echo "==> Swap (4 Go) si absent"
-if ! swapon --show | grep -q '/swapfile'; then
+if ! sudo swapon --show | grep -q '/swapfile'; then
   sudo fallocate -l 4G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=4096
   sudo chmod 600 /swapfile
   sudo mkswap /swapfile
@@ -40,7 +42,7 @@ echo "==> Code source ($BRANCH)"
 sudo mkdir -p "$(dirname "$APP_DIR")"
 if [ ! -d "$APP_DIR/.git" ]; then
   sudo git clone -b "$BRANCH" https://github.com/Kseme277/traumatec-impact-platform.git "$APP_DIR"
-  sudo chown -R ubuntu:ubuntu "$APP_DIR"
+  sudo chown -R "$USER:$USER" "$APP_DIR"
 else
   cd "$APP_DIR"
   git fetch origin
@@ -77,8 +79,8 @@ fi
 
 echo "==> Build & démarrage"
 $COMPOSE pull --ignore-buildable 2>/dev/null || true
-$COMPOSE build --pull
-$COMPOSE up -d
+$COMPOSE build --pull $SERVICES
+$COMPOSE up -d $SERVICES
 
 echo "==> Attente santé (60s max)"
 for i in $(seq 1 12); do

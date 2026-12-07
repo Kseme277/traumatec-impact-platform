@@ -62,8 +62,12 @@ export function rankUsers(users: Utilisateur[], query: string): Utilisateur[] {
 
 function hasResponsibleContact(event: Evenement): boolean {
   const meta = event.metadata_json;
-  const email = String(event.responsible_email ?? meta?.responsible_email ?? "").trim();
-  const phone = String(event.responsible_phone ?? meta?.responsible_phone ?? "").trim();
+  const email = String(
+    (event as { responsible_email?: string | null }).responsible_email ?? meta?.responsible_email ?? "",
+  ).trim();
+  const phone = String(
+    (event as { responsible_phone?: string | null }).responsible_phone ?? meta?.responsible_phone ?? "",
+  ).trim();
   return Boolean(email && phone);
 }
 

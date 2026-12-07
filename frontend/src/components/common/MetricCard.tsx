@@ -46,8 +46,6 @@ function MetricCardContent({ label, value, icon, iconBgClassName, hint, interact
 }
 
 export default function MetricCard({ label, value, icon, iconBgClassName, to, hint, onClick }: MetricCardProps) {
-  const interactive = Boolean(to || onClick);
-
   if (to) {
     return (
       <Link to={to} className={`${cardClassName} ${interactiveClassName}`} aria-label={`${label}: ${value}`}>

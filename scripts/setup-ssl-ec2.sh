@@ -10,7 +10,7 @@ COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
 cd "$APP_DIR"
 sudo mkdir -p /var/www/certbot
 sudo mkdir -p certbot/www
-sudo chown -R ubuntu:ubuntu certbot
+sudo chown -R "$USER:$USER" certbot
 
 if [ -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" ]; then
   echo "Certificat déjà présent pour ${DOMAIN}"

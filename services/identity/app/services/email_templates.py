@@ -235,7 +235,7 @@ def render_invitation_email(
 
     return _layout(
         settings=settings,
-        title="Invitation Traumatec Impact Platform",
+        title="Invitation Processing Support Platform",
         main_html=main_html,
         cta_html=cta_html,
         secondary_html=secondary_html,

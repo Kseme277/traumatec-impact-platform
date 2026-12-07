@@ -208,7 +208,7 @@ async def build_assistant_context(
     today = date.today().isoformat()
 
     context: dict[str, Any] = {
-        "platform": "Traumatec Impact Platform (TIP)",
+        "platform": "Processing Support Platform (PSP)",
         "date": today,
         "user": {
             "name": f"{user.prenom} {user.nom}".strip(),
@@ -256,7 +256,7 @@ async def build_assistant_context(
     return context
 
 
-SYSTEM_PROMPT = """Tu es l'assistant IA de la plateforme Traumatec Impact Platform (TIP).
+SYSTEM_PROMPT = """Tu es l'assistant IA de la plateforme Processing Support Platform (PSP).
 Tu réponds en français sauf si l'utilisateur écrit en anglais.
 Tu aides les équipes Traumatec à : préparer des événements, générer des paquets documentaires,
 gérer les certificats, le workflow (contrôle procédure / validation finale) et l'administration.

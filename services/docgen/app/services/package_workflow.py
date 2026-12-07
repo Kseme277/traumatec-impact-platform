@@ -977,6 +977,6 @@ def build_delivery_mailto(job: dict[str, Any], *, app_public_url: str) -> str:
         f"Bonjour,\n\n"
         f"Le paquet documentaire pour l'événement « {title} » ({project}) a été validé.\n\n"
         f"Téléchargement : {download_url}\n\n"
-        f"Cordialement,\nTraumatec Impact Platform"
+        f"Cordialement,\nProcessing Support Platform"
     )
     return f"mailto:{quote(email)}?subject={quote(subject)}&body={quote(body)}"

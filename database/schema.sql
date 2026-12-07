@@ -1,4 +1,4 @@
--- Traumatec Impact Platform — schéma multi-services (PostgreSQL 16)
+-- Processing Support Platform — schéma multi-services (PostgreSQL 16)
 -- Chaque microservice possède son schéma PostgreSQL pour isolation logique.
 -- Voir ADR-008 et docs/architecture.md
 

@@ -103,7 +103,7 @@ export default function AcceptInvitationForm() {
       const signinResult = await signIn.create({ strategy: "ticket", ticket });
 
       if (signinResult.status === "needs_new_password") {
-        const updated = await signIn.update({ password });
+        const updated = await (signIn as unknown as { update: (p: { password: string }) => Promise<typeof signinResult> }).update({ password });
         if (updated.status === "complete" && updated.createdSessionId) {
           await setActiveSignIn({ session: updated.createdSessionId });
           navigate("/dashboard", { replace: true });

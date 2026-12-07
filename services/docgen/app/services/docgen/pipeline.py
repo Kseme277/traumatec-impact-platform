@@ -557,7 +557,7 @@ async def build_package_zip(
     buffer = io.BytesIO()
 
     readme = (
-        "Paquet documentaire TIP — Traumatec Impact Platform\n"
+        "Paquet documentaire Processing Support Platform\n"
         f"Projet: {event.get('project_number')} — {event.get('title')}\n"
         f"Thème: {event.get('preparation_theme')}\n"
         f"Dates: {render_context.get('start_date')} — {render_context.get('end_date')}\n"

@@ -57,7 +57,7 @@ async def clerk_webhook(request: Request) -> dict[str, str]:
     try:
         await mailer.send_clerk_template_email(
             to_email=to_email,
-            subject=data.get("subject") or "Traumatec Impact Platform",
+            subject=data.get("subject") or "Processing Support Platform",
             html_body=data.get("body"),
             slug=slug,
             otp_code=otp_code,

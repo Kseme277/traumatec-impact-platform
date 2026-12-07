@@ -531,7 +531,7 @@ def build_annual_plan_template_xlsx() -> bytes:
 
     style_import_workbook(
         ws,
-        title="TIP — Modèle import événements (Projects.xlsx)",
+        title="PSP — Modèle import événements (Projects.xlsx)",
         subtitle="Compatible export AID Impact · Remplacez les lignes d'exemple · Importez depuis Événements → Importer Projects.xlsx",
         headers=headers,
         example_rows=[example, example2],

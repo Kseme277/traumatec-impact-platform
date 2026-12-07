@@ -182,7 +182,7 @@ const fr = {
     finish: "Terminer",
     steps: {
       welcome: {
-        title: "Bienvenue sur Traumatec Impact Platform",
+        title: "Bienvenue sur Processing Support Platform",
         body: "Ce tutoriel vous présente chaque zone de l'interface et son rôle pour préparer vos dossiers.",
       },
       dashboard: {
@@ -429,7 +429,7 @@ const fr = {
     signOut: "Se déconnecter",
     notDefined: "Non défini",
     notProvided: "Non renseigné",
-    appName: "Traumatec Impact Platform",
+    appName: "Processing Support Platform",
     appSlogan: "Plateforme de gestion des événements Traumatec",
     breadcrumb: "Fil d'Ariane",
     user: "Utilisateur",
@@ -519,7 +519,7 @@ const fr = {
     passwordRepeat: "Répétez le mot de passe",
     passwordMin8Placeholder: "Au moins 8 caractères",
     activateAccount: "Activer mon compte",
-    activateAccountDesc: "Définissez votre mot de passe pour accéder à Traumatec Impact Platform.",
+    activateAccountDesc: "Définissez votre mot de passe pour accéder à Processing Support Platform.",
     activating: "Activation...",
     signingOutForInvitation:
       "Déconnexion de la session en cours pour activer le compte invité…",
@@ -561,7 +561,7 @@ const fr = {
     saveFailed: "Enregistrement impossible",
     loadingProfile: "Chargement de votre profil…",
     passwordPageTitle: "Modifier mon mot de passe",
-    passwordPageMeta: "Modifiez votre mot de passe Traumatec Impact Platform.",
+    passwordPageMeta: "Modifiez votre mot de passe Processing Support Platform.",
     securityTitle: "Sécurité du compte",
     securityDesc: "Utilisez un mot de passe fort d'au moins 8 caractères.",
     currentPassword: "Mot de passe actuel",
@@ -1298,10 +1298,10 @@ const fr = {
     manageUsers: "Gérer les utilisateurs",
     activeUsers: "Utilisateurs actifs",
     loading: "Chargement du tableau de bord...",
-    metaTitle: "TIP — Traumatec Impact Platform",
+    metaTitle: "Processing Support Platform",
     metaDesc: "Tableau de bord TIP",
-    preparateurMeta: "Traumatec Impact Platform — Processing Team",
-    adminMeta: "Traumatec Impact Platform — Administrateur",
+    preparateurMeta: "Processing Support Platform — Processing Team",
+    adminMeta: "Processing Support Platform — Administrateur",
     wfSubmitted: "Paquets soumis",
     wfGenerated: "Paquets générés",
     metricHintGenerated: "Paquets documentaires produits, en attente de soumission",
@@ -1537,7 +1537,7 @@ const fr = {
   },
   landing: {
     meta: {
-      title: "Traumatec Impact Platform — Gestion des événements",
+      title: "Processing Support Platform — Gestion des événements",
       description:
         "Plateforme tout-en-un pour piloter vos événements : import Projects, paquets documentaires, certificats et analyses prédictives.",
     },
@@ -1563,7 +1563,7 @@ const fr = {
     features: {
       title: "Tout ce dont vous avez besoin pour vos dossiers",
       subtitle:
-        "TIP centralise la préparation, la production documentaire et le suivi d'impact de vos séminaires et cours.",
+        "PSP centralise la préparation, la production documentaire et le suivi d'impact de vos séminaires et cours.",
       items: {
         events: {
           title: "Événements & import Projects",
@@ -1630,7 +1630,7 @@ const fr = {
       },
     },
     benefits: {
-      title: "Pourquoi choisir Traumatec Impact Platform ?",
+      title: "Pourquoi choisir Processing Support Platform ?",
       subtitle: "Gagnez du temps, réduisez les erreurs et harmonisez vos livrables.",
       card1: {
         title: "Conformité aux standards AO",
@@ -1653,9 +1653,9 @@ const fr = {
       subtitle: "Tout ce qu'il faut savoir avant de démarrer sur TIP.",
       items: {
         q1: {
-          question: "À qui s'adresse Traumatec Impact Platform ?",
+          question: "À qui s'adresse Processing Support Platform ?",
           answer:
-            "TIP est destinée aux responsables nationaux, préparateurs et administrateurs qui gèrent des événements (séminaires Op S, PBO S, IEC S, cours 3 jours et FET).",
+            "PSP est destinée aux responsables nationaux, préparateurs et administrateurs qui gèrent des événements (séminaires Op S, PBO S, IEC S, cours 3 jours et FET).",
         },
         q2: {
           question: "Comment accéder à la plateforme ?",
@@ -1681,7 +1681,7 @@ const fr = {
     },
     footer: {
       description:
-        "Traumatec Impact Platform — la solution Traumatec pour orchestrer vos événements, de la préparation documentaire aux certificats.",
+        "Processing Support Platform — la solution Traumatec pour orchestrer vos événements, de la préparation documentaire aux certificats.",
       platform: "Plateforme",
       account: "Compte",
       resetPassword: "Mot de passe oublié",
@@ -1835,7 +1835,7 @@ const en: typeof fr = {
     viewEvent: "View event",
   },
   assistant: {
-    title: "TIP Assistant",
+    title: "PSP Assistant",
     subtitle: "AI dialogue, metrics, and quick commands — live data",
     dialogLabel: "Traumatec AI assistant",
     open: "Open AI assistant",
@@ -1895,7 +1895,7 @@ const en: typeof fr = {
     finish: "Finish",
     steps: {
       welcome: {
-        title: "Welcome to Traumatec Impact Platform",
+        title: "Welcome to Processing Support Platform",
         body: "This tour walks through each part of the interface and what it is for when preparing packages.",
       },
       dashboard: {
@@ -2142,7 +2142,7 @@ const en: typeof fr = {
     signOut: "Sign out",
     notDefined: "Not defined",
     notProvided: "Not provided",
-    appName: "Traumatec Impact Platform",
+    appName: "Processing Support Platform",
     appSlogan: "Traumatec event management platform",
     breadcrumb: "Breadcrumb",
     user: "User",
@@ -2232,7 +2232,7 @@ const en: typeof fr = {
     passwordRepeat: "Repeat password",
     passwordMin8Placeholder: "At least 8 characters",
     activateAccount: "Activate my account",
-    activateAccountDesc: "Set your password to access Traumatec Impact Platform.",
+    activateAccountDesc: "Set your password to access Processing Support Platform.",
     activating: "Activating...",
     signingOutForInvitation:
       "Signing out of the current session to activate the invited account…",
@@ -2274,7 +2274,7 @@ const en: typeof fr = {
     saveFailed: "Unable to save",
     loadingProfile: "Loading your profile…",
     passwordPageTitle: "Change my password",
-    passwordPageMeta: "Change your Traumatec Impact Platform password.",
+    passwordPageMeta: "Change your Processing Support Platform password.",
     securityTitle: "Account security",
     securityDesc: "Use a strong password of at least 8 characters.",
     currentPassword: "Current password",
@@ -3011,10 +3011,10 @@ const en: typeof fr = {
     manageUsers: "Manage users",
     activeUsers: "Active users",
     loading: "Loading dashboard...",
-    metaTitle: "TIP — Traumatec Impact Platform",
+    metaTitle: "Processing Support Platform",
     metaDesc: "TIP dashboard",
-    preparateurMeta: "Traumatec Impact Platform — Processing Team",
-    adminMeta: "Traumatec Impact Platform — Administrator",
+    preparateurMeta: "Processing Support Platform — Processing Team",
+    adminMeta: "Processing Support Platform — Administrator",
     wfSubmitted: "Submitted packages",
     wfGenerated: "Generated packages",
     metricHintGenerated: "Document packages produced, awaiting submission",
@@ -3250,7 +3250,7 @@ const en: typeof fr = {
   },
   landing: {
     meta: {
-      title: "Traumatec Impact Platform — event management",
+      title: "Processing Support Platform — event management",
       description:
         "All-in-one platform for events: Projects import, document packages, certificates and predictive analytics.",
     },
@@ -3343,7 +3343,7 @@ const en: typeof fr = {
       },
     },
     benefits: {
-      title: "Why Traumatec Impact Platform?",
+      title: "Why Processing Support Platform?",
       subtitle: "Save time, reduce errors and standardize your deliverables.",
       card1: {
         title: "AO standards compliance",
@@ -3366,7 +3366,7 @@ const en: typeof fr = {
       subtitle: "What you need to know before getting started with TIP.",
       items: {
         q1: {
-          question: "Who is Traumatec Impact Platform for?",
+          question: "Who is Processing Support Platform for?",
           answer:
             "TIP is built for national coordinators, preparers and administrators managing events (Op S, PBO S, IEC S seminars, 3-day courses and FET).",
         },
@@ -3394,7 +3394,7 @@ const en: typeof fr = {
     },
     footer: {
       description:
-        "Traumatec Impact Platform — Traumatec's solution to orchestrate events, from document preparation to certificates.",
+        "Processing Support Platform — Traumatec's solution to orchestrate events, from document preparation to certificates.",
       platform: "Platform",
       account: "Account",
       resetPassword: "Forgot password",

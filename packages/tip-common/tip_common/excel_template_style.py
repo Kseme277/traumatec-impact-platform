@@ -126,7 +126,7 @@ def style_import_workbook(
     if "Aide" in wb.sheetnames:
         del wb["Aide"]
     help_ws = wb.create_sheet("Aide", 1)
-    help_ws["A1"] = "Guide d'utilisation — Traumatec Impact Platform"
+    help_ws["A1"] = "Guide d'utilisation — Processing Support Platform"
     help_ws["A1"].font = Font(name="Calibri", bold=True, size=14, color=HEADER_FG)
     help_ws["A1"].fill = PatternFill("solid", fgColor=BRAND)
     help_ws.merge_cells("A1:B1")

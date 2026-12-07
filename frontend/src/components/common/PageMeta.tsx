@@ -1,6 +1,6 @@
 import { Helmet, HelmetProvider } from "react-helmet-async";
 
-const APP_TITLE = "Traumatec Impact Platform";
+const APP_TITLE = "Processing Support Platform";
 
 function formatPageTitle(title: string): string {
   if (title.includes(APP_TITLE)) {

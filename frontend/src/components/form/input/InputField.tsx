@@ -16,6 +16,9 @@ interface InputProps {
   success?: boolean;
   error?: boolean;
   hint?: string;
+  required?: boolean;
+  autoComplete?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
 }
 
 const Input: FC<InputProps> = ({
@@ -33,6 +36,9 @@ const Input: FC<InputProps> = ({
   success = false,
   error = false,
   hint,
+  required,
+  autoComplete,
+  inputMode,
 }) => {
   let inputClasses = ` h-11 w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-gray-400 focus:outline-hidden focus:ring-3  dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 ${className}`;
 
@@ -59,6 +65,9 @@ const Input: FC<InputProps> = ({
         max={max}
         step={step}
         disabled={disabled}
+        required={required}
+        autoComplete={autoComplete}
+        inputMode={inputMode}
         className={inputClasses}
       />
 

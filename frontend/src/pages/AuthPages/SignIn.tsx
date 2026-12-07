@@ -19,8 +19,8 @@ export default function SignIn() {
   return (
     <>
       <PageMeta
-        title="Connexion | Traumatec Impact Platform"
-        description="Connectez-vous à Traumatec Impact Platform pour gérer vos événements et dossiers."
+        title="Connexion | Processing Support Platform"
+        description="Connectez-vous à Processing Support Platform pour gérer vos événements et dossiers."
       />
       <AuthLayout>
         <SignInForm />

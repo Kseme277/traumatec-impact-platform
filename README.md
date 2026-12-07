@@ -1,4 +1,4 @@
-# Traumatec Impact Platform (TIP)
+# Processing Support Platform (PSP)
 
 Plateforme web d'automatisation des paquets documentaires AO Alliance / TRAUMATEC.
 
