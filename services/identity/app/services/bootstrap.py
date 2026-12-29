@@ -6,6 +6,7 @@ from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
 from app.models.utilisateur import Utilisateur
 from app.services.email_service import EmailService
+from app.services.passwords import hash_password
 from app.services.invitations import issue_invitation
 from app.services.user_roles import load_user_roles, set_user_roles
 
@@ -32,6 +33,10 @@ async def bootstrap_default_admin() -> None:
             if role not in roles:
                 await set_user_roles(db, existing_user.id, [*roles, role])
                 await db.commit()
+            if settings.bootstrap_admin_password and not existing_user.password_hash:
+                existing_user.password_hash = hash_password(settings.bootstrap_admin_password)
+                await db.commit()
+                logger.info("Bootstrap admin : mot de passe initial défini pour %s", email)
             logger.info("Bootstrap admin : %s déjà présent en base", email)
             return
 
@@ -42,6 +47,8 @@ async def bootstrap_default_admin() -> None:
             role=role,
             est_actif=True,
         )
+        if settings.bootstrap_admin_password:
+            utilisateur.password_hash = hash_password(settings.bootstrap_admin_password)
         invitation_url = issue_invitation(settings, utilisateur)
         db.add(utilisateur)
         await db.flush()

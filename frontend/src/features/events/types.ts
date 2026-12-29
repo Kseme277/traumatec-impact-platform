@@ -62,6 +62,10 @@ export interface Evenement {
   end_date: string | null;
   status: EventStatus;
   metadata_json?: Record<string, unknown> | null;
+  registration_open?: boolean;
+  registration_paid?: boolean;
+  registration_fee?: number | string | null;
+  registration_currency?: string | null;
   created_at: string;
   updated_at: string;
   inferred_package?: InferredEventPackage | null;
@@ -69,6 +73,12 @@ export interface Evenement {
   latest_package_job_id?: string | null;
   latest_package_zip_available?: boolean | null;
   latest_package_zip_filename?: string | null;
+  /** Avancement calculé côté serveur : tâches faites / total des tâches. */
+  progress_percent?: number;
+  tasks_total?: number;
+  tasks_done?: number;
+  /** Inscriptions faites via le lien public. */
+  online_registrations_count?: number;
 }
 
 export interface EvenementPayload {
@@ -92,6 +102,10 @@ export interface EvenementPayload {
   end_date?: string | null;
   status?: EventStatus;
   package_type_override?: string | null;
+  registration_open?: boolean;
+  registration_paid?: boolean;
+  registration_fee?: number | null;
+  registration_currency?: string | null;
 }
 
 export interface EvenementListResponse {

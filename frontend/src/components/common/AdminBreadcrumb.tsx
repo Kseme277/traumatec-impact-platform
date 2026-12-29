@@ -22,50 +22,19 @@ export default function AdminBreadcrumb({ pageTitle, crumbs = [] }: AdminBreadcr
   const shortTitle = truncateBreadcrumbLabel(pageTitle);
 
   return (
-    <div className="mb-6 flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-      <h1 className="min-w-0 max-w-full break-words text-xl font-semibold leading-snug text-gray-800 dark:text-white/90">
-        {pageTitle}
-      </h1>
-      <nav aria-label={t("common.breadcrumb")} className="shrink-0">
-        <ol className="flex flex-wrap items-center gap-1.5">
-          <li>
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-1.5 text-sm text-gray-500 transition hover:text-brand-500 dark:text-gray-400 dark:hover:text-brand-400"
-            >
-              {t("nav.home")}
-            </Link>
-          </li>
-          {crumbs.map((crumb) => (
-            <li key={crumb.label} className="inline-flex min-w-0 items-center gap-1.5">
-              <span className="text-sm text-gray-400" aria-hidden="true">
-                /
-              </span>
-              {crumb.to ? (
-                <Link
-                  to={crumb.to}
-                  className="truncate text-sm text-gray-500 transition hover:text-brand-500 dark:text-gray-400 dark:hover:text-brand-400"
-                >
-                  {crumb.label}
-                </Link>
-              ) : (
-                <span className="truncate text-sm text-gray-800 dark:text-white/90">{crumb.label}</span>
-              )}
-            </li>
-          ))}
-          <li className="inline-flex min-w-0 max-w-[14rem] items-center gap-1.5 sm:max-w-xs">
-            <span className="text-sm text-gray-400" aria-hidden="true">
-              /
-            </span>
-            <span
-              className="truncate text-sm font-medium text-gray-800 dark:text-white/90"
-              title={pageTitle}
-            >
-              {shortTitle}
-            </span>
-          </li>
-        </ol>
-      </nav>
-    </div>
+    <nav className="tip-breadcrumb" aria-label={t("common.breadcrumb")} style={{ flexWrap: "wrap" }}>
+      <Link to="/dashboard" className="tip-breadcrumb-home" title={t("nav.home")}>
+        <i className="fas fa-home" aria-hidden="true" />
+      </Link>
+      {crumbs.map((crumb) => (
+        <span key={crumb.label} className="tip-breadcrumb-title text-truncate" style={{ maxWidth: "16rem" }}>
+          {crumb.to ? <Link to={crumb.to}>{crumb.label}</Link> : crumb.label}
+          <i className="fas fa-angle-right text-muted ml-3" aria-hidden="true" />
+        </span>
+      ))}
+      <span className="tip-breadcrumb-title text-truncate font-weight-bold" style={{ maxWidth: "28rem" }} title={pageTitle}>
+        {shortTitle}
+      </span>
+    </nav>
   );
 }

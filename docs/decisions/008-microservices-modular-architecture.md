@@ -17,7 +17,7 @@ Contraintes :
 - Contrats inter-services stables (Pydantic dans `tip_common.contracts`)
 - Isolation logique des données (schéma PostgreSQL par service)
 - Possibilité future de séparer les bases par service sans changer les contrats HTTP
-- **Applications Traumatec externes** (ex. Guides Next.js) : dépôt et stack séparés, SSO Firebase — voir [ADR-009](009-external-apps-nextjs-guides.md)
+- **Applications Traumatec externes** (ex. Guides Next.js) : dépôt et stack séparés, abandonné — voir [ADR-009](009-external-apps-nextjs-guides.md)
 
 ## Options Considered
 
@@ -39,7 +39,7 @@ Nous adoptons **microservices HTTP modulaires** avec :
 
 | Service | Port | Schéma PG | Responsabilité |
 |---------|------|-----------|----------------|
-| `identity` | 8001 | `identity` | Auth Firebase, users, audit |
+| `identity` | 8001 | `identity` | Auth Google + identifiant/mot de passe, jeton de session, users, audit |
 | `events` | 8002 | `events` | Événements, participants, import Excel |
 | `catalog` | 8003 | `catalog` | Templates paquet, jeux certificats, profils |
 | `docgen` | 8004 | `docgen` | Génération async + worker RQ |
@@ -62,7 +62,7 @@ Communication inter-services :
 - Frontend appelle une seule URL gateway (`/api/v1/...`)
 - Chaque service expose son propre OpenAPI (`:800x/api/v1/docs`)
 - Ajout d'un microservice Python TIP = copier `_template`, route Nginx, service Compose
-- Applications **externes** (Guides Next.js) = autre repo, lien URL + Firebase SSO — pas de `services/guides/`
+- Applications **externes** (Guides Next.js) = autre repo, lien URL simple, sans SSO — pas de `services/guides/`
 
 ## Greffage
 

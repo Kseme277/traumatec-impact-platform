@@ -60,7 +60,7 @@ Tout ce que **tu dois faire** pour filmer une démo complète de Traumatec Impac
 | **V5** | Génération paquets + IA classification | 4–5 min | Support | ZIP + thème / NVIDIA |
 | **V6** | Workflow contrôle → validation | 5–7 min | Contrôle + Validateur | Circuit qualité |
 | **V7** | Prédictions ML | 2–3 min | Admin / Support si visible | Risque budget / affluence |
-| **V8** | Administration & GuideHub | 3–4 min | Admin | Users, templates, audit, guides |
+| **V8** | Administration | 3–4 min | Admin | Users, templates, audit |
 | **V9** | Closing | 1 min | — | Bénéfices + URL + équipe |
 
 **Montage unique recommandé :** ~18–22 min (couper V7/V8 si trop long → 14–16 min).
@@ -147,7 +147,7 @@ Reconnecte-toi en **admin** (`kseme277@gmail.com`) pour :
 |----------|--------|
 | `aide` | Liste complète des commandes |
 | `Ouvre la page utilisateurs` | Navigation admin |
-| `Ouvre le stockage MinIO` | Page stockage |
+| `Ouvre la console MinIO` | Console MinIO (la page Stockage n'existe plus) |
 | *(ne pas faire en live si risqué)* `Lance le nettoyage MinIO` / `Génère l'export d'audit` | Montrer la puce, **ne pas exécuter** sauf dry-run OK |
 
 **Plan B IA :** si Mistral timeout → une note « Mode local » apparaît ; enchaîne quand même sur métriques / recherche (le fallback local fonctionne).
@@ -209,7 +209,7 @@ Soumettre le paquet.
 1. Login contrôle (`pmseme@gmail.com` / `vaneck.minlaa@gmail.com`)  
 2. Menu **Contrôle procédure** + notifications  
 3. Ouvrir le dossier `702193`  
-4. Revue **fichier par fichier** (ONLYOFFICE si dispo)  
+4. Revue **fichier par fichier** (téléchargement de chaque fichier)  
 5. Approuver / terminer le contrôle  
 
 #### Validateur
@@ -231,17 +231,14 @@ Soumettre le paquet.
 
 ---
 
-### V8 — Administration & GuideHub (compte admin)
+### V8 — Administration (compte admin)
 
 | Écran | Chemin | Montrer |
 |-------|--------|---------|
 | Utilisateurs | `/admin/utilisateurs` | Invitations, multi-rôles |
-| Référentiels | `/admin/referentiels` | Enseignants, contacts nationaux |
-| Types de paquets | catalogue | OP_C, OP_S, PBO, IEC, FET |
-| Templates | `/documents/templates` | ZIP versionnés, ONLYOFFICE |
+| Types de paquets | `/admin/referentiels/types-paquets` | OP_C, OP_S, PBO, IEC, FET |
+| Templates | `/documents/templates` | ZIP versionnés |
 | Audit | `/admin/audit` | Traçabilité |
-| Stockage | `/admin/stockage` | MinIO |
-| GuideHub | `/admin/guidehub` ou widget guides | Pont SSO vers procédures |
 
 **Option IA admin :** rouvrir l’assistant → `Ouvre la page utilisateurs`.
 
@@ -313,7 +310,6 @@ aide
 | Mauvais événement sélectionné | Toujours vérifier `702193` à l’écran |
 | Matching participants échoue | Ne pas éditer `12 août` / `Lome` dans l’Excel |
 | Session TIP expire (jeton de session) | Rester connecté / rafraîchir avant REC |
-| ONLYOFFICE lent | Montrer liste fichiers sans ouvrir tous les docs |
 | Compte mauvais rôle | 3 profils navigateur nommés clairement |
 
 ---

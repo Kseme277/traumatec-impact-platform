@@ -1,15 +1,9 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import type { Utilisateur } from "../../auth/types";
 import { roleLabel } from "../../auth/types";
 
-const AVATAR_COLORS = [
-  "bg-brand-500/15 text-brand-700 dark:text-brand-300",
-  "bg-success-500/15 text-success-700 dark:text-success-300",
-  "bg-warning-500/15 text-warning-700 dark:text-warning-300",
-  "bg-purple-500/15 text-purple-700 dark:text-purple-300",
-  "bg-sky-500/15 text-sky-700 dark:text-sky-300",
-  "bg-rose-500/15 text-rose-700 dark:text-rose-300",
-];
+const AVATAR_COLORS = ["bg-info", "bg-success", "bg-warning", "bg-primary", "bg-teal", "bg-danger"];
 
 function initialsFor(user: Pick<Utilisateur, "prenom" | "nom" | "email">): string {
   const first = user.prenom.trim();
@@ -28,30 +22,33 @@ function colorClassFor(user: Pick<Utilisateur, "email" | "id">): string {
 
 interface UserAvatarProps {
   user: Utilisateur;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg" | "xl";
   linkTo?: string;
 }
 
-const avatarSizeClasses = {
-  sm: "h-10 w-10 text-sm",
-  md: "h-11 w-11 text-sm",
-};
+const avatarSizes = { sm: 36, md: 40, lg: 64, xl: 112 };
 
 export function UserAvatar({ user, size = "md", linkTo }: UserAvatarProps) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [user.avatar_url]);
   const initials = initialsFor(user);
   const fullName = `${user.prenom} ${user.nom}`.trim();
-  const sizeClass = avatarSizeClasses[size];
+  const px = avatarSizes[size];
+  const boxStyle = { width: px, height: px, fontSize: px * 0.38 };
 
-  const content = user.avatar_url ? (
+  const content = user.avatar_url && !failed ? (
     <img
       src={user.avatar_url}
       alt=""
       referrerPolicy="no-referrer"
-      className={`${sizeClass} shrink-0 rounded-full object-cover ring-1 ring-gray-100 dark:ring-gray-800`}
+      onError={() => setFailed(true)}
+      className="rounded-circle flex-shrink-0"
+      style={{ ...boxStyle, objectFit: "cover" }}
     />
   ) : (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-full font-semibold ring-1 ring-gray-100 dark:ring-gray-800 ${sizeClass} ${colorClassFor(user)}`}
+      className={`d-inline-flex align-items-center justify-content-center rounded-circle font-weight-bold text-white flex-shrink-0 ${colorClassFor(user)}`}
+      style={boxStyle}
       aria-hidden
     >
       {initials}
@@ -60,7 +57,7 @@ export function UserAvatar({ user, size = "md", linkTo }: UserAvatarProps) {
 
   if (linkTo) {
     return (
-      <Link to={linkTo} className="inline-flex shrink-0" title={fullName} aria-label={fullName}>
+      <Link to={linkTo} className="d-inline-flex flex-shrink-0" title={fullName} aria-label={fullName}>
         {content}
       </Link>
     );
@@ -90,38 +87,28 @@ export default function UserProfileCell({
   const roleText = showPrimaryRole ? roleLabel(user.role, t) : subtitle;
 
   const nameBlock = (
-    <div className="min-w-0">
-      <span className="block truncate font-medium text-gray-800 text-theme-sm dark:text-white/90" title={fullName}>
+    <div className="text-truncate" style={{ minWidth: 0 }}>
+      <span className="d-block text-truncate font-weight-bold" title={fullName}>
         {fullName}
       </span>
       {roleText ? (
-        <span className="block truncate text-gray-500 text-theme-xs dark:text-gray-400" title={roleText}>
+        <small className="d-block text-truncate text-muted" title={roleText}>
           {roleText}
-        </span>
+        </small>
       ) : null}
     </div>
   );
 
   if (hideAvatar) {
-    return linkTo ? (
-      <Link to={linkTo} className="min-w-0 hover:text-brand-600 dark:hover:text-brand-400">
-        {nameBlock}
-      </Link>
-    ) : (
-      nameBlock
-    );
+    return linkTo ? <Link to={linkTo}>{nameBlock}</Link> : nameBlock;
   }
 
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <UserAvatar user={user} />
-      {linkTo ? (
-        <Link to={linkTo} className="min-w-0 hover:text-brand-600 dark:hover:text-brand-400">
-          {nameBlock}
-        </Link>
-      ) : (
-        nameBlock
-      )}
+    <div className="d-flex align-items-center" style={{ minWidth: 0 }}>
+      <span className="mr-2 d-inline-flex">
+        <UserAvatar user={user} />
+      </span>
+      {linkTo ? <Link to={linkTo}>{nameBlock}</Link> : nameBlock}
     </div>
   );
 }

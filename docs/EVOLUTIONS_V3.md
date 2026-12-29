@@ -20,6 +20,7 @@ Ce document décrit ce qui change par rapport à la version 2 du cahier des char
 9. [Écarts relevés dans les cahiers existants](#9-écarts-relevés-dans-les-cahiers-existants)
 10. [Nouveaux besoins fonctionnels](#10-nouveaux-besoins-fonctionnels)
 11. [Points à confirmer](#11-points-à-confirmer)
+12. [État d'avancement (décembre 2026)](#12-état-davancement-décembre-2026)
 
 ---
 
@@ -27,11 +28,11 @@ Ce document décrit ce qui change par rapport à la version 2 du cahier des char
 
 | Domaine | Avant (v2) | Après (v3) |
 |---|---|---|
-| Authentification | Clerk (JWT/JWKS), application fermée | Connexion Google (OpenID Connect) |
+| Authentification | Clerk (JWT/JWKS), application fermée | Identifiant + mot de passe (« rester connecté », « mot de passe oublié ») et Google (OpenID Connect), jeton de session TIP |
 | Invitations | Clerk envoie l'invitation, copie SMTP en secours | E-mail envoyé par TIP via Google (SMTP ou API Gmail) |
 | Cours et séminaires | Génération du paquet par événement | Listes participants/enseignants par jour d'activité, programme par intervenant |
 | Inscriptions | Pas de portail public, participants importés par Excel | Inscription autonome, badge, support numérique et programme accessibles |
-| Édition en ligne | ONLYOFFICE uniquement, problèmes de chargement | Cause à diagnostiquer, solution de remplacement à prévoir |
+| Édition en ligne | ONLYOFFICE uniquement, problèmes de chargement | OnlyOffice retiré ; correction par téléchargement/téléversement en attendant une alternative (**Collabora**, piste principale) |
 | Paiements | Hors périmètre | Cours gratuits ou payants, certificat téléchargeable après paiement |
 
 ---
@@ -83,8 +84,8 @@ Le point 5 est une recommandation : les services ne dépendent pas directement d
 
 ### 2.5 Conséquences à traiter
 
-- **Pont GuideHub.** Le SSO satellite vers GuideHub repose aujourd'hui sur le domaine Clerk (`VITE_CLERK_DOMAIN`). Le ticket opaque à usage unique (Redis) peut rester, mais GuideHub utilise aussi Clerk et doit migrer vers Google ou accepter le jeton de session TIP.
-- **Mots de passe.** Il n'y a plus de mot de passe. Les pages `ResetPassword`, `ProfilMotDePassePage` et `ModifMotDePasse` disparaissent.
+- **Pont GuideHub.** Supprimé : GuideHub héberge sa propre documentation et n'est plus intégré à TIP (plus de ticket Redis, de proxy `/gh/` ni de port 3101). Seul un lien externe optionnel `VITE_DOCS_URL` subsiste. Le monitoring (Prometheus, Grafana, cAdvisor, exporters) est également supprimé : la console MinIO suffit pour le stockage.
+- **Mots de passe.** Retour de la connexion par identifiant + mot de passe en complément de Google (scrypt, « Rester connecté », `/forgot-password`, `/reset-password`, changement de mot de passe authentifié).
 - **Comptes existants.** Chaque utilisateur actuel doit disposer d'un compte Google lié à l'e-mail enregistré dans TIP. La liaison se fait à la première connexion, par e-mail vérifié.
 - **Administrateur initial.** `BOOTSTRAP_ADMIN_CLERK_ID` est remplacé par un e-mail d'administrateur initial.
 
@@ -151,24 +152,7 @@ Les e-mails de notification et de confirmation d'inscription utilisent le même 
 
 *Correspond à la section « 8. Édition de documents en ligne » de la liste modifiée.*
 
-- Résoudre les problèmes de chargement d'OnlyOffice.
-- Prévoir une solution alternative pour éditer les documents en ligne.
-
-### 6.1 Diagnostic d'abord
-
-Les derniers commits portent déjà sur le sujet (URL publique via Nginx, cache des fichiers statiques de l'éditeur). Avant de remplacer OnlyOffice, identifier la cause : poids du Document Server (environ 4,5 Go d'image), mémoire insuffisante sur le serveur (2 vCPU et 4 Go sur l'instance de production), réseau, ou configuration du proxy. Si la cause est la machine ou le réseau, un autre éditeur hébergé sur ce même serveur aura les mêmes lenteurs.
-
-### 6.2 Pistes d'alternative
-
-À vérifier avant choix, notamment les licences et les tarifs.
-
-| Piste | Avantages | Limites |
-|---|---|---|
-| Collabora Online | Hébergeable sur le serveur, gère Word, Excel et PowerPoint, protocole WOPI | Édition côté serveur : machine et connexion suffisantes nécessaires |
-| Microsoft 365 ou Google Docs | Pas de serveur d'édition à gérer | Fichiers sur un service externe, compte utilisateur généralement requis |
-| Éditeur intégré (TipTap, CKEditor) | Léger | Texte uniquement, fidélité Office faible |
-
-Collabora Online est la première piste à tester. Le composant `OnlyOfficeEditor.tsx` doit être placé derrière une interface commune pour pouvoir changer d'éditeur sans toucher aux pages qui l'utilisent.
+**Décision : OnlyOffice retiré.** L'intégration ONLYOFFICE (service Document Server, routes d'édition et de prévisualisation, proxy Nginx) a été entièrement supprimée. La correction d'un fichier se fait désormais par **téléchargement, modification hors ligne, puis re-téléversement** (remplacement du fichier template, ou du fichier d'un paquet généré tant qu'il est modifiable). Une alternative d'édition en ligne reste à choisir : **Collabora Online** est la piste principale (à valider selon la charge serveur, BNF-15).
 
 ---
 
@@ -193,24 +177,24 @@ Relevé établi à partir de `frontend/src` (routes de `App.tsx`, dossiers `feat
 | # | Constat | Action |
 |---|---|---|
 | F-01 | Clerk est lié à de nombreux fichiers (voir section 2.4) | Remplacer par un contexte d'authentification TIP (`AuthContext`) |
-| F-02 | Les pages de démonstration TailAdmin sont encore routées derrière l'authentification : `/blank`, `/form-elements`, `/basic-tables`, `/alerts`, `/avatars`, `/badge`, `/buttons`, `/images`, `/videos`, `/line-chart`, `/bar-chart`, `/calendar` | Supprimer les routes et les pages `UiElements`, `Forms`, `Tables`, `Charts`, `Blank` |
+| F-02 | ~~Pages de démonstration TailAdmin routées~~ | Résolu : routes retirées d'`App.tsx`, design migré vers AdminLTE 3.2 |
 | F-03 | Doublons de routes : `/profile` et `/profil`, redirections `/signin`, `/connexion`, `/signup` vers `/` | Garder une seule route par page |
-| F-04 | `/admin` redirige vers GuideHub alors que `/admin/*` est l'espace d'administration TIP | Renommer la redirection GuideHub (par exemple `/guides/admin`) |
+| F-04 | ~~`/admin` redirigeait vers GuideHub~~ | Résolu : redirection et pont GuideHub supprimés |
 | F-05 | Les dossiers `features/generations` et `features/landing` sont vides | Supprimer ou utiliser (`landing` pour le portail public) |
 | F-06 | Le dossier `pages/` mélange pages métier et gabarit TailAdmin | Ranger par fonctionnalité, comme `features/` |
-| F-07 | `STRUCTURE.md` est périmé : il cite Firebase et des routes `/admin/templates`, `/events/:id` qui n'existent plus | Réécrire à partir de l'arborescence réelle |
-| F-08 | Aucune route publique ni espace participant | Ajouter les routes de la section 8.2 |
+| F-07 | ~~`STRUCTURE.md` périmé~~ | Résolu : réécrit (plus de `/admin/referentiels` hors types de paquets, ni `/admin/stockage`) |
+| F-08 | Routes publiques : `/inscription/:eventId`, `/verify`, `/verify/:code`, `/forgot-password`, `/reset-password` livrées ; espace participant non livré | Espace participant restant à faire |
 | F-09 | Le découpage manuel des paquets JavaScript a déjà causé un écran blanc (commit `60e5a25`) | Ne pas le réintroduire sans test de démarrage |
-| F-10 | Le chargement d'OnlyOffice est un point de lenteur connu | Voir section 6 ; charger l'éditeur à la demande uniquement |
+| F-10 | Le chargement d'OnlyOffice était un point de lenteur connu | Résolu : édition en ligne retirée (section 6) |
 
 ### 8.2 Routes cibles
 
 | Zone | Routes | Accès |
 |---|---|---|
-| Publique | `/` (connexion), `/cours`, `/cours/:id`, `/inscription/:id`, `/accept-invitation` | Tous |
-| Participant | `/mon-espace`, `/mon-espace/badge`, `/mon-espace/programme`, `/mon-espace/supports`, `/mon-espace/certificats` | Participant connecté |
+| Publique | `/` (connexion), `/inscription/:eventId`, `/verify`, `/verify/:code`, `/forgot-password`, `/reset-password`, `/accept-invitation` (livrées) ; `/cours`, `/cours/:id` (à faire) | Tous |
+| Participant (à faire) | `/mon-espace`, `/mon-espace/badge`, `/mon-espace/programme`, `/mon-espace/supports`, `/mon-espace/certificats` | Participant connecté |
 | Personnel | `/dashboard`, `/evenements/*`, `/certificats`, `/documents/*`, `/workflow/*`, `/notifications`, `/profil`, `/utilisateurs` | Selon rôle (inchangé) |
-| Administration | `/admin/utilisateurs`, `/admin/referentiels`, `/admin/audit`, `/admin/stockage`, `/admin/guidehub` | Administrateur |
+| Administration | `/admin/utilisateurs`, `/admin/referentiels/types-paquets`, `/admin/audit` (les pages Référentiels responsables/enseignants et Stockage sont supprimées) | Administrateur |
 
 ### 8.3 Pages à créer
 
@@ -231,7 +215,7 @@ Relecture de [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md) à faire passer à l
 | Section 2.4 « Exclus » : portail d'inscription public | Entre dans le périmètre | Déplacer vers « Inclus » |
 | Section 2.4 « Exclus » : QR Code | Les certificats avec QR code restent dans la version actuelle | À confirmer (section 11), puis retirer des exclusions |
 | BF-01, BNF-04 : Clerk JWT | Remplacé | Google + jeton de session TIP |
-| BF-30, section 6.4.2 : édition ONLYOFFICE | Problèmes de chargement, alternative prévue | Reformuler en « éditeur en ligne » |
+| BF-30, section 6.4.2 : édition ONLYOFFICE | Retirée | Reformuler : correction par téléchargement/téléversement |
 | Section 7.1 : « proxy Clerk » sur Nginx | Supprimé | Retirer de la description et du schéma |
 | Section 7.2 : lignes « Sécurité Clerk » et « Édition documents » | Obsolètes | Mettre à jour la matrice |
 | Section 9.2 : Clerk dans les logiciels | Obsolète | Remplacer par Google Identity Services |
@@ -272,8 +256,29 @@ Suite de la numérotation BF-01 à BF-30 du cahier des charges.
 ## 11. Points à confirmer
 
 1. **Participants sans compte Google.** Avec « Google normal », un participant sans compte Google ne peut pas s'inscrire ni être invité. Est-ce acceptable pour le public visé ? Sinon, prévoir une connexion par lien envoyé par e-mail pour les participants.
-2. **Certificats et QR code.** La génération et la vérification par QR code restent-elles dans la version actuelle, et seul ce qui dépend du paiement passe-t-il dans l'évolution ? Le cahier des charges v2 exclut le QR code.
+2. ~~**Certificats et QR code.**~~ Tranché : QR code et code unique livrés (`docgen.issued_certificates`, vérification publique `/verify/:code`) ; seul le paiement reste en évolution.
 3. **Google Workspace ou Gmail personnel.** Les invitations et notifications partent-elles d'un compte Google Workspace de l'organisation ? Cela détermine le choix entre SMTP et API Gmail, et les quotas d'envoi.
-4. **GuideHub.** Migre-t-il aussi vers Google, ou accepte-t-il le jeton de session TIP ?
+4. ~~**GuideHub.**~~ Sans objet : GuideHub n'est plus intégré à TIP.
 5. **Comptes existants.** Tous les utilisateurs actuels ont-ils un compte Google correspondant à l'e-mail enregistré dans TIP ?
 6. **Fournisseur de paiement.** À choisir selon les pays des participants (Cameroun et pays partenaires), les moyens de paiement locaux et les frais.
+
+---
+
+## 12. État d'avancement (décembre 2026)
+
+Relevé établi dans le code (`services/*/app/api/v1`, migrations 020 à 030, `frontend/src/App.tsx`).
+
+| Domaine | Livré | Référence |
+|---|---|---|
+| Interface | Design AdminLTE 3.2, mode sombre, plein écran, loader de démarrage, pages d'erreur AdminLTE, SweetAlert2 | [ADR-014](decisions/014-adminlte-frontend-et-retraits.md) |
+| Authentification | Identifiant + mot de passe, « rester connecté » (`SESSION_REMEMBER_DAYS`), mot de passe oublié, Google Identity, photo Google, admin par défaut (`BOOTSTRAP_ADMIN_PASSWORD`) | [ADR-011](decisions/011-google-auth-session-jwt.md), migrations 020, 021 |
+| Participants | Inscription publique, badges sans QR (numéro lisible), présence par jour (saisie du numéro, recherche du nom), import CSV/Excel, anti-doublons e-mail/téléphone, export, parcours, statistiques année/pays (carte par villes), **menu Participants > Statistiques** (`/participants/statistiques`, tableau de bord type Power BI : filtres croisés année/pays/ville/activité/événement/rôle/genre/spécialité/présence, cross-filtering au clic, carte, entonnoir inscrits/présents/certifiés, tableau et export CSV/Excel ; API `GET /api/v1/participants/analytics[/options|/list|/export]`, support/admin), assistant (PDF/CSV) | [ADR-015](decisions/015-participants-badges-certificats-qr.md), migrations 015, 017, 023, 024, 029 ; **badge redessiné « style salon » (fond beige à formes abstraites, titre lisible, dates, nom en grand, bandeau coloré selon le rôle, sans QR code ni photo) ; badges Word « 1 badge par page » à la taille nette (CR80 / grand) ou planche A4** (`badges.docx?layout=card\|sheet&size=cr80\|large`), **impression PDF de `/mon-badge/:code` à la taille du badge**, **envoi des badges par e-mail** (fiche participant et envoi groupé, audit, `badge_sent_at`) |
+| Certificats | QR + code unique, vérification publique et manuelle, liste sur la fiche participant | migration 022 |
+| Événements | Vue calendrier/tableau, progression, Kanban (`events.event_tasks` : responsable choisi parmi les utilisateurs avec recherche + avatar, priorité Basse/Normale/Haute/Urgente avec cartes colorées, filtres par responsable et priorité), carte « Inscription en ligne » refondue et affiche d'inscription imprimable (aperçu + impression, sans tarif), programme et présentations par jour (`events.event_presentations`), programme `.docx` joint au paquet | migrations 025, 026, 028 |
+| Éditeur de documents | Édition en place façon Word : les paragraphes du rendu `docx-preview` (corps, tableaux, en-têtes/pieds) sont alignés sur les blocs de l'API `text-blocks` (LCS sur texte normalisé, `features/documents/alignBlocks.ts`), `contenteditable` en texte brut, surlignage des paragraphes modifiés, synchronisation page ↔ panneau « Contenu modifiable ». Barre d'outils : zoom −/+/%, « Ajuster à la largeur » (défaut), « Page entière », indicateur « Page x / n », plein écran (Échap, panneau repliable). Les blocs non repérés (zones flottantes des certificats) restent modifiables via le panneau ; seul le texte est envoyé, la mise en forme est préservée côté serveur. **Aperçu fidèle (PDF)** : `docx-preview` rendant mal les zones de texte flottantes des certificats, un sélecteur de vue propose « Aperçu fidèle (PDF) » (défaut pour les certificats ou si `docx-preview` échoue) et « Édition directe ». Le `.docx` enregistré est converti par LibreOffice headless côté docgen (`POST /api/v1/preview/pdf`, 15 Mo max, 60 s, 2 conversions simultanées, cache LRU par sha256) et affiché dans le lecteur PDF du navigateur ; l'aperçu se met à jour après « Enregistrer » ou « Actualiser l'aperçu » ; repli automatique sur l'édition directe si le service renvoie 503/504. | `pages/DocumentEditorPage.tsx`, `features/documents/inlineDocEditing.ts`, `npm run test:align` |
+| Catalogue | Vrais paquets de `Packages/` via `scripts/import_packages.py` | |
+| Genre et couleurs des statistiques | Colonne `events.participants.gender` (`F`/`M`/`X`, nullable ; migration 030), champ « Genre » facultatif (saisie, édition, inscription publique), import CSV/Excel (colonnes Genre/Sexe/Gender/Civilité : M., Mme, Mlle, Mr, Homme, Femme, Dr ignoré), export, fiche participant ; analytique : colonne `gender` en priorité puis `registration_meta`, cartes Femmes/Hommes/% femmes, donut genre et barres genre × rôle, filtre genre (`GET /participants/analytics` : `women`, `men`, `women_rate`, `gender_by_role`). Cartes de statistiques recolorées en couleurs pleines AdminLTE à sens fixe (bleu info = totaux, vert = présents, jaune = en attente, rouge = absents/alertes, violet/orange/teal/rose = autres, marine et vert AO = accents ; classes `tip-bg-*`, `lib/statColors.ts`), même palette dans les graphiques apexcharts | migration 030 ; `scripts/seed_gender.py` |
+| Démo | `scripts/seed_demo.py` (`--purge`, genre généré à partir du prénom), `scripts/seed_gender.py` (`--apply`/`--verify`, idempotent) | |
+| Exploitation | `docker-compose.lite.yml`, variables `.env` nettoyées ; Clerk, OnlyOffice, GuideHub, Prometheus/Grafana retirés | |
+
+Restent à faire : espace participant, paiements (BF-39 à BF-41), alternative d'édition en ligne (Collabora), synchronisation de `database/schema.sql` avec toutes les migrations (le CHECK de `identity.utilisateurs.role` et les colonnes de workflow de `docgen.generation_jobs` y sont en retard).

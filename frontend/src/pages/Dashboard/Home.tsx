@@ -5,9 +5,9 @@ import { useTranslation } from "../../i18n/useTranslation";
 import DashboardAdmin from "../../features/dashboard/DashboardAdmin";
 import DashboardPreparateur from "../../features/dashboard/DashboardPreparateur";
 import {
+  DashboardSupportAdmin,
   DashboardControleProcedure,
   DashboardControleValidateur,
-  DashboardSupportAdmin,
   DashboardValidateur,
 } from "../../features/dashboard/WorkflowDashboards";
 

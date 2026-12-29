@@ -7,7 +7,7 @@ TIP n'est qu'un composant de l'écosystème. D'autres produits coexistent avec *
 ```mermaid
 flowchart TB
     subgraph tip_repo [Dépôt traumatec-impact-platform]
-        TIP_FE[Frontend React + TailAdmin]
+        TIP_FE[Frontend React + AdminLTE 3.2]
         TIP_GW[Nginx Gateway]
         TIP_MS[Microservices FastAPI]
         TIP_DB[(PostgreSQL TIP)]
@@ -19,13 +19,11 @@ flowchart TB
         G_DB[(DB Guides)]
     end
 
-    FB[Firebase Auth — projet commun]
+    GOOGLE[Google Identity]
 
     TIP_FE --> TIP_GW --> TIP_MS --> TIP_DB
-    TIP_FE --> FB
-    G_FE --> FB
+    TIP_FE --> GOOGLE
     G_FE --> G_API --> G_DB
-    TIP_FE -.->|lien URL| G_FE
 ```
 
 | Produit | Dépôt | Stack | Rôle |
@@ -35,12 +33,7 @@ flowchart TB
 
 ## Intégration TIP ↔ Guides
 
-| Mécanisme | Périmètre actuel | Évolution |
-|-----------|------------------|-----------|
-| SSO Firebase | Même projet Firebase, JWT partagé | Config SSO Guides (hors S1–S4 TIP) |
-| Lien UI | Bouton « Voir la procédure » → URL externe | Contextuel par type d'événement |
-| API commune | **Non** — pas d'appels REST obligatoires | Optionnel : deep-link avec `?theme=iec` |
-| Base de données | **Séparées** | — |
+**Aucune.** La documentation et les guides sont dans l'application GuideHub elle-même ; TIP n'a plus de pont d'authentification, de proxy ni d'API vers GuideHub. Seul un lien externe « Documentation » (nouvel onglet) est possible via `VITE_DOCS_URL`.
 
 ## Deux façons d'étendre l'écosystème
 
@@ -55,25 +48,10 @@ Pour étendre **DocGen / événements / admin** dans ce produit :
 Pour un produit autonome comme **Guides (Next.js)** :
 
 - Créer un **nouveau dépôt**
-- Réutiliser **Firebase Auth** (même `projectId`)
-- Exposer une URL dédiée ; TIP ne proxy pas l'API Guides
-- Documenter le lien dans TIP via `VITE_GUIDES_URL`
+- Choisir son propre mécanisme d'authentification (TIP utilise Google Identity + jeton de session, ADR-011)
+- Exposer une URL dédiée ; TIP ne proxy pas l'API de l'application externe
+- Au besoin, ajouter un simple lien dans TIP via `VITE_DOCS_URL`
 
-Voir [ADR-009](decisions/009-external-apps-nextjs-guides.md).
-
-## Configuration TIP (lien Guides)
-
-```env
-# .env — optionnel, Sprint ultérieur
-VITE_GUIDES_URL=https://guides.traumatec.org
-```
-
-Dans le frontend TIP, un lien simple suffit en V1 :
-
-```tsx
-<a href={import.meta.env.VITE_GUIDES_URL} target="_blank" rel="noopener">
-  Guides procédures
-</a>
-```
+Voir [ADR-009](decisions/009-external-apps-nextjs-guides.md) (abandonné).
 
 Pas de greffage Next.js dans le `docker-compose.yml` TIP.

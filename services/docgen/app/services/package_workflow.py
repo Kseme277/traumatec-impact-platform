@@ -841,6 +841,8 @@ async def list_workflow_queue(
                            j.created_at, j.completed_at, j.requested_by_id,
                            j.assigned_reviewer_id, j.phase_started_at, j.phase_due_at,
                            e.title AS event_title, e.project_number,
+                           e.start_date AS event_start_date, e.end_date AS event_end_date,
+                           e.city AS event_city, e.country AS event_country,
                            e.organizer_responsible_user_id,
                            CASE WHEN j.phase_due_at IS NOT NULL AND j.phase_due_at < now()
                                 THEN TRUE ELSE FALSE END AS is_overdue
@@ -866,6 +868,8 @@ async def list_workflow_queue(
                        j.created_at, j.completed_at, j.requested_by_id,
                        j.assigned_reviewer_id, j.phase_started_at, j.phase_due_at,
                        e.title AS event_title, e.project_number,
+                       e.start_date AS event_start_date, e.end_date AS event_end_date,
+                       e.city AS event_city, e.country AS event_country,
                        e.organizer_responsible_user_id,
                        CASE WHEN j.phase_due_at IS NOT NULL AND j.phase_due_at < now() THEN TRUE ELSE FALSE END AS is_overdue
                 FROM docgen.generation_jobs j
@@ -950,7 +954,8 @@ async def workflow_stats(db: AsyncSession, *, role_filter: str, user_id: int) ->
     }
 
 
-def build_delivery_mailto(job: dict[str, Any], *, app_public_url: str) -> str:
+def build_delivery_message(job: dict[str, Any], *, app_public_url: str) -> dict[str, str]:
+    """Destinataire (éventuellement vide), objet et corps du message de livraison."""
     meta = job.get("metadata_json") or {}
     if isinstance(meta, str):
         meta = json.loads(meta)
@@ -960,15 +965,6 @@ def build_delivery_mailto(job: dict[str, Any], *, app_public_url: str) -> str:
         or meta.get("responsible_email")
         or ""
     ).strip()
-    if not email:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=(
-                "Email du responsable national manquant. "
-                "Renseignez-le sur la fiche événement ou dans Administration → Référentiels."
-            ),
-        )
-
     project = job.get("project_number") or "projet"
     title = job.get("event_title") or project
     download_url = f"{app_public_url.rstrip('/')}/documents/generation?event={job['event_id']}"
@@ -979,4 +975,17 @@ def build_delivery_mailto(job: dict[str, Any], *, app_public_url: str) -> str:
         f"Téléchargement : {download_url}\n\n"
         f"Cordialement,\nProcessing Support Platform"
     )
-    return f"mailto:{quote(email)}?subject={quote(subject)}&body={quote(body)}"
+    return {"to": email, "subject": subject, "body": body}
+
+
+def build_delivery_mailto(job: dict[str, Any], *, app_public_url: str) -> str:
+    msg = build_delivery_message(job, app_public_url=app_public_url)
+    if not msg["to"]:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "Email du responsable national manquant. "
+                "Renseignez-le sur la fiche événement ou dans Administration → Référentiels."
+            ),
+        )
+    return f"mailto:{quote(msg['to'])}?subject={quote(msg['subject'])}&body={quote(msg['body'])}"

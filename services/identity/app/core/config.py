@@ -32,15 +32,7 @@ class Settings(BaseServiceSettings):
     bootstrap_admin_email: str = ""
     bootstrap_admin_nom: str = ""
     bootstrap_admin_prenom: str = ""
-
-    # GuideHub / traumatec-guide-evens — voir .env (GUIDES_*)
-    guides_bridge_enabled: bool = False
-    guides_api_url: str = ""
-    guides_web_url: str = ""
-    guides_proxy_web_url: str = ""
-    guides_company_slug: str = ""
-    guides_bridge_email: str = ""
-    guides_bridge_password: str = ""
+    bootstrap_admin_password: str = ""
 
     @model_validator(mode="after")
     def resolve_app_public_url_for_lan(self) -> Self:

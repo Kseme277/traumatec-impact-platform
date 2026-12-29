@@ -96,12 +96,6 @@ export const TUTORIAL_STEPS: TutorialStepConfig[] = [
     bodyKey: "tutorial.steps.assistantFab.body",
   },
   {
-    id: "guides",
-    target: "guides-widget",
-    titleKey: "tutorial.steps.guides.title",
-    bodyKey: "tutorial.steps.guides.body",
-  },
-  {
     id: "admin",
     target: "nav-admin",
     titleKey: "tutorial.steps.admin.title",

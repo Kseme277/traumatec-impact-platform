@@ -1,16 +1,15 @@
-import type { ReactNode } from "react";
-import MetricCard from "../../../components/common/MetricCard";
+import SmallBox from "../../../components/adminlte/SmallBox";
 
 interface UserStatCardProps {
   label: string;
   value: number | string;
-  icon: ReactNode;
-  iconBgClassName: string;
+  /** Classe Font Awesome, ex. "fas fa-users". */
+  icon: string;
+  color?: "info" | "success" | "warning" | "danger" | "primary" | "purple" | "orange" | "teal" | "navy";
   to?: string;
   hint?: string;
-  onClick?: () => void;
 }
 
-export default function UserStatCard(props: UserStatCardProps) {
-  return <MetricCard {...props} />;
+export default function UserStatCard({ label, value, icon, color = "info", to, hint }: UserStatCardProps) {
+  return <SmallBox label={hint ? `${label}` : label} value={value} icon={icon} color={color} to={to} />;
 }

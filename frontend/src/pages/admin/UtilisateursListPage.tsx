@@ -1,16 +1,14 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import AdminBreadcrumb from "../../components/common/AdminBreadcrumb";
-import ComponentCard from "../../components/common/ComponentCard";
+import Card from "../../components/adminlte/Card";
 import DataTablePagination from "../../components/common/DataTablePagination";
 import PageMeta from "../../components/common/PageMeta";
 import TableLoader from "../../components/common/TableLoader";
-import Button from "../../components/ui/button/Button";
-import { CheckCircleIcon, ErrorIcon, GroupIcon } from "../../icons";
+import UserStatsBar from "../../features/admin/users/UserStatsBar";
 import UtilisateursTable from "../../features/admin/users/UtilisateursTable";
-import UserStatCard from "../../features/admin/users/UserStatCard";
 import { useAdminUsers } from "../../features/admin/users/useAdminUsers";
-import type { Utilisateur } from "../../features/auth/types";
+import { ALL_ROLES, normalizeRoles, roleLabel, type Utilisateur } from "../../features/auth/types";
 import { useTranslation } from "../../i18n/useTranslation";
 import { usePagination } from "../../hooks/usePagination";
 
@@ -21,6 +19,19 @@ export default function UtilisateursListPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [resendingId, setResendingId] = useState<number | null>(null);
 
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((user) => {
+      if (roleFilter && !normalizeRoles(user.roles, user.role).includes(roleFilter as never)) return false;
+      if (!q) return true;
+      return [user.email, user.username, user.phone, user.nom, user.prenom]
+        .some((v) => typeof v === "string" && v.toLowerCase().includes(q));
+    });
+  }, [users, search, roleFilter]);
+
   const {
     paginatedItems,
     page,
@@ -29,7 +40,7 @@ export default function UtilisateursListPage() {
     totalItems,
     rangeStart,
     rangeEnd,
-  } = usePagination(users, 10, String(users.length));
+  } = usePagination(filteredUsers, 10, `${filteredUsers.length}|${search}|${roleFilter}`);
 
   const handleToggle = async (user: Utilisateur) => {
     setTogglingId(user.id);
@@ -49,8 +60,6 @@ export default function UtilisateursListPage() {
     setResendingId(null);
   };
 
-  const activeCount = users.filter((user) => user.est_actif).length;
-
   return (
     <>
       <PageMeta
@@ -59,38 +68,47 @@ export default function UtilisateursListPage() {
       />
       <AdminBreadcrumb pageTitle={t("users.title")} crumbs={[{ label: t("nav.admin"), to: "/" }]} />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3 md:gap-6">
-        <UserStatCard
-          label={t("common.total")}
-          value={isLoading ? "—" : users.length}
-          icon={<GroupIcon className="size-6 text-brand-500 dark:text-brand-400" />}
-          iconBgClassName="bg-brand-50 dark:bg-brand-500/15"
-          to="/admin/utilisateurs"
-        />
-        <UserStatCard
-          label={t("users.activeCount")}
-          value={isLoading ? "—" : activeCount}
-          icon={<CheckCircleIcon className="size-6 text-success-600 dark:text-success-500" />}
-          iconBgClassName="bg-success-50 dark:bg-success-500/15"
-          to="/admin/utilisateurs"
-          hint={t("dashboard.metricHintUsers")}
-        />
-        <UserStatCard
-          label={t("users.inactiveCount")}
-          value={isLoading ? "—" : users.length - activeCount}
-          icon={<ErrorIcon className="size-6 text-error-600 dark:text-error-500" />}
-          iconBgClassName="bg-error-50 dark:bg-error-500/15"
-          to="/admin/utilisateurs"
-        />
+      <div className="d-flex justify-content-end mb-3">
+        <Link to="/admin/utilisateurs/nouveau" className="btn btn-tip">
+          <i className="fas fa-plus mr-1" />
+          {t("users.invite")}
+        </Link>
       </div>
 
-      <ComponentCard title={t("users.list")} desc={t("users.listDesc")}>
-        <div className="mb-6 flex flex-wrap justify-end gap-3">
-          <Link to="/admin/utilisateurs/nouveau">
-            <Button size="sm">+ {t("users.invite")}</Button>
-          </Link>
-        </div>
+      {!isLoading && <UserStatsBar users={users} />}
 
+      <Card
+        title={t("users.list")}
+        tools={
+          <div className="d-flex align-items-center" style={{ gap: 8 }}>
+            <div className="input-group input-group-sm" style={{ width: 240 }}>
+              <input
+                type="search"
+                className="form-control"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t("users.searchPlaceholder")}
+              />
+              <div className="input-group-append">
+                <span className="input-group-text"><i className="fas fa-search" /></span>
+              </div>
+            </div>
+            <select
+              className="form-control form-control-sm"
+              style={{ width: 180 }}
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              aria-label={t("common.role")}
+            >
+              <option value="">{t("users.allRoles")}</option>
+              {ALL_ROLES.map((role) => (
+                <option key={role} value={role}>{roleLabel(role, t)}</option>
+              ))}
+            </select>
+          </div>
+        }
+        noPadding
+      >
         {isLoading ? (
           <TableLoader message={t("users.loading")} />
         ) : (
@@ -114,7 +132,7 @@ export default function UtilisateursListPage() {
             />
           </>
         )}
-      </ComponentCard>
+      </Card>
     </>
   );
 }

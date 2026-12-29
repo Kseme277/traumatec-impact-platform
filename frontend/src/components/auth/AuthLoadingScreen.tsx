@@ -9,7 +9,7 @@ interface AuthLoadingScreenProps {
 
 export default function AuthLoadingScreen({ message, splash = true }: AuthLoadingScreenProps) {
   if (!splash) {
-    return <SpinnerLoader message={message} className="min-h-[40vh]" />;
+    return <SpinnerLoader message={message} className="py-5" />;
   }
   return <TipSplashLoader message={message} />;
 }

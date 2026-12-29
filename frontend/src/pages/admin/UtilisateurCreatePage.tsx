@@ -1,10 +1,9 @@
 import { useAuth } from "../../context/AuthContext";
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import AdminBreadcrumb from "../../components/common/AdminBreadcrumb";
-import ComponentCard from "../../components/common/ComponentCard";
+import Card from "../../components/adminlte/Card";
 import PageMeta from "../../components/common/PageMeta";
-import Button from "../../components/ui/button/Button";
 import UtilisateurForm from "../../features/admin/users/UtilisateurForm";
 import { createUser } from "../../api/users";
 import { ApiError } from "../../api/client";
@@ -59,7 +58,7 @@ export default function UtilisateurCreatePage() {
     <>
       <PageMeta
         title={`${t("users.invite")} | ${t("common.appName")}`}
-        description={t("users.newUserDesc")}
+        description={t("users.invite")}
       />
       <AdminBreadcrumb
         pageTitle={t("users.invite")}
@@ -69,21 +68,14 @@ export default function UtilisateurCreatePage() {
         ]}
       />
 
-      <ComponentCard title={t("users.newUser")} desc={t("users.newUserDesc")}>
+      <Card bodyClassName="p-4">
         <UtilisateurForm
           isSubmitting={isSubmitting}
           onSubmit={handleSubmit}
           onCancel={() => navigate("/admin/utilisateurs")}
         />
-      </ComponentCard>
+      </Card>
 
-      <div className="mt-4">
-        <Link to="/admin/utilisateurs">
-          <Button variant="outline" size="sm">
-            {t("common.backToList")}
-          </Button>
-        </Link>
-      </div>
     </>
   );
 }

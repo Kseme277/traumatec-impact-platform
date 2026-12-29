@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "../../components/ui/table";
 import { fetchTemplateVariablesGuide } from "../../api/catalog";
 import { getApiToken } from "../../lib/apiToken";
 import { useTranslation } from "../../i18n/useTranslation";
@@ -75,83 +68,76 @@ export default function TemplateVariablesGuide() {
   }, [guide, categoryOrder]);
 
   if (error) {
-    return <p className="text-sm text-error-600 dark:text-error-400">{error}</p>;
+    return <p className="text-danger mb-0">{error}</p>;
   }
 
   if (!guide) {
-    return <p className="text-sm text-gray-500">{t("common.loading")}</p>;
+    return <p className="text-muted mb-0">{t("common.loading")}</p>;
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-3">
+    <div>
+      <div className="row">
         {guide.mechanisms.map((item) => (
-          <div
-            key={item.id}
-            className="rounded-lg border border-gray-100 bg-gray-50/80 p-3 dark:border-gray-800 dark:bg-gray-900/40"
-          >
-            <p className="text-sm font-medium text-gray-800 dark:text-white/90">{item.title}</p>
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{item.description}</p>
+          <div key={item.id} className="col-sm-4 mb-3">
+            <div className="callout callout-info h-100 mb-0">
+              <h6 className="font-weight-bold">{item.title}</h6>
+              <p className="small text-muted mb-0">{item.description}</p>
+            </div>
           </div>
         ))}
       </div>
 
-      <p className="text-sm text-gray-600 dark:text-gray-300">{t("documents.variablesGuideIntro")}</p>
+      <p className="mb-4">{t("documents.variablesGuideIntro")}</p>
 
       {grouped.map(({ id, rows }) => (
-        <div key={id}>
-          <h4 className="mb-2 text-sm font-semibold text-gray-800 dark:text-white/90">
-            {categoryLabel(id)}
-          </h4>
-          <div className="overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-800">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableCell isHeader className="px-3 py-2 text-xs">{t("documents.varColPlaceholder")}</TableCell>
-                  <TableCell isHeader className="px-3 py-2 text-xs">{t("documents.varColMeaning")}</TableCell>
-                  <TableCell isHeader className="px-3 py-2 text-xs">{t("documents.varColEventField")}</TableCell>
-                  <TableCell isHeader className="px-3 py-2 text-xs">{t("documents.varColExample")}</TableCell>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+        <div key={id} className="mb-4">
+          <h5 className="font-weight-bold mb-2">{categoryLabel(id)}</h5>
+          <div className="table-responsive">
+            <table className="table table-hover table-sm table-bordered mb-0">
+              <thead style={{ background: "#6f8fa0", color: "#fff" }}>
+                <tr>
+                  <th>{t("documents.varColPlaceholder")}</th>
+                  <th>{t("documents.varColMeaning")}</th>
+                  <th>{t("documents.varColEventField")}</th>
+                  <th>{t("documents.varColExample")}</th>
+                </tr>
+              </thead>
+              <tbody>
                 {rows.map((row) => (
-                  <TableRow key={row.key}>
-                    <TableCell className="px-3 py-2 align-top">
-                      <code className="text-xs text-brand-700 dark:text-brand-300">{row.primary_placeholder}</code>
+                  <tr key={row.key}>
+                    <td className="align-top">
+                      <code>{row.primary_placeholder}</code>
                       {row.placeholders.length > 1 && (
-                        <p className="mt-1 text-[11px] text-gray-400">
-                          {row.placeholders.slice(1, 3).join(" · ")}
-                        </p>
+                        <small className="d-block text-muted mt-1">{row.placeholders.slice(1, 3).join(" · ")}</small>
                       )}
-                    </TableCell>
-                    <TableCell className="px-3 py-2 align-top text-sm text-gray-700 dark:text-gray-200">
-                      <span className="font-medium">{row.label}</span>
-                      <p className="mt-0.5 text-xs text-gray-500">{row.description}</p>
-                    </TableCell>
-                    <TableCell className="px-3 py-2 align-top text-xs text-gray-500">{row.event_field}</TableCell>
-                    <TableCell className="px-3 py-2 align-top text-xs text-gray-600 dark:text-gray-300">{row.example}</TableCell>
-                  </TableRow>
+                    </td>
+                    <td className="align-top">
+                      <span className="font-weight-bold">{row.label}</span>
+                      <small className="d-block text-muted">{row.description}</small>
+                    </td>
+                    <td className="align-top small text-muted">{row.event_field}</td>
+                    <td className="align-top small">{row.example}</td>
+                  </tr>
                 ))}
-              </TableBody>
-            </Table>
+              </tbody>
+            </table>
           </div>
         </div>
       ))}
 
-      <div>
-        <h4 className="mb-2 text-sm font-semibold text-gray-800 dark:text-white/90">
-          {t("documents.varKeepTitle")}
-        </h4>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-gray-600 dark:text-gray-300">
+      <div className="mb-3">
+        <h5 className="font-weight-bold mb-2">{t("documents.varKeepTitle")}</h5>
+        <ul className="pl-4 mb-0">
           {guide.keep_samples.map((item) => (
             <li key={item.sample}>
-              <code className="text-xs">{item.sample}</code> — {item.description}
+              <code>{item.sample}</code> — {item.description}
             </li>
           ))}
         </ul>
       </div>
 
-      <p className="text-xs text-gray-500 dark:text-gray-400">{t("documents.variablesScriptHint")}</p>
+      <p className="small text-muted mb-0">{t("documents.variablesScriptHint")}</p>
     </div>
   );
 }

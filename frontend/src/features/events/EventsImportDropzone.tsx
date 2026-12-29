@@ -1,6 +1,5 @@
 import { useCallback } from "react";
 import { useDropzone } from "react-dropzone";
-import { DownloadIcon } from "../../icons";
 import { useTranslation } from "../../i18n/useTranslation";
 import EventsImportProgressBar from "./EventsImportProgressBar";
 
@@ -43,26 +42,26 @@ export default function EventsImportDropzone({
     <div>
       <div
         {...getRootProps()}
-        className={`cursor-pointer rounded-xl border-2 border-dashed px-6 py-8 text-center transition focus:outline-none focus:ring-2 focus:ring-brand-500/30 ${
-          isDragActive
-            ? "border-brand-500 bg-brand-50 dark:bg-brand-500/10"
-            : "border-gray-200 bg-gray-50 hover:border-brand-400 dark:border-gray-700 dark:bg-white/[0.02] dark:hover:border-brand-500/50"
-        } ${isSubmitting ? "cursor-not-allowed opacity-60" : ""}`}
+        className={`text-center p-4 border ${isDragActive ? "border-success bg-light" : "bg-light"}`}
+        style={{
+          borderStyle: "dashed",
+          borderWidth: 2,
+          cursor: isSubmitting ? "not-allowed" : "pointer",
+          opacity: isSubmitting ? 0.6 : 1,
+        }}
       >
         <input {...getInputProps()} />
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-white shadow-theme-xs dark:bg-gray-900">
-          <DownloadIcon className="size-6 text-brand-500" />
+        <div className="mb-2 text-success">
+          <i className="fas fa-file-upload fa-2x" />
         </div>
-        <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+        <p className="font-weight-bold mb-1">
           {isSubmitting
             ? t("common.importing")
             : isDragActive
               ? t("common.dragDropHere")
               : t("events.importDropzone")}
         </p>
-        <p className="mt-2 text-theme-xs text-gray-500 dark:text-gray-400">
-          {t("events.importDropzoneHint")}
-        </p>
+        <p className="small text-muted mb-0">{t("events.importDropzoneHint")}</p>
       </div>
 
       {importProgress && <EventsImportProgressBar progress={importProgress} />}

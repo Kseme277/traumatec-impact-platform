@@ -22,17 +22,21 @@ export default function WorkflowFileReviewProgress({ files }: WorkflowFileReview
 
   if (total === 0) return null;
 
+  const pct = total > 0 ? Math.round(((approved + rejected) / total) * 100) : 0;
+
   return (
-    <div className="rounded-xl border border-gray-200 bg-gray-50/80 px-4 py-3 dark:border-gray-800 dark:bg-gray-900/40">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-          {t("workflow.fileReviewProgress")}
-        </p>
-        <p className="text-xs text-gray-500">
+    <div className="border bg-light px-3 py-3">
+      <div className="d-flex flex-wrap align-items-center justify-content-between mb-2" style={{ gap: 8 }}>
+        <strong>{t("workflow.fileReviewProgress")}</strong>
+        <small className="text-muted">
           {approved + rejected}/{total} {t("workflow.filesReviewed")}
-        </p>
+        </small>
       </div>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="progress mb-2" style={{ height: 8 }}>
+        <div className="progress-bar bg-success" style={{ width: `${total ? (approved / total) * 100 : pct}%` }} />
+        <div className="progress-bar bg-danger" style={{ width: `${total ? (rejected / total) * 100 : 0}%` }} />
+      </div>
+      <div className="d-flex flex-wrap" style={{ gap: 8 }}>
         {pending > 0 ? (
           <Badge color="warning" size="sm">
             {pending} {t("workflow.fileStatus.pending").toLowerCase()}
@@ -50,11 +54,9 @@ export default function WorkflowFileReviewProgress({ files }: WorkflowFileReview
         ) : null}
       </div>
       {!allApproved ? (
-        <p className="mt-2 text-xs text-gray-500">{t("workflow.fileReviewRequired")}</p>
+        <p className="small text-muted mt-2 mb-0">{t("workflow.fileReviewRequired")}</p>
       ) : (
-        <p className="mt-2 text-xs text-success-600 dark:text-success-500">
-          {t("workflow.fileReviewComplete")}
-        </p>
+        <p className="small text-success mt-2 mb-0">{t("workflow.fileReviewComplete")}</p>
       )}
     </div>
   );

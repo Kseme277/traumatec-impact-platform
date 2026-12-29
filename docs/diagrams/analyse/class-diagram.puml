@@ -1,147 +1,256 @@
 @startuml tip-class-analysis
 !include ../_common.puml
 hide methods
-skinparam nodesep 75
-skinparam ranksep 70
+skinparam nodesep 60
+skinparam ranksep 60
 skinparam classFontSize 11
+skinparam packageStyle rectangle
 
-class Utilisateur {
-  id
-  googleSub
-  email
-  nom
-  prenom
-  role
-  estActif
+package "Identité (identity)" {
+  class Utilisateur {
+    id
+    username
+    email
+    nom
+    prenom
+    googleSub
+    avatarUrl
+    estActif
+    lastAccess
+  }
+  class Role <<énumération>> {
+    administrateur
+    support_administratif
+    controle_procedure
+    validateur
+  }
+  class Notification {
+    id
+    type
+    title
+    body
+    readAt
+  }
+  class JournalAudit {
+    id
+    action
+    entityType
+    entityId
+    createdAt
+  }
 }
 
-class Role {
-  code
-  libelle
+package "Événements (events)" {
+  class ImportAnnuel {
+    id
+    year
+    filename
+    rowCount
+    errorReport
+  }
+  class Evenement {
+    id
+    projectNumber
+    title
+    preparationTheme
+    packageType
+    status
+    startDate
+    endDate
+    country
+    city
+    registrationOpen
+    registrationFee
+  }
+  class Participant {
+    id
+    fullName
+    email
+    phone
+    hospital
+    profession
+    gender
+    certificateRole
+    registrationSource
+    paymentStatus
+  }
+  class BadgeParticipant {
+    badgeCode
+    photoKey
+  }
+  class Presence {
+    id
+    day
+    checkedInAt
+    method
+  }
+  class TacheEvenement {
+    id
+    title
+    status
+    position
+    dueDate
+    assigneeName
+    assigneeUserId
+    priority
+  }
+  class PresentationProgramme {
+    id
+    day
+    position
+    startTime
+    endTime
+    title
+    room
+  }
+  class Enseignant {
+    id
+    lastName
+    firstName
+    email
+  }
+  class ContactNational {
+    id
+    fullName
+    email
+    country
+  }
+  class PieceJointe {
+    id
+    attachmentType
+    filePath
+  }
 }
 
-class Notification {
-  id
-  type
-  title
-  body
-  readAt
+package "Catalogue (catalog)" {
+  class CategorieActivite {
+    code
+    label
+    sortOrder
+  }
+  class TypePaquet {
+    code
+    label
+    activityKind
+    durationDays
+    preparationTheme
+  }
+  class PackageBundle {
+    id
+    packageType
+    version
+    isActive
+    zipPath
+  }
+  class PackageTemplate {
+    id
+    code
+    name
+    documentType
+    filePath
+    version
+  }
+  class JeuCertificats {
+    id
+    code
+    name
+    preparationTheme
+  }
+  class EtapeCertificat {
+    stepNumber
+    name
+    filePath
+  }
+  class ProfilEvenement {
+    id
+    name
+    preparationTheme
+    packageType
+  }
 }
 
-class ImportAnnuel {
-  id
-  year
-  filename
-  rowCount
-  errorReport
+package "Génération documentaire (docgen)" {
+  class JobGeneration {
+    id
+    status
+    workflowStatus
+    zipFilename
+    certificateCount
+    createdAt
+  }
+  class RevueFichier {
+    id
+    templateCode
+    status
+    comment
+    reviewedAt
+  }
+  class EtapeWorkflow {
+    id
+    step
+    action
+    createdAt
+  }
+  class GenerationCertificats {
+    id
+    roleFilter
+    certificateCount
+    filename
+    createdAt
+  }
+  class CertificatEmis {
+    code
+    fullName
+    role
+    issuedAt
+    revokedAt
+  }
 }
 
-class Evenement {
-  id
-  projectNumber
-  title
-  preparationTheme
-  packageType
-  status
-  startDate
-  endDate
-  country
-  city
-}
+' --- Identité ---
+Utilisateur "0..*" -- "1..*" Role : possède (user_roles)
+Utilisateur "1" *-- "0..*" Notification : reçoit
+Utilisateur "0..1" <-- "0..*" JournalAudit : acteur
 
-class Participant {
-  id
-  fullName
-  hospital
-  email
-  statut
-}
+' --- Événements ---
+Utilisateur "1" --> "0..*" ImportAnnuel : importe
+ImportAnnuel "0..1" o-- "0..*" Evenement : alimente
+Utilisateur "0..1" <-- "0..*" Evenement : responsable organisateur
+Evenement "1" *-- "0..*" Participant : contient
+Participant "1" *-- "0..1" BadgeParticipant : badge QR
+Participant "1" *-- "0..*" Presence : présent le jour
+Evenement "1" *-- "0..*" Presence : pointage par jour
+Utilisateur "0..1" <-- "0..*" Presence : pointé par
+Evenement "1" *-- "0..*" TacheEvenement : Kanban
+Evenement "1" *-- "0..*" PresentationProgramme : programme
+Participant "0..1" <-- "0..*" PresentationProgramme : intervenant
+Evenement "0..*" -- "0..*" Enseignant : enseignants
+Evenement "0..*" ..> "0..1" ContactNational : responsable national (par nom)
+Evenement "1" *-- "0..*" PieceJointe : pièces jointes
 
-class JobGeneration {
-  id
-  status
-  workflowStatus
-  zipPath
-  zipFilename
-  certificateCount
-  createdAt
-}
+' --- Catalogue ---
+CategorieActivite "1" o-- "1..*" TypePaquet : regroupe
+TypePaquet "1" --> "0..*" PackageBundle : version du paquet
+PackageBundle "1" o-- "1..*" PackageTemplate : contient
+JeuCertificats "1" *-- "1..*" EtapeCertificat : étapes
+ProfilEvenement "0..*" --> "0..1" PackageBundle : paquet actif
+ProfilEvenement "0..*" --> "0..1" JeuCertificats : modèle de certificat
+ProfilEvenement "0..*" ..> "0..*" PackageTemplate : sélection
+Evenement "0..*" --> "0..1" ProfilEvenement : profil appliqué
+Evenement "0..*" --> "0..1" JeuCertificats : utilise
+Evenement "0..*" ..> "1" TypePaquet : type de paquet
 
-class RevueFichier {
-  id
-  templateCode
-  status
-  comment
-  reviewedAt
-}
-
-class JeuCertificats {
-  id
-  code
-  name
-  preparationTheme
-}
-
-class CategorieActivite {
-  code
-  label
-  sortOrder
-  isBuiltin
-}
-
-class TypePaquet {
-  code
-  label
-  activityKind
-  durationDays
-  preparationTheme
-}
-
-class PackageBundle {
-  id
-  packageType
-  version
-  isActive
-  zipPath
-}
-
-class PackageTemplate {
-  id
-  code
-  name
-  documentType
-  filePath
-}
-
-' Bande 1 — identité
-Utilisateur -[hidden]right- Role
-Role -[hidden]right- Notification
-
-' Bande 2 — événements (cœur métier)
-ImportAnnuel -[hidden]right- Evenement
-Evenement -[hidden]right- Participant
-Participant -[hidden]right- JobGeneration
-JobGeneration -[hidden]right- RevueFichier
-
-' Bande 3 — catalogue
-CategorieActivite -[hidden]right- TypePaquet
-TypePaquet -[hidden]right- PackageBundle
-PackageBundle -[hidden]right- PackageTemplate
-PackageTemplate -[hidden]right- JeuCertificats
-
-Utilisateur -[hidden]down- ImportAnnuel
-Evenement -[hidden]down- CategorieActivite
-
-Utilisateur "1" -down-> "1..*" Role : possède
-Utilisateur "1" -down-> "0..*" Notification : reçoit
-Utilisateur "1" -down-> "0..*" Evenement : organise
-ImportAnnuel "1" -down-> "0..*" Evenement : alimente
-Evenement "1" -down-> "1..*" Participant : contient
-Evenement "1" -right-> "0..*" JobGeneration : produit
-JobGeneration "1" -down-> "0..*" RevueFichier : contrôle
-CategorieActivite "1" -down-> "1..*" TypePaquet : regroupe
-PackageBundle "1" -down-> "1..*" PackageTemplate : contient
-TypePaquet -down-> PackageBundle : <<type>>
-Evenement -down-> JeuCertificats : <<utilise>>
+' --- Génération documentaire ---
+Evenement "1" --> "0..*" JobGeneration : produit
+Utilisateur "1" <-- "0..*" JobGeneration : demandé par
+Utilisateur "0..1" <-- "0..*" JobGeneration : contrôleur / validateur
+JobGeneration "1" *-- "0..*" RevueFichier : contrôle
+JobGeneration "1" *-- "1..*" EtapeWorkflow : historise
+JobGeneration "0..*" ..> "0..*" PackageTemplate : modèles utilisés
+RevueFichier "0..*" ..> "1" PackageTemplate : porte sur
+Evenement "1" --> "0..*" GenerationCertificats : certificats générés
+Utilisateur "1" <-- "0..*" GenerationCertificats : demandé par
+GenerationCertificats "1" *-- "0..*" CertificatEmis : QR + code unique
+Evenement "1" *-- "0..*" CertificatEmis : émis pour
 
 @enduml

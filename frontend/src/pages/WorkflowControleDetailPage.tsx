@@ -1,11 +1,9 @@
 import { useAuth } from "../context/AuthContext";
 import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
-import { ArrowLeft } from "lucide-react";
 import PageMeta from "../components/common/PageMeta";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
 import SpinnerLoader from "../components/common/SpinnerLoader";
-import Button from "../components/ui/button/Button";
 import WorkflowControleDetailPanel from "../features/workflow/WorkflowControleDetailPanel";
 import {
   assignReviewer,
@@ -65,14 +63,14 @@ export default function WorkflowControleDetailPage() {
   }
 
   if (loading) {
-    return <SpinnerLoader message={t("common.loading")} className="min-h-[50vh]" />;
+    return <SpinnerLoader message={t("common.loading")} />;
   }
 
   if (notFound || !state) {
     return (
-      <div className="py-16 text-center">
-        <p className="text-sm text-gray-500">{t("workflow.packageNotFound")}</p>
-        <Link to="/workflow/controle" className="mt-4 inline-block text-sm text-brand-500 hover:underline">
+      <div className="py-5 text-center">
+        <p className="text-muted">{t("workflow.packageNotFound")}</p>
+        <Link to="/workflow/controle" className="btn btn-default mt-3">
           {t("workflow.backToQueue")}
         </Link>
       </div>
@@ -155,11 +153,10 @@ export default function WorkflowControleDetailPage() {
         ]}
       />
 
-      <div className="mb-6">
-        <Link to="/workflow/controle">
-          <Button size="sm" variant="outline" startIcon={<ArrowLeft className="size-4" />}>
-            {t("workflow.backToQueue")}
-          </Button>
+      <div className="mb-3">
+        <Link to="/workflow/controle" className="btn btn-sm btn-default">
+          <i className="fas fa-arrow-left mr-1" />
+          {t("workflow.backToQueue")}
         </Link>
       </div>
 

@@ -1,163 +1,292 @@
 @startuml tip-class-design
 !include ../_common.puml
-skinparam nodesep 55
+skinparam nodesep 45
 skinparam ranksep 55
+skinparam packageStyle rectangle
 top to bottom direction
 
-class Utilisateur {
-  +id: int
-  +identifiant_externe: str
-  +email: str
-  +nom: str
-  +prenom: str
-  +role: str
-  +est_actif: bool
-  +is_admin(): bool
-  +possede_role(role: str): bool
+package "identity-service (schéma identity)" {
+  class Utilisateur {
+    +id: int
+    +username: str
+    +email: str
+    +google_sub: str
+    +password_hash: str
+    +avatar_url: str
+    +nom: str
+    +prenom: str
+    +role: str
+    +est_actif: bool
+    +is_admin(): bool
+    +possede_role(role: str): bool
+  }
+  class UserRole {
+    +user_id: int
+    +role: str
+  }
+  class Notification {
+    +id: UUID
+    +type: str
+    +title: str
+    +read_at: datetime
+    +marquer_lue(): void
+  }
+  class AuditLog {
+    +id: UUID
+    +actor_id: int
+    +action: str
+    +entity_type: str
+    +entity_id: str
+  }
+  class ServiceAuthentification {
+    +login(identifiant: str, mot_de_passe: str, remember: bool): Session
+    +login_google(credential: str): Session
+    +mot_de_passe_oublie(email: str): void
+    +verifier_jeton(jeton: str): int
+  }
 }
 
-class Notification {
-  +id: UUID
-  +type: str
-  +title: str
-  +body: str
-  +read_at: datetime
-  +marquer_lue(): void
+package "events-service (schéma events)" {
+  class AnnualImport {
+    +id: UUID
+    +year: int
+    +filename: str
+    +row_count: int
+    +valider_lignes(): list[str]
+  }
+  class Event {
+    +id: UUID
+    +project_number: str
+    +title: str
+    +preparation_theme: str
+    +package_type: str
+    +status: str
+    +start_date: date
+    +end_date: date
+    +registration_open: bool
+    +certificate_set_id: UUID
+    +event_profile_id: UUID
+    +est_pret_pour_generation(): bool
+  }
+  class Participant {
+    +id: UUID
+    +event_id: UUID
+    +full_name: str
+    +email_normalized: str
+    +phone_normalized: str
+    +badge_code: str
+    +photo_key: str
+    +gender: str
+    +certificate_role: str
+    +registration_source: str
+    +payment_status: str
+  }
+  class Attendance {
+    +id: UUID
+    +event_id: UUID
+    +participant_id: UUID
+    +day: date
+    +checked_in_by: int
+    +method: str
+  }
+  class EventTask {
+    +id: UUID
+    +event_id: UUID
+    +title: str
+    +status: str
+    +position: int
+    +due_date: date
+    +assignee_name: str
+    +assignee_user_id: int
+    +priority: str
+  }
+  class EventPresentation {
+    +id: UUID
+    +event_id: UUID
+    +day: date
+    +position: int
+    +title: str
+    +speaker_participant_id: UUID
+  }
+  class Teacher {
+    +id: UUID
+    +last_name: str
+    +first_name: str
+  }
+  class NationalContact {
+    +id: UUID
+    +full_name: str
+    +country: str
+  }
+  class EventAttachment {
+    +id: UUID
+    +event_id: UUID
+    +attachment_type: str
+    +file_path: str
+  }
+  class ServiceInscription {
+    +inscrire_public(event_id: UUID, data: dict): Participant
+    +detecter_doublon(email: str, phone: str): bool
+    +generer_badge(participant_id: UUID): bytes
+    +pointer(badge_code: str, day: date): Attendance
+  }
 }
 
-class ServiceAuthentification {
-  +verifier_jeton(jeton: str): str
-  +decoder_profil(jeton: str): dict
+package "catalog-service (schéma catalog)" {
+  class PackageActivityCategory {
+    +code: str
+    +label: str
+    +sort_order: int
+  }
+  class PackageTypeDefinition {
+    +code: str
+    +label: str
+    +activity_kind: str
+    +duration_days: int
+  }
+  class PackageBundle {
+    +id: UUID
+    +package_type: str
+    +version: int
+    +is_active: bool
+    +zip_path: str
+    +activer(): void
+    +desactiver(): void
+  }
+  class PackageTemplate {
+    +id: UUID
+    +code: str
+    +name: str
+    +document_type: str
+    +file_path: str
+    +remplacer_fichier(data: bytes): void
+  }
+  class CertificateTemplateSet {
+    +id: UUID
+    +code: str
+    +name: str
+    +preparation_theme: str
+  }
+  class CertificateTemplateStep {
+    +id: UUID
+    +template_set_id: UUID
+    +step_number: int
+    +file_path: str
+  }
+  class EventProfile {
+    +id: UUID
+    +name: str
+    +package_type: str
+    +active_bundle_id: UUID
+    +certificate_set_id: UUID
+  }
 }
 
-class AnnualImport {
-  +id: UUID
-  +year: int
-  +filename: str
-  +row_count: int
-  +valider_lignes(): list[str]
+package "docgen-service (schéma docgen)" {
+  class GenerationJob {
+    +id: UUID
+    +event_id: UUID
+    +requested_by_id: int
+    +status: str
+    +workflow_status: str
+    +zip_path: str
+    +certificate_count: int
+    +soumettre(reviewer_id: int): void
+    +telecharger(): bytes
+  }
+  class PackageFileReview {
+    +id: UUID
+    +generation_job_id: UUID
+    +template_code: str
+    +status: str
+    +approuver(comment: str): void
+    +rejeter(comment: str): void
+  }
+  class PackageWorkflowStep {
+    +id: UUID
+    +generation_job_id: UUID
+    +step: str
+    +action: str
+    +actor_id: int
+  }
+  class CertificateGeneration {
+    +id: UUID
+    +event_id: UUID
+    +requested_by_id: int
+    +role_filter: str
+    +certificate_count: int
+    +storage_key: str
+  }
+  class IssuedCertificate {
+    +code: str
+    +generation_id: UUID
+    +event_id: UUID
+    +full_name: str
+    +role: str
+    +revoked_at: datetime
+    +verifier(code: str): bool
+  }
+  class PipelineGeneration {
+    +generer_paquet(job_id: UUID, event_id: UUID): tuple
+    +generer_programme(event_id: UUID): bytes
+    +executer_job(job_id: str): void
+  }
+  class ServiceWorkflow {
+    +soumettre(job_id: UUID, reviewer_id: int): dict
+    +reviser_fichier(job_id: UUID, code: str, statut: str): dict
+    +valider_procedure(job_id: UUID, validator_id: int): dict
+    +approuver_final(job_id: UUID): dict
+  }
 }
 
-class Event {
-  +id: UUID
-  +project_number: str
-  +title: str
-  +preparation_theme: str
-  +package_type: str
-  +status: str
-  +start_date: date
-  +end_date: date
-  +metadata_json: dict
-  +budget_json: dict
-  +est_pret_pour_generation(): bool
-}
-
-class Participant {
-  +id: UUID
-  +event_id: UUID
-  +full_name: str
-  +hospital: str
-  +email: str
-  +statut: str
-}
-
-class PackageBundle {
-  +id: UUID
-  +package_type: str
-  +version: int
-  +is_active: bool
-  +zip_path: str
-  +activer(): void
-  +desactiver(): void
-}
-
-class PackageTemplate {
-  +id: UUID
-  +code: str
-  +name: str
-  +document_type: str
-  +file_path: str
-  +remplacer_fichier(data: bytes): void
-}
-
-class CertificateTemplateSet {
-  +id: UUID
-  +code: str
-  +name: str
-  +preparation_theme: str
-}
-
-class GenerationJob {
-  +id: UUID
-  +event_id: UUID
-  +status: str
-  +workflow_status: str
-  +zip_path: str
-  +certificate_count: int
-  +soumettre(reviewer_id: int): void
-  +telecharger(): bytes
-}
-
-class PackageFileReview {
-  +id: UUID
-  +generation_job_id: UUID
-  +template_code: str
-  +status: str
-  +comment: str
-  +approuver(comment: str): void
-  +rejeter(comment: str): void
-}
-
-class PackageWorkflowStep {
-  +id: UUID
-  +generation_job_id: UUID
-  +step: str
-  +action: str
-  +actor_id: int
-  +created_at: datetime
-}
-
-class PipelineGeneration {
-  +generer_paquet(job_id: UUID, event_id: UUID): tuple
-  +executer_job(job_id: str): void
-  +rendre_document(modele: bytes, contexte: dict): bytes
-}
-
-class ServiceWorkflow {
-  +soumettre(job_id: UUID, reviewer_id: int): dict
-  +reviser_fichier(job_id: UUID, code: str, statut: str): dict
-  +valider_procedure(job_id: UUID, validator_id: int): dict
-  +approuver_final(job_id: UUID): dict
-  +etat_workflow(job_id: UUID): dict
-}
-
-Utilisateur -[hidden]right- Notification
-Notification -[hidden]right- ServiceAuthentification
-AnnualImport -[hidden]right- Event
-Event -[hidden]right- Participant
-PackageBundle -[hidden]right- PackageTemplate
-PackageTemplate -[hidden]right- CertificateTemplateSet
-GenerationJob -[hidden]right- PackageFileReview
-PackageFileReview -[hidden]right- PackageWorkflowStep
-PackageWorkflowStep -[hidden]right- PipelineGeneration
-PipelineGeneration -[hidden]right- ServiceWorkflow
-
-Utilisateur -[hidden]down- AnnualImport
-Event -[hidden]down- PackageBundle
-PackageBundle -[hidden]down- GenerationJob
-
-Utilisateur "1" -down-> "0..*" Notification : reçoit
-Utilisateur "1" -down-> "0..*" Event : organise
-Utilisateur "1" -down-> "0..*" GenerationJob : demande
-AnnualImport "1" -down-> "0..*" Event : alimente
-Event "1" -down-> "1..*" Participant : contient
-Event "1" -right-> "0..*" GenerationJob : produit
-Event ..> CertificateTemplateSet : <<utilise>>
-PackageBundle "1" -down-> "1..*" PackageTemplate : contient
-GenerationJob "1" -down-> "0..*" PackageFileReview : contrôle
-GenerationJob "1" -down-> "1..*" PackageWorkflowStep : historise
-PipelineGeneration ..> GenerationJob : <<exécute>>
-ServiceWorkflow ..> GenerationJob : <<pilote>>
+' --- identity ---
+Utilisateur "1" *-- "1..*" UserRole : rôles
+Utilisateur "1" *-- "0..*" Notification : reçoit
+Utilisateur "0..1" <-- "0..*" AuditLog : acteur
 ServiceAuthentification ..> Utilisateur : <<authentifie>>
+
+' --- events ---
+Utilisateur "1" --> "0..*" AnnualImport : importe
+AnnualImport "0..1" o-- "0..*" Event : alimente
+Event "1" *-- "0..*" Participant : contient
+Event "1" *-- "0..*" Attendance : pointages
+Participant "1" *-- "0..*" Attendance : présent par jour
+Utilisateur "0..1" <-- "0..*" Attendance : pointé par
+Event "1" *-- "0..*" EventTask : Kanban
+Event "1" *-- "0..*" EventPresentation : programme
+Participant "0..1" <-- "0..*" EventPresentation : intervenant
+Event "0..*" -- "0..*" Teacher : event_teachers
+Event "1" *-- "0..*" EventAttachment : pièces jointes
+Event "0..*" ..> "0..1" NationalContact : <<responsable national>>
+ServiceInscription ..> Participant : <<crée>>
+ServiceInscription ..> Attendance : <<crée>>
+
+' --- catalog ---
+PackageActivityCategory "1" o-- "1..*" PackageTypeDefinition : regroupe
+PackageTypeDefinition "1" --> "0..*" PackageBundle : package_type
+PackageBundle "1" o-- "1..*" PackageTemplate : contient
+CertificateTemplateSet "1" *-- "1..*" CertificateTemplateStep : étapes
+EventProfile "0..*" --> "0..1" PackageBundle : active_bundle_id
+EventProfile "0..*" --> "0..1" CertificateTemplateSet : certificate_set_id
+EventProfile "0..*" ..> "0..*" PackageTemplate : package_template_ids
+Event "0..*" --> "0..1" EventProfile : event_profile_id
+Event "0..*" --> "0..1" CertificateTemplateSet : certificate_set_id
+Event "0..*" ..> "1" PackageTypeDefinition : package_type
+
+' --- docgen ---
+Event "1" --> "0..*" GenerationJob : produit
+Utilisateur "1" <-- "0..*" GenerationJob : requested_by_id
+GenerationJob "1" *-- "0..*" PackageFileReview : contrôle
+GenerationJob "1" *-- "1..*" PackageWorkflowStep : historise
+PackageFileReview "0..*" ..> "1" PackageTemplate : template_code
+Event "1" --> "0..*" CertificateGeneration : certificats générés
+Utilisateur "1" <-- "0..*" CertificateGeneration : requested_by_id
+CertificateGeneration "1" *-- "0..*" IssuedCertificate : QR + code unique
+Event "1" *-- "0..*" IssuedCertificate : event_id
+PipelineGeneration ..> GenerationJob : <<exécute>>
+PipelineGeneration ..> EventPresentation : <<lit le programme>>
+PipelineGeneration ..> PackageBundle : <<utilise>>
+ServiceWorkflow ..> GenerationJob : <<pilote>>
+ServiceWorkflow ..> PackageFileReview : <<met à jour>>
 
 @enduml

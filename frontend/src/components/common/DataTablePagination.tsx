@@ -25,17 +25,17 @@ export default function DataTablePagination({
   }
 
   return (
-    <div className="mt-6 flex flex-col gap-4 border-t border-gray-100 pt-4 dark:border-white/[0.05] sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm text-gray-500 dark:text-gray-400">
+    <div className="mt-3 d-flex flex-column flex-sm-row align-items-sm-center justify-content-sm-between border-top pt-3">
+      <p className="text-muted mb-2 mb-sm-0">
         {t("pagination.showing")}{" "}
-        <span className="font-medium text-gray-700 dark:text-gray-300">
+        <span className="font-weight-bold">
           {rangeStart}–{rangeEnd}
         </span>{" "}
         {t("pagination.of")}{" "}
-        <span className="font-medium text-gray-700 dark:text-gray-300">{totalItems}</span>{" "}
+        <span className="font-weight-bold">{totalItems}</span>{" "}
         {totalItems > 1 ? t("pagination.entriesPlural") : t("pagination.entries")}
       </p>
-      <div className="flex items-center gap-2">
+      <div className="d-flex align-items-center">
         <Button
           size="sm"
           variant="outline"
@@ -44,7 +44,7 @@ export default function DataTablePagination({
         >
           {t("common.previous")}
         </Button>
-        <span className="min-w-[4.5rem] text-center text-sm text-gray-600 dark:text-gray-300">
+        <span className="mx-3 text-center text-muted">
           {page} / {totalPages}
         </span>
         <Button

@@ -1,74 +1,47 @@
-import { useState } from "react";
-import { Dropdown } from "../ui/dropdown/Dropdown";
-import { DropdownItem } from "../ui/dropdown/DropdownItem";
+import { useRef, useState } from "react";
 import { useLanguage, type AppLocale } from "../../context/LanguageContext";
+import { useClickOutside } from "../adminlte/useClickOutside";
 
 const LANGUAGES: { code: AppLocale; label: string; flagSrc: string }[] = [
   { code: "fr", label: "Français", flagSrc: "/images/country/country-02.svg" },
   { code: "en", label: "English", flagSrc: "/images/country/country-04.svg" },
 ];
 
-function FlagAvatar({ src, label, size = "md" }: { src: string; label: string; size?: "md" | "sm" }) {
-  const sizeClass = size === "md" ? "size-11" : "size-8";
-
-  return (
-    <span
-      className={`${sizeClass} shrink-0 overflow-hidden rounded-full border border-gray-200 dark:border-gray-700`}
-      aria-hidden={size === "sm"}
-    >
-      <img src={src} alt={size === "md" ? label : ""} className="size-full object-cover" />
-    </span>
-  );
-}
-
 export default function LanguageDropdown() {
   const { locale, setLocale } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
+  const ref = useRef<HTMLLIElement>(null);
   const current = LANGUAGES.find((l) => l.code === locale) ?? LANGUAGES[0];
+  useClickOutside(ref, isOpen, () => setIsOpen(false));
 
   return (
-    <div className="relative">
+    <li ref={ref} className="nav-item dropdown">
       <button
         type="button"
+        className="nav-link btn btn-link border-0"
         aria-label="Changer de langue"
         aria-expanded={isOpen ? "true" : "false"}
-        className="relative flex size-11 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-white transition-colors hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:ring-offset-2 active:scale-[0.98] motion-safe:transition-transform dark:border-gray-800 dark:bg-gray-900"
         onClick={() => setIsOpen((open) => !open)}
       >
-        <img
-          src={current.flagSrc}
-          alt=""
-          className="size-full object-cover"
-          aria-hidden="true"
-        />
+        <img src={current.flagSrc} alt="" width={22} height={16} style={{ objectFit: "cover" }} aria-hidden="true" />
       </button>
-
-      <Dropdown
-        isOpen={isOpen}
-        onClose={() => setIsOpen(false)}
-        className="absolute right-0 z-50 mt-2 w-44 rounded-xl border border-gray-200 bg-white p-2 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
-      >
-        <p className="px-3 py-2 text-theme-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-          Langue
-        </p>
+      <div className={`dropdown-menu dropdown-menu-right ${isOpen ? "show" : ""}`}>
+        <span className="dropdown-header">Langue</span>
         {LANGUAGES.map((lang) => (
-          <DropdownItem
+          <button
             key={lang.code}
+            type="button"
+            className={`dropdown-item ${locale === lang.code ? "active" : ""}`}
             onClick={() => {
               setLocale(lang.code);
               setIsOpen(false);
             }}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${
-              locale === lang.code
-                ? "bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400"
-                : "text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-white/5"
-            }`}
           >
-            <FlagAvatar src={lang.flagSrc} label={lang.label} size="sm" />
-            <span>{lang.label}</span>
-          </DropdownItem>
+            <img src={lang.flagSrc} alt="" width={20} height={14} className="mr-2" style={{ objectFit: "cover" }} />
+            {lang.label}
+          </button>
         ))}
-      </Dropdown>
-    </div>
+      </div>
+    </li>
   );
 }

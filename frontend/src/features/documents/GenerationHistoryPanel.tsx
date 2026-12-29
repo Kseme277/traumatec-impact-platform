@@ -1,8 +1,6 @@
 import { useCallback, useState } from "react";
 import { Link } from "react-router";
-import { Download, ExternalLink, FileArchive, MessageSquareText, ScrollText } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import Button from "../../components/ui/button/Button";
 import GenerationLogPanel from "./GenerationLogPanel";
 import PackageFileRemarksPanel from "./PackageFileRemarksPanel";
 import WorkflowStatusStepper from "./WorkflowStatusStepper";
@@ -58,29 +56,21 @@ export default function GenerationHistoryPanel({
   );
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12 text-sm text-gray-500 dark:text-gray-400">
-        {t("common.loading")}
-      </div>
-    );
+    return <div className="d-flex align-items-center justify-content-center py-5 text-muted">{t("common.loading")}</div>;
   }
 
   if (jobs.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-gray-200 px-6 py-10 text-center dark:border-gray-700">
-        <FileArchive className="mx-auto size-10 text-gray-300 dark:text-gray-600" />
-        <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-          {emptyMessage ?? t("documents.noGeneration")}
-        </p>
-        {eventId ? (
-          <p className="mt-2 text-xs text-gray-400 dark:text-gray-500">{t("documents.historyEmptyHint")}</p>
-        ) : null}
+      <div className="text-center py-5 px-3" style={{ border: "2px dashed #d2d6de" }}>
+        <i className="fas fa-file-archive fa-2x text-muted" />
+        <p className="text-muted mt-3 mb-0">{emptyMessage ?? t("documents.noGeneration")}</p>
+        {eventId ? <p className="small text-muted mt-2 mb-0">{t("documents.historyEmptyHint")}</p> : null}
       </div>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <div>
       {jobs.map((job) => {
         const workflowLink = job.workflow_status ? workflowQueueLink(job.workflow_status) : null;
         const expanded = expandedJobId === job.id;
@@ -92,125 +82,115 @@ export default function GenerationHistoryPanel({
           job.workflow_status === "procedure_rejected" || job.workflow_status === "validator_rejected";
 
         return (
-          <article
-            key={job.id}
-            className="rounded-xl border border-gray-200 bg-white p-4 shadow-theme-xs transition dark:border-gray-800 dark:bg-white/[0.02]"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                  {new Date(job.created_at).toLocaleString(localeTag)}
-                  {job.completed_at ? (
-                    <span className="ml-2 font-normal text-gray-500 dark:text-gray-400">
-                      → {new Date(job.completed_at).toLocaleTimeString(localeTag)}
-                    </span>
-                  ) : null}
-                </p>
-                {job.zip_filename ? (
-                  <p className="mt-1 truncate text-xs text-gray-500 dark:text-gray-400" title={job.zip_filename}>
-                    {job.zip_filename}
+          <article key={job.id} className="card card-outline mb-3">
+            <div className="card-body">
+              <div className="d-flex flex-wrap align-items-start justify-content-between" style={{ gap: 12 }}>
+                <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                  <p className="font-weight-bold mb-0">
+                    {new Date(job.created_at).toLocaleString(localeTag)}
+                    {job.completed_at ? (
+                      <span className="ml-2 font-weight-normal text-muted">
+                        → {new Date(job.completed_at).toLocaleTimeString(localeTag)}
+                      </span>
+                    ) : null}
                   </p>
-                ) : null}
-              </div>
+                  {job.zip_filename ? (
+                    <p className="small text-muted text-truncate mt-1 mb-0" title={job.zip_filename}>
+                      {job.zip_filename}
+                    </p>
+                  ) : null}
+                </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {isApproved && job.status === "completed" && job.zip_available !== false && onDownload ? (
-                  <Button type="button" size="sm" variant="outline" onClick={() => onDownload(job)}>
-                    <Download className="mr-1.5 size-4" />
-                    {t("documents.downloadValidatedPackage")}
-                  </Button>
-                ) : null}
-                {isApproved && job.status === "completed" && job.zip_available === false ? (
-                  <span className="text-xs text-gray-400">{t("documents.zipExpiredShort")}</span>
-                ) : null}
-                {isRejected && job.status === "completed" ? (
-                  <Link to={`/documents/generation?event=${job.event_id}`}>
-                    <Button type="button" size="sm" variant="outline">
+                <div className="d-flex flex-wrap align-items-center" style={{ gap: 8 }}>
+                  {isApproved && job.status === "completed" && job.zip_available !== false && onDownload ? (
+                    <button type="button" className="btn btn-sm btn-success" onClick={() => onDownload(job)}>
+                      <i className="fas fa-download mr-1" />
+                      {t("documents.downloadValidatedPackage")}
+                    </button>
+                  ) : null}
+                  {isApproved && job.status === "completed" && job.zip_available === false ? (
+                    <span className="small text-muted">{t("documents.zipExpiredShort")}</span>
+                  ) : null}
+                  {isRejected && job.status === "completed" ? (
+                    <Link to={`/documents/generation?event=${job.event_id}`} className="btn btn-sm btn-default">
                       {t("events.packageRegenerateLink")}
-                    </Button>
-                  </Link>
-                ) : null}
-                {job.status === "completed" ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={remarksLoading === job.id}
-                    onClick={() => void loadRemarks(job)}
-                  >
-                    <MessageSquareText className="mr-1.5 size-4" />
-                    {remarksOpen ? t("documents.hideRemarks") : t("documents.viewRemarks")}
-                  </Button>
-                ) : null}
-                {(job.logs?.length ?? 0) > 0 ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setExpandedJobId(expanded ? null : job.id)}
-                  >
-                    <ScrollText className="mr-1.5 size-4" />
-                    {expanded ? t("documents.hideLogs") : t("documents.viewLogs")}
-                  </Button>
-                ) : null}
-                {workflowLink ? (
-                  <Link to={`${workflowLink}?job=${job.id}`}>
-                    <Button type="button" size="sm" variant="outline">
-                      <ExternalLink className="mr-1.5 size-4" />
+                    </Link>
+                  ) : null}
+                  {job.status === "completed" ? (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-default"
+                      disabled={remarksLoading === job.id}
+                      onClick={() => void loadRemarks(job)}
+                    >
+                      <i className="fas fa-comment-dots mr-1" />
+                      {remarksOpen ? t("documents.hideRemarks") : t("documents.viewRemarks")}
+                    </button>
+                  ) : null}
+                  {(job.logs?.length ?? 0) > 0 ? (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-default"
+                      onClick={() => setExpandedJobId(expanded ? null : job.id)}
+                    >
+                      <i className="fas fa-scroll mr-1" />
+                      {expanded ? t("documents.hideLogs") : t("documents.viewLogs")}
+                    </button>
+                  ) : null}
+                  {workflowLink ? (
+                    <Link to={`${workflowLink}?job=${job.id}`} className="btn btn-sm btn-default">
+                      <i className="fas fa-external-link-alt mr-1" />
                       {t("documents.openWorkflow")}
-                    </Button>
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+
+              {job.workflow_status ? (
+                <div className="border-top mt-3 pt-3">
+                  <p className="small text-muted text-uppercase font-weight-bold mb-2">
+                    {t("documents.validationProgress")}
+                  </p>
+                  <WorkflowStatusStepper status={job.workflow_status} compact />
+                </div>
+              ) : job.status === "completed" ? (
+                <div className="border-top mt-3 pt-3">
+                  <p className="small text-muted mb-1">{t("documents.notSubmittedYet")}</p>
+                  <Link to={`/documents/generation?event=${job.event_id}`} className="small font-weight-bold">
+                    {t("documents.submitFromGeneration")}
                   </Link>
-                ) : null}
-              </div>
+                </div>
+              ) : null}
+
+              {remarksOpen && remarksState ? (
+                <div className="border-top mt-3 pt-3">
+                  <PackageFileRemarksPanel
+                    files={remarksState.files}
+                    workflowStatus={job.workflow_status}
+                    centralRemark={centralRemark}
+                    jobId={job.id}
+                    canEdit={job.status === "completed" && canEditPackageFiles(job)}
+                    onFileCorrected={() => {
+                      void (async () => {
+                        try {
+                          const token = await getApiToken(getToken);
+                          const state = await fetchWorkflowState(token, job.id);
+                          setRemarksByJob((prev) => ({ ...prev, [job.id]: state }));
+                        } catch {
+                          /* ignore */
+                        }
+                      })();
+                    }}
+                  />
+                </div>
+              ) : null}
+
+              {expanded && (job.logs?.length ?? 0) > 0 ? (
+                <div className="mt-3">
+                  <GenerationLogPanel logs={job.logs ?? []} maxHeight={192} />
+                </div>
+              ) : null}
             </div>
-
-            {job.workflow_status ? (
-              <div className="mt-4 border-t border-gray-100 pt-4 dark:border-gray-800">
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                  {t("documents.validationProgress")}
-                </p>
-                <WorkflowStatusStepper status={job.workflow_status} compact />
-              </div>
-            ) : job.status === "completed" ? (
-              <div className="mt-4 border-t border-gray-100 pt-4 dark:border-gray-800">
-                <p className="text-xs text-gray-500 dark:text-gray-400">{t("documents.notSubmittedYet")}</p>
-                <Link
-                  to={`/documents/generation?event=${job.event_id}`}
-                  className="mt-1 inline-block text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
-                >
-                  {t("documents.submitFromGeneration")}
-                </Link>
-              </div>
-            ) : null}
-
-            {remarksOpen && remarksState ? (
-              <div className="mt-4 border-t border-gray-100 pt-4 dark:border-gray-800">
-                <PackageFileRemarksPanel
-                  files={remarksState.files}
-                  workflowStatus={job.workflow_status}
-                  centralRemark={centralRemark}
-                  jobId={job.id}
-                  canEdit={job.status === "completed" && canEditPackageFiles(job)}
-                  onFileCorrected={() => {
-                    void (async () => {
-                      try {
-                        const token = await getApiToken(getToken);
-                        const state = await fetchWorkflowState(token, job.id);
-                        setRemarksByJob((prev) => ({ ...prev, [job.id]: state }));
-                      } catch {
-                        /* ignore */
-                      }
-                    })();
-                  }}
-                />
-              </div>
-            ) : null}
-
-            {expanded && (job.logs?.length ?? 0) > 0 ? (
-              <div className="mt-4">
-                <GenerationLogPanel logs={job.logs ?? []} maxHeightClass="max-h-48" />
-              </div>
-            ) : null}
           </article>
         );
       })}

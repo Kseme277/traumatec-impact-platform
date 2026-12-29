@@ -1,13 +1,10 @@
 import { useAuth } from "../context/AuthContext";
-import { Bell } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
-import ComponentCard from "../components/common/ComponentCard";
 import PageMeta from "../components/common/PageMeta";
+import Card from "../components/adminlte/Card";
 import SpinnerLoader from "../components/common/SpinnerLoader";
-import Badge from "../components/ui/badge/Badge";
-import Button from "../components/ui/button/Button";
 import {
   fetchNotifications,
   fetchUnreadCount,
@@ -83,127 +80,74 @@ export default function NotificationsPage() {
       <PageMeta title={t("notifications.metaTitle")} description={t("notifications.metaDesc")} />
       <AdminBreadcrumb pageTitle={t("notifications.title")} />
 
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-gray-800 dark:text-white/90">{t("notifications.title")}</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{t("notifications.subtitle")}</p>
-        </div>
-        {unreadCount > 0 ? (
-          <Badge color="warning" size="sm">
-            {unreadCount} {t("notifications.unreadCount")}
-          </Badge>
-        ) : null}
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-gray-200 p-1 dark:border-gray-700">
-          <button
-            type="button"
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-              filter === "all"
-                ? "bg-brand-500 text-white shadow-theme-xs"
-                : "text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
-            }`}
-            onClick={() => setFilter("all")}
-          >
-            {t("notifications.all")}
-          </button>
-          <button
-            type="button"
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-              filter === "unread"
-                ? "bg-brand-500 text-white shadow-theme-xs"
-                : "text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
-            }`}
-            onClick={() => setFilter("unread")}
-          >
-            {t("notifications.unread")}
-          </button>
-        </div>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={unreadCount === 0}
-          onClick={() => void handleReadAll()}
-        >
-          {t("notifications.markAllRead")}
-        </Button>
-      </div>
-
-      <ComponentCard>
-        {showLoading ? (
-          <SpinnerLoader message={t("common.loading")} />
-        ) : null}
-        {errorMessage ? <p className="mb-4 text-sm text-error-600 dark:text-error-400">{errorMessage}</p> : null}
+      <Card
+        title={
+          <>
+            {t("notifications.title")}
+            {unreadCount > 0 ? (
+              <span className="badge badge-secondary ml-2">
+                {unreadCount} {t("notifications.unreadCount")}
+              </span>
+            ) : null}
+          </>
+        }
+        tools={
+          <div className="d-flex align-items-center">
+            <div className="btn-group btn-group-sm mr-2">
+              <button type="button" className={`btn ${filter === "all" ? "btn-tip" : "btn-default"}`} onClick={() => setFilter("all")}>
+                {t("notifications.all")}
+              </button>
+              <button type="button" className={`btn ${filter === "unread" ? "btn-tip" : "btn-default"}`} onClick={() => setFilter("unread")}>
+                {t("notifications.unread")}
+              </button>
+            </div>
+            <button type="button" className="btn btn-sm btn-default" disabled={unreadCount === 0} onClick={() => void handleReadAll()}>
+              {t("notifications.markAllRead")}
+            </button>
+          </div>
+        }
+        noPadding
+      >
+        {showLoading ? <SpinnerLoader message={t("common.loading")} /> : null}
+        {errorMessage ? <div className="alert alert-danger m-3">{errorMessage}</div> : null}
 
         {items.length === 0 && !showLoading ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-gray-200 px-6 py-16 text-center dark:border-gray-700">
-            <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-500">
-              <Bell className="h-6 w-6" strokeWidth={1.75} />
-            </span>
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{t("notifications.empty")}</p>
-            <p className="mt-1 max-w-sm text-xs text-gray-500 dark:text-gray-400">{t("notifications.metaDesc")}</p>
+          <div className="text-center text-muted py-5">
+            <i className="far fa-bell fa-3x mb-3" />
+            <p className="mb-1 font-weight-bold">{t("notifications.empty")}</p>
           </div>
         ) : (
-          <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+          <ul className="list-group list-group-flush">
             {items.map((item) => {
               const visual = notificationVisual(item.type);
               return (
                 <li
                   key={item.id}
-                  className={`flex flex-wrap items-start gap-4 py-4 first:pt-0 last:pb-0 sm:flex-nowrap ${
-                    item.read_at ? "" : "relative before:absolute before:left-0 before:top-4 before:h-[calc(100%-1rem)] before:w-1 before:rounded-full before:bg-brand-500"
-                  }`}
+                  className="list-group-item d-flex align-items-start py-3 tip-notif-row"
+                  style={item.read_at ? undefined : { borderLeft: "4px solid var(--tip-card-accent, #487a91)", background: "var(--tip-surface-2)" }}
                 >
-                  <span
-                    className={`relative ml-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full sm:ml-4 ${visual.bgClass}`}
-                  >
-                    {!item.read_at ? (
-                      <span
-                        className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-gray-900 ${visual.dotClass}`}
-                      />
-                    ) : null}
-                    <svg className="h-5 w-5 fill-current" viewBox="0 0 20 20" aria-hidden="true">
-                      <path fillRule="evenodd" clipRule="evenodd" d={visual.iconPath} />
-                    </svg>
-                  </span>
-
-                  <div className="min-w-0 flex-1 pl-1">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-medium text-gray-800 dark:text-white/90">{item.title}</p>
-                        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{item.body}</p>
+                  <i className={`${visual.iconClass} ${visual.colorClass} fa-lg mr-3 mt-1`} />
+                  <div className="flex-grow-1">
+                    <div className="d-flex justify-content-between">
+                      <div>
+                        <p className="font-weight-bold mb-1">{item.title}</p>
+                        <p className="mb-1 text-muted">{item.body}</p>
                       </div>
                       {!item.read_at ? (
-                        <Badge color="warning" size="sm">
-                          {t("notifications.unreadBadge")}
-                        </Badge>
+                        <span className="badge badge-secondary align-self-start">{t("notifications.unreadBadge")}</span>
                       ) : null}
                     </div>
-                    <p className="mt-2 text-xs text-gray-400 dark:text-gray-500">
-                      <span title={formatDate(item.created_at)}>
-                        {formatRelativeTime(item.created_at, localeTag)}
-                      </span>
-                      <span className="mx-2">·</span>
-                      <span>{formatDate(item.created_at)}</span>
-                    </p>
+                    <small className="text-muted" title={formatDate(item.created_at)}>
+                      {formatRelativeTime(item.created_at, localeTag)}
+                    </small>
                   </div>
-
-                  <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
+                  <div className="ml-3">
                     {item.link ? (
-                      <Link
-                        to={item.link}
-                        className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400"
-                        onClick={() => void handleRead(item.id)}
-                      >
+                      <Link to={item.link} onClick={() => void handleRead(item.id)}>
                         {t("notifications.open")}
                       </Link>
                     ) : (
-                      <button
-                        type="button"
-                        className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400"
-                        onClick={() => void handleRead(item.id)}
-                      >
+                      <button type="button" className="btn btn-link p-0" onClick={() => void handleRead(item.id)}>
                         {t("notifications.markRead")}
                       </button>
                     )}
@@ -213,7 +157,7 @@ export default function NotificationsPage() {
             })}
           </ul>
         )}
-      </ComponentCard>
+      </Card>
     </>
   );
 }

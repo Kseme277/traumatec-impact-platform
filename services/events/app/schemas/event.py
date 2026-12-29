@@ -37,6 +37,10 @@ class EventBase(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
     status: EventStatus = "imported"
+    registration_open: bool = False
+    registration_paid: bool = False
+    registration_fee: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+    registration_currency: str = Field(default="XAF", min_length=1, max_length=8)
     metadata_json: dict[str, Any] | None = None
 
 
@@ -63,6 +67,10 @@ class EventUpdate(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
     status: EventStatus | None = None
+    registration_open: bool | None = None
+    registration_paid: bool | None = None
+    registration_fee: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+    registration_currency: str | None = Field(default=None, min_length=1, max_length=8)
     package_type_override: str | None = Field(default=None, max_length=32)
     teacher_ids: list[UUID] | None = None
 
@@ -119,6 +127,10 @@ class EventResponse(BaseModel):
     start_date: date | None
     end_date: date | None
     status: str
+    registration_open: bool = False
+    registration_paid: bool = False
+    registration_fee: Decimal | None = None
+    registration_currency: str = "XAF"
     metadata_json: dict[str, Any] | None
     created_at: datetime
     updated_at: datetime
@@ -127,6 +139,17 @@ class EventResponse(BaseModel):
     latest_package_job_id: UUID | None = None
     latest_package_zip_available: bool | None = None
     latest_package_zip_filename: str | None = None
+    progress_percent: int = 0
+    tasks_total: int = 0
+    tasks_done: int = 0
+    online_registrations_count: int = 0
+
+
+class EventRegistrationUpdate(BaseModel):
+    registration_open: bool | None = None
+    registration_paid: bool | None = None
+    registration_fee: Decimal | None = None
+    registration_currency: str | None = None
 
 
 class EventListResponse(BaseModel):

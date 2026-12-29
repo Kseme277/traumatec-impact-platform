@@ -1,11 +1,4 @@
 import type { ReactNode } from "react";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "../../components/ui/table";
 import { useTranslation } from "../../i18n/useTranslation";
 import {
   DocumentFileNameCell,
@@ -35,98 +28,50 @@ export default function DocumentFileManagerTable({
   rows,
   renderActions,
   emptyMessage,
-  minWidthClass = "min-w-[760px]",
+  minWidthClass = "",
 }: DocumentFileManagerTableProps) {
   const { t, locale } = useTranslation();
   const localeTag = locale.startsWith("en") ? "en-GB" : "fr-FR";
   const hasActions = Boolean(renderActions);
 
   if (rows.length === 0) {
-    return (
-      <p className="px-4 py-6 text-sm text-gray-500 dark:text-gray-400">
-        {emptyMessage ?? t("documents.fileTableEmpty")}
-      </p>
-    );
+    return <p className="text-muted px-3 py-3 mb-0">{emptyMessage ?? t("documents.fileTableEmpty")}</p>;
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-white/[0.05] dark:bg-white/[0.03]">
-      <div className="max-w-full overflow-x-auto">
-        <Table className={`${minWidthClass} w-full`}>
-          <TableHeader className="border-b border-gray-100 dark:border-white/[0.05]">
-            <TableRow>
-              <TableCell
-                isHeader
-                className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
-              >
-              {t("documents.fileTable.fileName")}
-            </TableCell>
-            <TableCell
-              isHeader
-              className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
-            >
-              {t("documents.fileTable.category")}
-            </TableCell>
-            <TableCell
-              isHeader
-              className="hidden px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400 sm:table-cell"
-            >
-              {t("documents.fileTable.format")}
-            </TableCell>
-            <TableCell
-              isHeader
-              className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
-            >
-              {t("documents.fileTable.modified")}
-            </TableCell>
-            {hasActions ? (
-              <TableCell
-                isHeader
-                className="px-5 py-3 text-end text-theme-xs font-medium text-gray-500 dark:text-gray-400"
-              >
-                {t("documents.fileTable.action")}
-              </TableCell>
-            ) : null}
-          </TableRow>
-        </TableHeader>
-        <TableBody className="divide-y divide-gray-100 dark:divide-white/[0.05]">
+    <div className="table-responsive">
+      <table className={`table table-hover table-sm table-bordered mb-0 ${minWidthClass}`.trim()}>
+        <thead style={{ background: "#6f8fa0", color: "#fff" }}>
+          <tr>
+            <th>{t("documents.fileTable.fileName")}</th>
+            <th>{t("documents.fileTable.category")}</th>
+            <th className="d-none d-sm-table-cell">{t("documents.fileTable.format")}</th>
+            <th>{t("documents.fileTable.modified")}</th>
+            {hasActions ? <th className="text-right">{t("documents.fileTable.action")}</th> : null}
+          </tr>
+        </thead>
+        <tbody>
           {rows.map((row) => (
-            <TableRow
-              key={row.id}
-              className={
-                row.isActive
-                  ? "bg-brand-50/60 dark:bg-brand-500/10"
-                  : "hover:bg-gray-50 dark:hover:bg-white/[0.02]"
-              }
-            >
-              <TableCell className="px-5 py-4 text-start sm:px-6">
-                <DocumentFileNameCell
-                  name={row.name}
-                  filePath={row.filePath}
-                  subtitle={row.subtitle}
-                />
-              </TableCell>
-              <TableCell className="px-4 py-4 text-start text-theme-sm text-gray-500 dark:text-gray-400">
-                {row.category ?? fileCategoryFromPath(row.filePath, t)}
-              </TableCell>
-              <TableCell className="hidden px-4 py-4 text-start text-theme-sm uppercase text-gray-500 dark:text-gray-400 sm:table-cell">
+            <tr key={row.id} className={row.isActive ? "table-info" : ""}>
+              <td className="align-middle">
+                <DocumentFileNameCell name={row.name} filePath={row.filePath} subtitle={row.subtitle} />
+              </td>
+              <td className="align-middle text-muted">{row.category ?? fileCategoryFromPath(row.filePath, t)}</td>
+              <td className="align-middle text-muted text-uppercase d-none d-sm-table-cell">
                 {templateFileExtension(row.filePath) || "—"}
-              </TableCell>
-              <TableCell className="px-4 py-4 text-start text-theme-sm text-gray-500 dark:text-gray-400">
-                {formatDocumentFileDate(row.modifiedAt, localeTag)}
-              </TableCell>
+              </td>
+              <td className="align-middle text-muted">{formatDocumentFileDate(row.modifiedAt, localeTag)}</td>
               {hasActions ? (
-                <TableCell className="px-4 py-4 text-end align-middle">
-                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                <td className="align-middle text-right">
+                  <div className="d-flex flex-wrap align-items-center justify-content-end" style={{ gap: 6 }}>
                     {renderActions?.(row)}
                   </div>
-                </TableCell>
+                </td>
               ) : null}
-            </TableRow>
+            </tr>
           ))}
-        </TableBody>
-      </Table>
-      </div>
+        </tbody>
+      </table>
     </div>
   );
 }

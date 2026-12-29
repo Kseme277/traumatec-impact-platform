@@ -1,13 +1,10 @@
 import { useAuth } from "../../context/AuthContext";
-import { Download, Play, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import AdminBreadcrumb from "../../components/common/AdminBreadcrumb";
-import ComponentCard from "../../components/common/ComponentCard";
+import Card from "../../components/adminlte/Card";
 import DataTablePagination from "../../components/common/DataTablePagination";
 import PageMeta from "../../components/common/PageMeta";
 import Switch from "../../components/form/switch/Switch";
-import Button from "../../components/ui/button/Button";
-import Input from "../../components/form/input/InputField";
 import {
   downloadAuditExport,
   fetchAuditConfig,
@@ -166,173 +163,163 @@ export default function AuditPage() {
         crumbs={[{ label: t("nav.admin"), to: "/" }, { label: t("nav.audit") }]}
       />
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <ComponentCard title={t("audit.configTitle")} desc={t("audit.configDesc")}>
-          {isLoading || !config ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">{t("common.loading")}</p>
-          ) : (
-            <div className="space-y-4">
-              <div>
-                <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {t("audit.intervalHours")}
-                </label>
-                <Input
-                  type="number"
-                  min="1"
-                  max="720"
-                  value={String(config.interval_hours)}
-                  onChange={(e) =>
-                    setConfigDraft({ ...config, interval_hours: Number(e.target.value) || 24 })
-                  }
-                />
+      <div className="row">
+        <div className="col-xl-6">
+          <Card title={t("audit.configTitle")}>
+            <p className="text-muted small mb-3">{t("audit.configDesc")}</p>
+            {isLoading || !config ? (
+              <p className="text-muted">{t("common.loading")}</p>
+            ) : (
+              <div className="form-horizontal">
+                <div className="form-group row">
+                  <label className="col-sm-3 col-form-label">{t("audit.intervalHours")}</label>
+                  <div className="col-sm-9">
+                    <input
+                      className="form-control"
+                      type="number"
+                      min="1"
+                      max="720"
+                      value={String(config.interval_hours)}
+                      onChange={(e) => setConfigDraft({ ...config, interval_hours: Number(e.target.value) || 24 })}
+                    />
+                  </div>
+                </div>
+                <div className="form-group row">
+                  <label className="col-sm-3 col-form-label">{config.enabled ? t("common.enabled") : t("common.disabled")}</label>
+                  <div className="col-sm-9 pt-2">
+                    <Switch
+                      checked={config.enabled}
+                      onChange={(checked) => setConfigDraft({ ...config, enabled: checked })}
+                      aria-label="Activer exports planifiés"
+                    />
+                  </div>
+                </div>
+                <div className="text-right">
+                  <button type="button" className="btn btn-default mr-2" disabled={isRunning} onClick={() => void handleRunExport()}>
+                    <i className="fas fa-play mr-2" aria-hidden />
+                    {isRunning ? t("common.loading") : t("audit.runNow")}
+                  </button>
+                  <button type="button" className="btn btn-tip" disabled={isSaving} onClick={() => void handleSaveConfig()}>
+                    {isSaving ? t("common.loading") : t("common.save")}
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center justify-between rounded-lg border border-gray-200 px-4 py-3 dark:border-gray-800">
-                <span className="text-sm text-gray-700 dark:text-gray-300">
-                  {config.enabled ? t("common.enabled") : t("common.disabled")}
-                </span>
-                <Switch
-                  checked={config.enabled}
-                  onChange={(checked) => setConfigDraft({ ...config, enabled: checked })}
-                  aria-label="Activer exports planifiés"
-                />
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <Button size="sm" disabled={isSaving} onClick={() => void handleSaveConfig()}>
-                  {isSaving ? t("common.loading") : t("common.save")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={isRunning}
-                  onClick={() => void handleRunExport()}
-                >
-                  <Play className="mr-2 size-4" aria-hidden />
-                  {isRunning ? t("common.loading") : t("audit.runNow")}
-                </Button>
-              </div>
-            </div>
-          )}
-        </ComponentCard>
+            )}
+          </Card>
+        </div>
 
-        <ComponentCard title={t("audit.exportsTitle")}>
-          {isLoading ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">{t("common.loading")}</p>
-          ) : exports.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">{t("audit.noExports")}</p>
-          ) : (
-            <>
-              <ul className="divide-y divide-gray-100 dark:divide-gray-800">
-                {paginatedExports.map((file) => (
-                  <li
-                    key={file.id}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
-                        {file.storage_key.split("/").pop()}
-                      </p>
-                      <p className="text-theme-xs text-gray-500 dark:text-gray-400">
-                        {formatDate(file.period_start)} → {formatDate(file.period_end)} ·{" "}
-                        {file.record_count} {t("audit.records").toLowerCase()} ·{" "}
-                        {formatBytes(file.file_size_bytes)}
-                      </p>
-                    </div>
-                    <Button size="sm" variant="outline" onClick={() => void handleDownload(file)}>
-                      <Download className="mr-2 size-4" aria-hidden />
-                      {t("common.download")}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              <DataTablePagination
-                page={exportsPage}
-                totalPages={exportsTotalPages}
-                totalItems={exportsTotalItems}
-                rangeStart={exportsRangeStart}
-                rangeEnd={exportsRangeEnd}
-                onPageChange={setExportsPage}
-              />
-            </>
-          )}
-        </ComponentCard>
+        <div className="col-xl-6">
+          <Card title={t("audit.exportsTitle")}>
+            {isLoading ? (
+              <p className="text-muted">{t("common.loading")}</p>
+            ) : exports.length === 0 ? (
+              <p className="text-muted">{t("audit.noExports")}</p>
+            ) : (
+              <>
+                <ul className="list-group list-group-flush">
+                  {paginatedExports.map((file) => (
+                    <li key={file.id} className="list-group-item d-flex justify-content-between align-items-center px-0">
+                      <div style={{ minWidth: 0 }}>
+                        <p className="mb-0 font-weight-bold text-truncate">{file.storage_key.split("/").pop()}</p>
+                        <small className="text-muted">
+                          {formatDate(file.period_start)} → {formatDate(file.period_end)} · {file.record_count}{" "}
+                          {t("audit.records").toLowerCase()} · {formatBytes(file.file_size_bytes)}
+                        </small>
+                      </div>
+                      <button type="button" className="btn btn-sm btn-default ml-2" onClick={() => void handleDownload(file)}>
+                        <i className="fas fa-download mr-1" aria-hidden />
+                        {t("common.download")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <DataTablePagination
+                  page={exportsPage}
+                  totalPages={exportsTotalPages}
+                  totalItems={exportsTotalItems}
+                  rangeStart={exportsRangeStart}
+                  rangeEnd={exportsRangeEnd}
+                  onPageChange={setExportsPage}
+                />
+              </>
+            )}
+          </Card>
+        </div>
       </div>
 
-      <div className="mt-6">
-        <ComponentCard title={t("audit.eventsTitle")} desc={t("audit.eventsDesc")}>
-          <div className="mb-4 flex flex-wrap gap-3">
-            <form
-              className="flex min-w-[220px] flex-1 flex-wrap gap-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleSearch();
-              }}
-            >
-              <div className="min-w-[220px] flex-1">
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t("audit.searchPlaceholder")}
-                />
+      <Card
+        title={t("audit.eventsTitle")}
+        tools={
+          <form
+            className="form-inline"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSearch();
+            }}
+          >
+            <div className="input-group input-group-sm">
+              <input
+                className="form-control"
+                style={{ width: 240 }}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t("audit.searchPlaceholder")}
+              />
+              <div className="input-group-append">
+                <button className="btn btn-default" type="submit" aria-label={t("common.search")}>
+                  <i className="fas fa-search" />
+                </button>
               </div>
-              <Button size="sm" variant="outline" type="submit">
-                <Search className="mr-2 size-4" />
-                {t("common.search")}
-              </Button>
-            </form>
-          </div>
-
-          {isEventsLoading ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">{t("common.loading")}</p>
-          ) : events.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">{t("audit.noEvents")}</p>
-          ) : (
-            <>
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-gray-100 text-theme-xs uppercase text-gray-500 dark:border-gray-800 dark:text-gray-400">
-                      <th className="px-3 py-2">{t("audit.created")}</th>
-                      <th className="px-3 py-2">{t("audit.actor")}</th>
-                      <th className="px-3 py-2">{t("audit.actionLabel")}</th>
-                      <th className="px-3 py-2">{t("audit.entityLabel")}</th>
-                      <th className="px-3 py-2">{t("audit.details")}</th>
+            </div>
+          </form>
+        }
+        noPadding
+      >
+        {isEventsLoading ? (
+          <p className="text-muted p-3 mb-0">{t("common.loading")}</p>
+        ) : events.length === 0 ? (
+          <p className="text-muted p-3 mb-0">{t("audit.noEvents")}</p>
+        ) : (
+          <>
+            <div className="table-responsive">
+              <table className="table table-hover table-striped mb-0">
+                <thead className="tip-thead">
+                  <tr>
+                    <th>{t("audit.created")}</th>
+                    <th>{t("audit.actor")}</th>
+                    <th>{t("audit.actionLabel")}</th>
+                    <th>{t("audit.entityLabel")}</th>
+                    <th>{t("audit.details")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {events.map((event) => (
+                    <tr key={event.id}>
+                      <td className="text-nowrap">{formatDate(event.created_at)}</td>
+                      <td>
+                        <strong>{event.actor_name ?? (event.actor_id ? `#${event.actor_id}` : "—")}</strong>
+                        {event.actor_email && <small className="d-block text-muted">{event.actor_email}</small>}
+                      </td>
+                      <td>
+                        {(() => {
+                          const key = `audit.actions.${event.action.replace(/\./g, "_")}`;
+                          const label = t(key);
+                          return label !== key ? label : event.action;
+                        })()}
+                      </td>
+                      <td>
+                        {event.entity_type ?? "—"}
+                        {event.entity_id ? ` #${event.entity_id}` : ""}
+                      </td>
+                      <td className="text-muted small text-truncate" style={{ maxWidth: 320 }}>
+                        {event.payload ? JSON.stringify(event.payload) : "—"}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                    {events.map((event) => (
-                      <tr key={event.id}>
-                        <td className="whitespace-nowrap px-3 py-2 text-gray-600 dark:text-gray-300">
-                          {formatDate(event.created_at)}
-                        </td>
-                        <td className="px-3 py-2 text-gray-800 dark:text-white/90">
-                          <p className="font-medium">
-                            {event.actor_name ?? (event.actor_id ? `#${event.actor_id}` : "—")}
-                          </p>
-                          {event.actor_email && (
-                            <p className="text-theme-xs text-gray-500 dark:text-gray-400">
-                              {event.actor_email}
-                            </p>
-                          )}
-                        </td>
-                        <td className="px-3 py-2 text-theme-xs text-gray-800 dark:text-white/90">
-                          {(() => {
-                            const key = `audit.actions.${event.action.replace(/\./g, "_")}`;
-                            const label = t(key);
-                            return label !== key ? label : event.action;
-                          })()}
-                        </td>
-                        <td className="px-3 py-2 text-gray-600 dark:text-gray-300">
-                          {event.entity_type ?? "—"}
-                          {event.entity_id ? ` #${event.entity_id}` : ""}
-                        </td>
-                        <td className="max-w-xs truncate px-3 py-2 text-theme-xs text-gray-500 dark:text-gray-400">
-                          {event.payload ? JSON.stringify(event.payload) : "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="px-3 pb-3">
               <DataTablePagination
                 page={eventsPage}
                 totalPages={eventsTotalPages}
@@ -341,10 +328,10 @@ export default function AuditPage() {
                 rangeEnd={eventsRangeEnd}
                 onPageChange={setEventsPage}
               />
-            </>
-          )}
-        </ComponentCard>
-      </div>
+            </div>
+          </>
+        )}
+      </Card>
     </>
   );
 }

@@ -25,7 +25,7 @@ Flux :
 
 Invitations : l'admin crée l'utilisateur ; TIP génère un jeton à usage unique (stocké haché SHA-256 : `invitation_token_hash`, `invitation_expires_at`, durée `INVITATION_TTL_HOURS`, défaut 168 h) et envoie un e-mail SMTP avec le lien `/accept-invitation?token=…` (sans SMTP, l'admin copie le lien). `GET /api/auth/invitation/{token}` valide le jeton ; `POST /api/auth/accept-invitation {token, credential}` lie le compte, l'e-mail Google devant être égal à l'e-mail invité. Un renvoi génère un nouveau jeton qui remplace l'ancien.
 
-Pas de mot de passe, pas de réinitialisation, pas d'inscription.
+**Mise à jour :** la connexion par identifiant + mot de passe (hachage scrypt, « Rester connecté », réinitialisation par e-mail, limitation des tentatives) a été ajoutée en complément de Google. Pas d'inscription libre au compte. « Rester connecté » prolonge la session (`SESSION_REMEMBER_DAYS`, 30 j par défaut). Un administrateur par défaut est créé au premier démarrage avec `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD`. La photo de profil Google alimente `avatar_url`.
 
 ## Conséquences
 
@@ -33,7 +33,7 @@ Pas de mot de passe, pas de réinitialisation, pas d'inscription.
 - Console Google Cloud : ID client OAuth « Application Web » avec origines JavaScript autorisées ; pas d'URI de redirection avec GIS.
 - Nginx : `/api/auth/` routé vers identity ; CSP autorisant `accounts.google.com/gsi` ; proxy `/__clerk` et webhook Clerk supprimés.
 - `SESSION_JWT_SECRET` est un secret partagé : sa rotation invalide toutes les sessions et il doit être identique dans tous les services.
-- **Point d'attention** : le pont GuideHub (ticket Redis, handoff) est conservé, mais GuideHub (Next.js) utilise encore sa propre authentification ; il doit migrer vers Google ou accepter le jeton TIP (voir [EVOLUTIONS_V3.md §2.5](../EVOLUTIONS_V3.md)).
+- Le pont GuideHub (ticket Redis, handoff, proxy `/gh/`) a été supprimé : GuideHub est autonome et n'est plus intégré à TIP.
 
 ## Alternatives écartées
 

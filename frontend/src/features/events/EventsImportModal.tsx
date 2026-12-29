@@ -1,7 +1,5 @@
 import { Modal } from "../../components/ui/modal";
-import Button from "../../components/ui/button/Button";
 import { useAuth } from "../../context/AuthContext";
-import { Download } from "lucide-react";
 import { downloadAnnualPlanTemplate } from "../../api/events";
 import { getApiToken } from "../../lib/apiToken";
 import { useTranslation } from "../../i18n/useTranslation";
@@ -58,74 +56,43 @@ export default function EventsImportModal({
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={handleClose}
-      className="m-4 w-full max-w-[640px]"
-      showCloseButton={!isSubmitting}
-    >
-      <div className="p-6 sm:p-8">
-        <header className="mb-6 pr-10">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white/90">
-            {t("events.importModalTitle")}
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-            {t("events.importModalDesc")}
-          </p>
-        </header>
+    <Modal isOpen={isOpen} onClose={handleClose} className="modal-lg" showCloseButton={!isSubmitting}>
+      <div className="modal-header">
+        <h4 className="modal-title">{t("events.importModalTitle")}</h4>
+      </div>
+      <div className="modal-body">
+        <p className="text-muted">{t("events.importModalDesc")}</p>
 
-        <div className="mb-4">
-          <Button
-            size="sm"
-            variant="outline"
-            startIcon={<Download className="size-4" />}
+        <div className="mb-3">
+          <button
+            type="button"
+            className="btn btn-default btn-sm"
             disabled={isSubmitting}
             onClick={() => void handleDownloadTemplate()}
           >
+            <i className="fas fa-download mr-1" />
             {t("imports.downloadEventsTemplate")}
-          </Button>
+          </button>
         </div>
 
-        <EventsImportDropzone
-          isSubmitting={isSubmitting}
-          importProgress={importProgress}
-          onImport={onImport}
-        />
+        <EventsImportDropzone isSubmitting={isSubmitting} importProgress={importProgress} onImport={onImport} />
 
-        <section
-          className="mt-6 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-800 dark:bg-white/[0.02]"
-          aria-label={t("events.importColumns")}
-        >
-          <p className="text-theme-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-            {t("events.importColumns")}
-          </p>
-          <ul className="mt-3 flex flex-wrap gap-2">
+        <section className="border bg-light p-3 mt-4" aria-label={t("events.importColumns")}>
+          <p className="small font-weight-bold text-uppercase text-muted mb-2">{t("events.importColumns")}</p>
+          <div className="d-flex flex-wrap" style={{ gap: ".35rem" }}>
             {EXCEL_COLUMNS.map((column) => (
-              <li
-                key={column}
-                className="rounded-lg bg-white px-2.5 py-1 text-theme-xs text-gray-700 shadow-theme-xs dark:bg-gray-900 dark:text-gray-300"
-              >
+              <span key={column} className="badge badge-light border">
                 {column}
-              </li>
+              </span>
             ))}
-          </ul>
-          <p className="mt-3 text-theme-xs text-gray-500 dark:text-gray-500">
-            {t("events.importColumnsExtra")}
-          </p>
+          </div>
+          <p className="small text-muted mt-2 mb-0">{t("events.importColumnsExtra")}</p>
         </section>
-
-        <footer className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={handleClose}
-            disabled={isSubmitting}
-            className="w-full sm:w-auto"
-          >
-            {isSubmitting ? t("common.importing") : t("common.close")}
-          </Button>
-        </footer>
+      </div>
+      <div className="modal-footer justify-content-end">
+        <button type="button" className="btn btn-default" onClick={handleClose} disabled={isSubmitting}>
+          {isSubmitting ? t("common.importing") : t("common.close")}
+        </button>
       </div>
     </Modal>
   );

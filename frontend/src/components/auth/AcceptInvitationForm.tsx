@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
 import { fetchInvitation, useAuth, type InvitationInfo } from "../../context/AuthContext";
 import { useTranslation } from "../../i18n/useTranslation";
-import { ChevronLeftIcon } from "../../icons";
 import GoogleSignInButton from "./GoogleSignInButton";
+import PasswordField from "./PasswordField";
 
 export default function AcceptInvitationForm() {
   const { t } = useTranslation();
@@ -39,11 +39,14 @@ export default function AcceptInvitationForm() {
     };
   }, [token, t]);
 
-  const handleCredential = async (credential: string) => {
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+
+  const submitProof = async (proof: { credential: string } | { password: string }) => {
     setIsSubmitting(true);
     setError(null);
     try {
-      await acceptInvitation(token, credential);
+      await acceptInvitation(token, proof);
       navigate("/dashboard", { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("auth.accountActivationFailed"));
@@ -52,58 +55,58 @@ export default function AcceptInvitationForm() {
     }
   };
 
+  const handlePassword = (event: FormEvent) => {
+    event.preventDefault();
+    if (password !== confirm) {
+      setError(t("auth.passwordsMismatch"));
+      return;
+    }
+    void submitProof({ password });
+  };
+
   return (
-    <div className="flex flex-col flex-1">
-      <div className="w-full max-w-md pt-10 mx-auto">
-        <Link
-          to="/"
-          className="inline-flex items-center text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
-        >
-          <ChevronLeftIcon className="size-5" />
-          {t("common.backToSignIn")}
-        </Link>
-      </div>
-      <div className="flex flex-col justify-center flex-1 w-full max-w-md mx-auto">
-        <div className="mb-5 sm:mb-8">
-          <h1 className="mb-2 font-semibold text-gray-800 text-title-sm dark:text-white/90 sm:text-title-md">
-            {t("auth.activateAccount")}
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">{t("auth.activateAccountDesc")}</p>
+    <>
+      <h1 className="h4 text-center mb-1">{t("auth.activateAccount")}</h1>
+      <p className="login-box-msg">{t("auth.activateAccountDesc")}</p>
+
+      {error && (
+        <div role="alert" className="alert alert-danger">
+          {error}
         </div>
+      )}
 
-        {error && (
-          <div
-            role="alert"
-            className="mb-4 rounded-lg border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-700 dark:border-error-900/50 dark:bg-error-950/30 dark:text-error-300"
-          >
-            {error}
+      {isLoadingInvitation ? <p className="text-muted small">{t("auth.checkingInvitation")}</p> : null}
+
+      {invitation ? (
+        <>
+          <div className="callout callout-info">
+            <p className="font-weight-bold mb-1">
+              {invitation.prenom} {invitation.nom}
+            </p>
+            <p className="mb-2">{invitation.email}</p>
+            <p className="small text-muted mb-0">{t("auth.invitationSameEmail")}</p>
           </div>
-        )}
+          <form onSubmit={handlePassword}>
+            <PasswordField value={password} onChange={setPassword} placeholder={t("auth.newPassword")} autoComplete="new-password" />
+            <PasswordField value={confirm} onChange={setConfirm} placeholder={t("auth.confirmPassword")} autoComplete="new-password" />
+            <button type="submit" className="btn btn-tip btn-block" disabled={isSubmitting}>
+              {t("auth.setPasswordSubmit")}
+            </button>
+          </form>
+          <div className="text-center text-muted my-3">— {t("auth.orDivider")} —</div>
+          <GoogleSignInButton
+            onCredential={(credential) => void submitProof({ credential })}
+            disabled={isSubmitting}
+            text="continue_with"
+          />
+          {isSubmitting ? <p className="mt-3 text-center text-muted small">{t("auth.activating")}</p> : null}
+        </>
+      ) : null}
 
-        {isLoadingInvitation ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">{t("auth.checkingInvitation")}</p>
-        ) : null}
-
-        {invitation ? (
-          <>
-            <div className="mb-6 rounded-lg border border-gray-200 p-4 text-sm dark:border-gray-800">
-              <p className="font-medium text-gray-800 dark:text-white/90">
-                {invitation.prenom} {invitation.nom}
-              </p>
-              <p className="mt-1 text-gray-600 dark:text-gray-400">{invitation.email}</p>
-              <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">{t("auth.invitationSameEmail")}</p>
-            </div>
-            <GoogleSignInButton
-              onCredential={(c) => void handleCredential(c)}
-              disabled={isSubmitting}
-              text="continue_with"
-            />
-            {isSubmitting ? (
-              <p className="mt-3 text-center text-sm text-gray-500 dark:text-gray-400">{t("auth.activating")}</p>
-            ) : null}
-          </>
-        ) : null}
-      </div>
-    </div>
+      <Link to="/" className="small d-inline-block mt-3">
+        <i className="fas fa-chevron-left mr-1" />
+        {t("common.backToSignIn")}
+      </Link>
+    </>
   );
 }

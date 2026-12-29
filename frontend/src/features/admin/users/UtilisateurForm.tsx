@@ -1,8 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useAuth } from "../../../context/AuthContext";
-import Label from "../../../components/form/Label";
-import Input from "../../../components/form/input/InputField";
-import Button from "../../../components/ui/button/Button";
 import { checkInvitationEmail } from "../../../api/users";
 import { useTranslation } from "../../../i18n/useTranslation";
 import { normalizeRoles, type RoleUtilisateur, type UtilisateurCreatePayload } from "../../auth/types";
@@ -85,24 +82,28 @@ export default function UtilisateurForm({
   const resolvedSubmitLabel = submitLabel ?? t("users.createInvite");
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        <div>
-          <Label>
-            {t("common.firstName")} <span className="text-error-500">*</span>
-          </Label>
-          <Input
+    <form onSubmit={handleSubmit} className="form-horizontal">
+      <div className="form-group row mb-4">
+        <label className="col-sm-3 col-form-label">
+          {t("common.firstName")} <span className="required-mark">*</span>
+        </label>
+        <div className="col-sm-9">
+          <input
+            className="form-control"
             required
             value={form.prenom}
             onChange={(e) => setForm({ ...form, prenom: e.target.value })}
             placeholder={t("common.firstName")}
           />
         </div>
-        <div>
-          <Label>
-            {t("common.lastName")} <span className="text-error-500">*</span>
-          </Label>
-          <Input
+      </div>
+      <div className="form-group row mb-4">
+        <label className="col-sm-3 col-form-label">
+          {t("common.lastName")} <span className="required-mark">*</span>
+        </label>
+        <div className="col-sm-9">
+          <input
+            className="form-control"
             required
             value={form.nom}
             onChange={(e) => setForm({ ...form, nom: e.target.value })}
@@ -111,53 +112,45 @@ export default function UtilisateurForm({
         </div>
       </div>
 
-      <div>
-        <Label>
-          {t("common.email")} <span className="text-error-500">*</span>
-        </Label>
-        <Input
-          type="email"
-          required
-          value={form.email}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
-          placeholder={t("users.emailOAuthPlaceholder")}
-        />
-        {emailHint && (
-          <p
-            role="status"
-            className={`mt-2 text-sm ${
-              emailBlocked
-                ? "text-error-600 dark:text-error-400"
-                : "text-gray-500 dark:text-gray-400"
-            }`}
-          >
-            {emailHint}
-          </p>
-        )}
-      </div>
-
-      <div>
-        <Label>
-          {t("users.rolesLabel")} <span className="text-error-500">*</span>
-        </Label>
-        <div className="mt-2">
-          <RoleSelector
-            value={selectedRoles}
-            onChange={handleRolesChange}
-            disabled={isSubmitting}
+      <div className="form-group row mb-4">
+        <label className="col-sm-3 col-form-label">
+          {t("common.email")} <span className="required-mark">*</span>
+        </label>
+        <div className="col-sm-9">
+          <input
+            className={`form-control ${emailBlocked ? "is-invalid" : ""}`}
+            type="email"
+            required
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            placeholder={t("users.emailOAuthPlaceholder")}
           />
+          {emailHint && (
+            <small role="status" className={`form-text ${emailBlocked ? "text-danger" : "text-muted"}`}>
+              {emailHint}
+            </small>
+          )}
         </div>
       </div>
 
-      <div className="flex flex-wrap justify-end gap-3 border-t border-gray-100 pt-6 dark:border-gray-800">
+      <div className="form-group row mb-4">
+        <label className="col-sm-3 col-form-label">
+          {t("users.rolesLabel")} <span className="required-mark">*</span>
+        </label>
+        <div className="col-sm-9 pt-2">
+          <RoleSelector value={selectedRoles} onChange={handleRolesChange} disabled={isSubmitting} />
+        </div>
+      </div>
+
+      <div className="text-right border-top pt-4">
         {onCancel && (
-          <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={isSubmitting}>
+          <button type="button" className="btn btn-default mr-2" onClick={onCancel} disabled={isSubmitting}>
             {t("common.cancel")}
-          </Button>
+          </button>
         )}
-        <Button type="submit" size="sm" disabled={isSubmitting || emailBlocked || selectedRoles.length === 0}>
+        <button type="submit" className="btn btn-success" disabled={isSubmitting || emailBlocked || selectedRoles.length === 0}>
           {isSubmitting ? t("common.sending") : resolvedSubmitLabel}
-        </Button>
+        </button>
       </div>
     </form>
   );

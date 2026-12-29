@@ -30,11 +30,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     if (isInitialized) {
       localStorage.setItem("theme", theme);
-      if (theme === "dark") {
-        document.documentElement.classList.add("dark");
-      } else {
-        document.documentElement.classList.remove("dark");
-      }
+      document.documentElement.classList.toggle("dark", theme === "dark");
+      // AdminLTE 3 : le mode sombre natif s'active via la classe dark-mode sur <body>.
+      document.body.classList.toggle("dark-mode", theme === "dark");
     }
   }, [theme, isInitialized]);
 

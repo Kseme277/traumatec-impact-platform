@@ -45,6 +45,11 @@ object "part2 : Participant" as part2 {
   hospital = "CHU"
 }
 
+object "pres1 : Presence" as pres1 {
+  day = 2026-03-10
+  method = scan
+}
+
 object "rev1 : RevueFichier" as rev1 {
   templateCode = 01_Accord
   status = approved
@@ -64,6 +69,7 @@ evt1 -[hidden]right- job1
 bundle1 -[hidden]right- part1
 part1 -[hidden]right- part2
 part2 -[hidden]right- rev1
+part1 -[hidden]down- pres1
 
 ' Ligne 3
 u2 -[hidden]right- rev1
@@ -80,5 +86,6 @@ u2 "1" -up-> "1" job1 : contrôle
 evt1 "1" -down-> "1" part1 : contient
 evt1 "1" -down-> "1" part2 : contient
 job1 "1" -down-> "1" rev1 : contrôle
+part1 "1" -down-> "1" pres1 : présent le jour
 
 @enduml

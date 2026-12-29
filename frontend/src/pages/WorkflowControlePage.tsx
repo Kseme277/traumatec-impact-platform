@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
 import PageMeta from "../components/common/PageMeta";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
-import ComponentCard from "../components/common/ComponentCard";
+import Card from "../components/adminlte/Card";
 import HelpTipAlert from "../components/common/HelpTipAlert";
-import Button from "../components/ui/button/Button";
 import WorkflowProcessGuide from "../features/workflow/WorkflowProcessGuide";
 import WorkflowQueueList from "../features/workflow/WorkflowQueueList";
+import { useQueueView } from "../features/workflow/useQueueView";
 import { fetchWorkflowQueue } from "../api/workflow";
 import { ApiError } from "../api/client";
 import { usePagination } from "../hooks/usePagination";
@@ -24,7 +24,7 @@ export default function WorkflowControlePage() {
 
   const { data, isLoading, error } = useTipSWR(
     ["workflow-queue", "controle", queueScope] as const,
-    (token) => fetchWorkflowQueue(token, "controle", 50, queueScope),
+    (token) => fetchWorkflowQueue(token, "controle", 200, queueScope),
   );
 
   const queue = data ?? [];
@@ -39,7 +39,8 @@ export default function WorkflowControlePage() {
     setQueueScope(searchParams.get("scope") === "history" ? "history" : "pending");
   }, [searchParams]);
 
-  const queuePagination = usePagination(queue, WORKFLOW_QUEUE_PAGE_SIZE, `controle-${queueScope}-${queue.length}`);
+  const { view, controls, resetKey } = useQueueView(queue);
+  const queuePagination = usePagination(view, WORKFLOW_QUEUE_PAGE_SIZE, `controle-${queueScope}-${resetKey}`);
 
   if (legacyJobId) {
     return <Navigate to={`/workflow/controle/${legacyJobId}`} replace />;
@@ -50,54 +51,51 @@ export default function WorkflowControlePage() {
       <PageMeta title={t("nav.workflowControle")} description={t("workflow.controleDesc")} />
       <AdminBreadcrumb pageTitle={t("nav.workflowControle")} />
 
-      <ComponentCard className="mb-6" desc={t("workflow.controleDesc")}>
+      <Card>
+        <p className="text-muted">{t("workflow.controleDesc")}</p>
         <WorkflowProcessGuide role="controle" />
-      </ComponentCard>
+      </Card>
 
       {errorMessage ? (
-        <div className="mb-6">
+        <div className="mb-4">
           <HelpTipAlert variant="error" title={t("common.error")} message={errorMessage} />
         </div>
       ) : null}
 
-      <ComponentCard title={t("workflow.queueControle")}>
-        <div className="mb-5 flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant={queueScope === "pending" ? "primary" : "outline"}
-            onClick={() => setQueueScope("pending")}
-          >
-            {t("workflow.queuePending")}
-          </Button>
-          <Button
-            size="sm"
-            variant={queueScope === "history" ? "primary" : "outline"}
-            onClick={() => setQueueScope("history")}
-          >
-            {t("workflow.queueHistory")}
-          </Button>
-        </div>
+      <Card title={t("workflow.queueControle")}>
+        <ul className="nav nav-tabs mb-3">
+          <li className="nav-item">
+            <button
+              type="button"
+              className={`nav-link ${queueScope === "pending" ? "active" : ""}`}
+              onClick={() => setQueueScope("pending")}
+            >
+              {t("workflow.queuePending")}
+            </button>
+          </li>
+          <li className="nav-item">
+            <button
+              type="button"
+              className={`nav-link ${queueScope === "history" ? "active" : ""}`}
+              onClick={() => setQueueScope("history")}
+            >
+              {t("workflow.queueHistory")}
+            </button>
+          </li>
+        </ul>
+        {controls}
         <WorkflowQueueList
-          items={queue}
+          items={view}
           loading={loading}
           emptyTitle={t("ux.workflowEmptyTitle")}
           emptyMessage={
             queueScope === "history" ? t("workflow.historyEmpty") : t("ux.workflowEmptyControle")
           }
-          emptyAction={
-            queueScope === "pending" ? (
-              <Link to="/documents/generation">
-                <Button size="sm" variant="outline">
-                  {t("nav.generation")}
-                </Button>
-              </Link>
-            ) : undefined
-          }
           basePath="/workflow/controle"
           pagination={queuePagination}
           t={t}
         />
-      </ComponentCard>
+      </Card>
     </>
   );
 }

@@ -1,8 +1,10 @@
 import json
+import time
+from collections import defaultdict, deque
 from uuid import UUID, uuid4
 
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -11,17 +13,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.schemas.certificate import (
-    CertificateEditorConfigResponse,
     CertificateGenerationListResponse,
     CertificateGenerationResponse,
     CertificateTitleSuggestionResponse,
 )
-from app.services.certificate_onlyoffice import (
+from app.services.certificate_files import (
     DOCX_CONTENT_TYPE,
     ZIP_CONTENT_TYPE,
-    build_certificate_editor_config,
     download_certificate_bytes,
-    verify_access_token,
 )
 from app.services.docgen.certificate_pipeline import (
     RoleFilter,
@@ -29,7 +28,7 @@ from app.services.docgen.certificate_pipeline import (
     generate_certificates_docx,
 )
 from tip_common.audit import record_audit_event
-from tip_common.security import AuthenticatedUser, get_current_user
+from tip_common.security import AuthenticatedUser, require_support_or_admin
 from tip_common.storage import get_object_storage
 
 router = APIRouter()
@@ -59,14 +58,6 @@ def _download_content_type(filename: str) -> str:
     if filename.lower().endswith(".zip"):
         return ZIP_CONTENT_TYPE
     return DOCX_CONTENT_TYPE
-
-
-def _preview_file_row(row: dict) -> tuple[str, str]:
-    preview_key = row.get("preview_storage_key")
-    preview_name = row.get("preview_filename")
-    if preview_key:
-        return preview_key, preview_name or row["filename"]
-    return row["storage_key"], row["filename"]
 
 
 def _row_to_response(row: dict) -> CertificateGenerationResponse:
@@ -108,7 +99,7 @@ async def _get_generation_row(db: AsyncSession, generation_id: UUID) -> dict | N
 @router.get("/events/{event_id}/generations", response_model=CertificateGenerationListResponse)
 async def list_certificate_generations(
     event_id: UUID,
-    _: AuthenticatedUser = Depends(get_current_user),
+    _: AuthenticatedUser = Depends(require_support_or_admin),
     db: AsyncSession = Depends(get_db),
 ) -> CertificateGenerationListResponse:
     result = await db.execute(
@@ -138,7 +129,7 @@ async def list_certificate_generations(
 async def suggest_certificate_title(
     event_id: UUID,
     refresh: bool = Query(False, description="Reformater le titre Excel avec l'IA"),
-    _: AuthenticatedUser = Depends(get_current_user),
+    _: AuthenticatedUser = Depends(require_support_or_admin),
     db: AsyncSession = Depends(get_db),
 ) -> CertificateTitleSuggestionResponse:
     event_row = await db.execute(
@@ -169,14 +160,16 @@ async def suggest_certificate_title(
     else:
         cert_ctx = {}
 
-    source_title = (cert_ctx.get("source_event_title") or "").strip() or None
+    # Titre de l'export Excel s'il existe, sinon titre de l'événement lui-même.
+    source_title = (
+        (cert_ctx.get("source_event_title") or "").strip()
+        or (event_dict.get("title") or "").strip()
+        or None
+    )
     if not source_title:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=(
-                "Aucun titre d'événement dans l'export Excel. "
-                "Importez d'abord le fichier participants (colonne Nom_evenement)."
-            ),
+            detail="Aucun titre disponible pour cet événement.",
         )
 
     cert_context = await build_event_certificate_context(
@@ -194,7 +187,7 @@ async def suggest_certificate_title(
 async def generate_event_certificates(
     event_id: UUID,
     payload: CertificateGenerateRequest,
-    user: AuthenticatedUser = Depends(get_current_user),
+    user: AuthenticatedUser = Depends(require_support_or_admin),
     db: AsyncSession = Depends(get_db),
 ) -> CertificateGenerationResponse:
     settings = get_settings()
@@ -266,10 +259,13 @@ async def generate_event_certificates(
         )
         event_dict["certificate_context_json"] = ctx
 
+        issued: list[dict] = []
         zip_bytes, preview_bytes, count, filename, preview_filename = await generate_certificates_docx(
             event=event_dict,
             participants=participants,
             role_filter=payload.role_filter,
+            verify_base_url=settings.app_public_url,
+            issued=issued,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
@@ -312,6 +308,17 @@ async def generate_event_certificates(
         },
     )
 
+    for item in issued:
+        await db.execute(
+            text(
+                """
+                INSERT INTO docgen.issued_certificates (code, generation_id, event_id, full_name, role)
+                VALUES (:code, :generation_id, :event_id, :full_name, :role)
+                """
+            ),
+            {**item, "generation_id": str(generation_id), "event_id": str(event_id)},
+        )
+
     actor_name = f"{user.prenom} {user.nom}".strip()
     await record_audit_event(
         db,
@@ -337,10 +344,214 @@ async def generate_event_certificates(
     return _row_to_response(row)
 
 
+class CertificateVerificationResponse(BaseModel):
+    valid: bool
+    full_name: str | None = None
+    role: str | None = None
+    event_title: str | None = None
+    city: str | None = None
+    country: str | None = None
+    start_date: str | None = None
+    end_date: str | None = None
+    issued_at: str | None = None
+    revoked: bool = False
+
+
+class IssuedCertificateItem(BaseModel):
+    code: str
+    event_id: UUID
+    event_title: str
+    full_name: str
+    role: str
+    issued_at: str
+    revoked: bool = False
+
+
+@router.get("/issued", response_model=list[IssuedCertificateItem])
+async def list_issued_certificates(
+    full_name: str = Query(..., min_length=2),
+    event_ids: str = Query(..., description="UUID d'événements séparés par des virgules"),
+    db: AsyncSession = Depends(get_db),
+    _user: AuthenticatedUser = Depends(require_support_or_admin),
+) -> list[IssuedCertificateItem]:
+    """Certificats émis pour une personne (nom + événements de son parcours)."""
+    try:
+        ids = [UUID(v) for v in event_ids.split(",") if v.strip()]
+    except ValueError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="event_ids invalide")
+    if not ids:
+        return []
+    rows = (
+        await db.execute(
+            text(
+                """
+                SELECT c.code, c.event_id, e.title, c.full_name, c.role,
+                       c.issued_at::text AS issued_at, c.revoked_at
+                FROM docgen.issued_certificates c
+                JOIN events.events e ON e.id = c.event_id
+                WHERE c.event_id = ANY(:ids) AND lower(c.full_name) = lower(:name)
+                ORDER BY c.issued_at DESC
+                """
+            ),
+            {"ids": ids, "name": full_name.strip()},
+        )
+    ).mappings().all()
+    return [
+        IssuedCertificateItem(
+            code=r["code"], event_id=r["event_id"], event_title=r["title"], full_name=r["full_name"],
+            role=r["role"], issued_at=r["issued_at"], revoked=r["revoked_at"] is not None,
+        )
+        for r in rows
+    ]
+
+
+# --- Portail public : recherche et chiffres clés (sans authentification) ---
+_SEARCH_WINDOW_S = 60
+_SEARCH_MAX_PER_WINDOW = 20
+_search_hits: dict[str, deque[float]] = defaultdict(deque)
+_stats_cache: dict[str, object] = {"at": 0.0, "data": None}
+
+
+class PublicSearchItem(BaseModel):
+    full_name: str
+    event_title: str
+    date: str | None = None
+    masked_code: str
+    status: str  # "valid" | "revoked"
+
+
+class PublicSearchResponse(BaseModel):
+    results: list[PublicSearchItem]
+
+
+class PublicStatsResponse(BaseModel):
+    certificates: int
+    events: int
+    countries: int
+
+
+def _mask_code(code: str) -> str:
+    return f"{code[:4]}{'•' * max(len(code) - 6, 2)}{code[-2:]}"
+
+
+def _rate_limit(request: Request) -> None:
+    ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    hits = _search_hits[ip]
+    while hits and now - hits[0] > _SEARCH_WINDOW_S:
+        hits.popleft()
+    if len(hits) >= _SEARCH_MAX_PER_WINDOW:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Trop de requêtes, réessayez dans une minute.")
+    hits.append(now)
+    if len(_search_hits) > 5000:  # borne mémoire
+        for k in [k for k, v in _search_hits.items() if not v or now - v[-1] > _SEARCH_WINDOW_S]:
+            _search_hits.pop(k, None)
+
+
+@router.get("/search", response_model=PublicSearchResponse)
+async def search_certificates(
+    request: Request, q: str = Query(..., max_length=100), db: AsyncSession = Depends(get_db)
+) -> PublicSearchResponse:
+    """Recherche publique par nom (résultats minimaux, code masqué ; le détail exige le code complet)."""
+    _rate_limit(request)
+    term = " ".join(q.split())
+    if len(term) < 3:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="La recherche exige au moins 3 caractères.")
+    like = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    rows = (
+        await db.execute(
+            text(
+                """
+                SELECT c.code, c.full_name, c.revoked_at, c.issued_at::date::text AS issued_on,
+                       e.title, e.start_date::text AS start_date
+                FROM docgen.issued_certificates c
+                JOIN events.events e ON e.id = c.event_id
+                WHERE c.full_name ILIKE :like
+                ORDER BY c.issued_at DESC
+                LIMIT 10
+                """
+            ),
+            {"like": like},
+        )
+    ).mappings().all()
+    return PublicSearchResponse(
+        results=[
+            PublicSearchItem(
+                full_name=r["full_name"], event_title=r["title"], date=r["start_date"] or r["issued_on"],
+                masked_code=_mask_code(r["code"]), status="revoked" if r["revoked_at"] else "valid",
+            )
+            for r in rows
+        ]
+    )
+
+
+@router.get("/public-stats", response_model=PublicStatsResponse)
+async def public_stats(db: AsyncSession = Depends(get_db)) -> PublicStatsResponse:
+    """Chiffres clés publics (cache mémoire 60 s)."""
+    now = time.monotonic()
+    cached = _stats_cache["data"]
+    if cached is not None and now - float(_stats_cache["at"]) < 60:  # type: ignore[arg-type]
+        return cached  # type: ignore[return-value]
+    row = (
+        await db.execute(
+            text(
+                """
+                SELECT COUNT(*) AS certificates,
+                       COUNT(DISTINCT c.event_id) AS events,
+                       COUNT(DISTINCT NULLIF(TRIM(e.country), '')) AS countries
+                FROM docgen.issued_certificates c
+                JOIN events.events e ON e.id = c.event_id
+                WHERE c.revoked_at IS NULL
+                """
+            )
+        )
+    ).mappings().one()
+    data = PublicStatsResponse(certificates=row["certificates"], events=row["events"], countries=row["countries"])
+    _stats_cache.update(at=now, data=data)
+    return data
+
+
+@router.get("/verify/{code}", response_model=CertificateVerificationResponse)
+async def verify_certificate(code: str, db: AsyncSession = Depends(get_db)) -> CertificateVerificationResponse:
+    """Vérification publique (sans authentification) d'un certificat via son QR code."""
+    normalized = code.strip().upper()
+    if not (8 <= len(normalized) <= 16) or not normalized.isalnum():
+        return CertificateVerificationResponse(valid=False)
+    row = (
+        await db.execute(
+            text(
+                """
+                SELECT c.full_name, c.role, c.issued_at::text AS issued_at, c.revoked_at,
+                       e.title, e.city, e.country, e.start_date::text AS start_date, e.end_date::text AS end_date
+                FROM docgen.issued_certificates c
+                JOIN events.events e ON e.id = c.event_id
+                WHERE c.code = :code
+                """
+            ),
+            {"code": normalized},
+        )
+    ).mappings().one_or_none()
+    if row is None:
+        return CertificateVerificationResponse(valid=False)
+    revoked = row["revoked_at"] is not None
+    return CertificateVerificationResponse(
+        valid=not revoked,
+        revoked=revoked,
+        full_name=row["full_name"],
+        role=row["role"],
+        event_title=row["title"],
+        city=row["city"],
+        country=row["country"],
+        start_date=row["start_date"],
+        end_date=row["end_date"],
+        issued_at=row["issued_at"],
+    )
+
+
 @router.get("/generations/{generation_id}/download")
 async def download_certificate_generation(
     generation_id: UUID,
-    _: AuthenticatedUser = Depends(get_current_user),
+    _: AuthenticatedUser = Depends(require_support_or_admin),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     settings = get_settings()
@@ -360,60 +571,4 @@ async def download_certificate_generation(
         content=data,
         media_type=_download_content_type(row["filename"]),
         headers={"Content-Disposition": f'attachment; filename="{row["filename"]}"'},
-    )
-
-
-@router.get("/generations/{generation_id}/editor-config", response_model=CertificateEditorConfigResponse)
-async def certificate_editor_config(
-    generation_id: UUID,
-    user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> CertificateEditorConfigResponse:
-    settings = get_settings()
-    row = await _get_generation_row(db, generation_id)
-    if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Génération introuvable")
-
-    _, preview_filename = _preview_file_row(row)
-    payload = build_certificate_editor_config(
-        settings,
-        generation_id=generation_id,
-        filename=preview_filename,
-        created_at=row["created_at"],
-        user_id=str(user.id),
-        user_name=f"{user.prenom} {user.nom}".strip(),
-    )
-    return CertificateEditorConfigResponse(
-        document_server_url=payload["document_server_url"],
-        config=payload["config"],
-    )
-
-
-@router.get("/generations/{generation_id}/onlyoffice-file")
-async def certificate_onlyoffice_file(
-    generation_id: UUID,
-    token: str | None = Query(default=None),
-    db: AsyncSession = Depends(get_db),
-) -> Response:
-    settings = get_settings()
-    if not verify_access_token(settings, generation_id, "file", token):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Jeton ONLYOFFICE invalide")
-
-    row = await _get_generation_row(db, generation_id)
-    if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Génération introuvable")
-
-    preview_key, preview_filename = _preview_file_row(row)
-    try:
-        data = download_certificate_bytes(settings, preview_key)
-    except ClientError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Fichier absent du stockage.",
-        ) from exc
-
-    return Response(
-        content=data,
-        media_type=DOCX_CONTENT_TYPE,
-        headers={"Content-Disposition": f'inline; filename="{preview_filename}"'},
     )

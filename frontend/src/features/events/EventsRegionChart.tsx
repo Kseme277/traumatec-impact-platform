@@ -1,6 +1,6 @@
 import Chart from "react-apexcharts";
 import { ApexOptions } from "apexcharts";
-import ComponentCard from "../../components/common/ComponentCard";
+import Card from "../../components/adminlte/Card";
 import TableLoader from "../../components/common/TableLoader";
 import { useTranslation } from "../../i18n/useTranslation";
 import { chartEntries, truncateLabel } from "./chartLabels";
@@ -16,9 +16,9 @@ export default function EventsRegionChart({ byRegion, isLoading = false }: Event
   const chartHeight = Math.max(280, categories.length * 32);
 
   const options: ApexOptions = {
-    colors: ["#465fff"],
+    colors: ["#487a91"],
     chart: {
-      fontFamily: "Outfit, sans-serif",
+      fontFamily: "Source Sans Pro, sans-serif",
       type: "bar",
       height: chartHeight,
       toolbar: { show: false },
@@ -62,30 +62,33 @@ export default function EventsRegionChart({ byRegion, isLoading = false }: Event
 
   if (isLoading) {
     return (
-      <ComponentCard title={t("charts.regions")} desc={t("charts.regionsDesc")}>
+      <Card title={t("charts.regions")}>
+        <p className="text-muted small">{t("charts.regionsDesc")}</p>
         <TableLoader message={t("charts.loadingStats")} />
-      </ComponentCard>
+      </Card>
     );
   }
 
   if (categories.length === 0) {
     return (
-      <ComponentCard title={t("charts.regions")} desc={t("charts.regionsDesc")}>
-        <p className="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+      <Card title={t("charts.regions")}>
+        <p className="text-muted small">{t("charts.regionsDesc")}</p>
+        <p className="py-5 text-center text-muted mb-0">
           {t("charts.noRegion")}
         </p>
-      </ComponentCard>
+      </Card>
     );
   }
 
   return (
-    <ComponentCard title={t("charts.regions")} desc={t("charts.regionsTop")}>
+    <Card title={t("charts.regions")}>
+        <p className="text-muted small">{t("charts.regionsTop")}</p>
       <Chart
         options={options}
         series={[{ name: t("charts.events"), data: values }]}
         type="bar"
         height={chartHeight}
       />
-    </ComponentCard>
+    </Card>
   );
 }

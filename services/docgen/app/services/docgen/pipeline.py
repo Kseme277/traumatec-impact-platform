@@ -15,13 +15,15 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.services.docgen.event_context import enrich_event_context
+from app.services.docgen.programme_builder import group_by_day, load_presentations
 from app.services.docgen.template_render import build_event_context, render_package_document
 from tip_common.package_types import (
     adapt_package_filename,
     effective_list_days,
     filter_templates_by_package_duration,
+    infer_document_type,
     infer_package_type_for_event,
     PACKAGE_TYPE_SPECS,
 )
@@ -175,6 +177,7 @@ async def _load_event(session: AsyncSession, event_id: UUID) -> dict:
         "project_status": row.project_status,
         "cost_center": row.cost_center,
         "teachers": teachers,
+        "presentations": await load_presentations(session, event_id),
     }
 
 
@@ -488,6 +491,42 @@ def _zip_filename(event: dict) -> str:
     return f"{safe}_paquet.zip".replace(" ", "-")
 
 
+async def render_event_programme(db: AsyncSession, event_id: UUID) -> tuple[str, bytes, str]:
+    """Rend le fichier programme du paquet de l'événement (nom d'origine, format du modèle).
+
+    Retourne (nom de fichier, contenu, extension).
+    """
+    from tip_common.package_types import infer_document_type
+
+    settings = get_settings()
+    event = await _load_event(db, event_id)
+    profile, templates, classified = await _load_profile_templates(db, event)
+    enriched_event = await enrich_event_context(
+        event, package_type=profile.get("package_type"), classified=classified
+    )
+    render_context = build_event_context(enriched_event)
+    presentations = enriched_event.get("presentations") or []
+    render_context["presentations"] = presentations
+    render_context["programme_start_iso"] = event.get("start_date")
+    render_context["programme_end_iso"] = event.get("end_date")
+    storage = get_object_storage(settings)
+    for tpl in templates:
+        meta = tpl.get("placeholders") or {}
+        source = meta.get("source_file") or tpl["name"]
+        if (meta.get("document_role") or infer_document_type(source)) != "programme":
+            continue
+        ext = Path(source).suffix or ".docx"
+        content = render_package_document(
+            storage.download_bytes(tpl["file_path"]),
+            suffix=ext,
+            context=render_context,
+            replacement_fields=list(meta.get("replacement_fields") or []),
+            document_role="programme",
+        )
+        return source, content, ext
+    raise ValueError("Aucun fichier programme dans le paquet de cet événement.")
+
+
 async def build_package_zip(
     db: AsyncSession,
     settings: Settings,
@@ -536,6 +575,11 @@ async def build_package_zip(
     if responsible_photo:
         enriched_event["responsible_photo_bytes"] = responsible_photo
     render_context = build_event_context(enriched_event)
+    presentations = enriched_event.get("presentations") or []
+    render_context["presentations"] = presentations
+    render_context["programme_start_iso"] = event.get("start_date")
+    render_context["programme_end_iso"] = event.get("end_date")
+    render_context["programme_by_day"] = [{"day": d, "items": items} for d, items in group_by_day(presentations)]
     spec = PACKAGE_TYPE_SPECS.get(profile.get("package_type") or "")
     duration_label = f"{spec.duration_days} jour" if spec and spec.duration_days == 1 else f"{spec.duration_days} jours" if spec else "—"
     await append_job_log(
@@ -579,7 +623,9 @@ async def build_package_zip(
     for tpl in templates:
         meta = tpl.get("placeholders") or {}
         source_arcname = meta.get("source_file") or tpl["name"]
-        arcname = adapt_package_filename(source_arcname, package_type)
+        # Le programme garde le nom d'origine du paquet (c'est le vrai fichier modèle, rempli).
+        is_programme_file = (meta.get("document_role") or infer_document_type(source_arcname)) == "programme"
+        arcname = source_arcname if is_programme_file else adapt_package_filename(source_arcname, package_type)
         if arcname != source_arcname:
             await append_job_log(
                 db,
@@ -588,7 +634,7 @@ async def build_package_zip(
             )
         ext = Path(arcname).suffix or Path(tpl["file_path"]).suffix or ".docx"
         raw = storage.download_bytes(tpl["file_path"])
-        from tip_common.package_types import infer_document_type, template_day_index
+        from tip_common.package_types import template_day_index
 
         document_role = meta.get("document_role") or infer_document_type(source_arcname)
         day_index = template_day_index(source_arcname)

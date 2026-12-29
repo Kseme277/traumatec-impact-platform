@@ -5,10 +5,6 @@ from __future__ import annotations
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-GUIDES_COMPANY_SLUG_KEY = "guides_company_slug"
-GUIDES_BRIDGE_EMAIL_KEY = "guides_bridge_email"
-GUIDES_BRIDGE_PASSWORD_KEY = "guides_bridge_password"
-
 
 async def ensure_system_settings_table(session: AsyncSession) -> None:
     await session.execute(

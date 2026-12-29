@@ -20,6 +20,16 @@ export function updateMe(token: string | null, payload: UtilisateurUpdatePayload
   });
 }
 
+export function changePassword(
+  token: string | null,
+  payload: { current_password?: string; new_password: string },
+) {
+  return apiFetch<{ message: string }>("/auth/change-password", token, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export function fetchAllUsers(token: string | null) {
   return apiFetch<Utilisateur[]>("/admin/users", token);
 }

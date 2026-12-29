@@ -10,14 +10,14 @@ export default function UserProfiles() {
   const { tipUser, isLoading } = useTipAuth();
 
   if (isLoading || !tipUser) {
-    return <SpinnerLoader message={t("profile.loadingProfile")} className="min-h-[40vh]" />;
+    return <SpinnerLoader message={t("profile.loadingProfile")} className="py-5" />;
   }
 
   return (
     <>
       <PageMeta
         title={`${t("profile.title")} | ${t("common.appName")}`}
-        description={t("profile.identityDesc")}
+        description={t("profile.personalInfo")}
       />
       <PageBreadcrumb pageTitle={t("profile.title")} />
       <MonProfilForm />

@@ -329,6 +329,22 @@ async def run_assistant_chat(
     from tip_common.assistant_reply_format import normalize_assistant_reply
     from tip_common.mistral_client import mistral_chat_completion
 
+    try:
+        from app.services.assistant_data import try_data_answer
+
+        data_answer = await try_data_answer(db, user, message)
+    except Exception:  # noqa: BLE001 - repli sur le comportement historique
+        __import__("logging").getLogger(__name__).exception("requête de données de l'assistant échouée")
+        data_answer = None
+    if data_answer is not None:
+        return {
+            "reply": normalize_assistant_reply(data_answer["reply"]),
+            "source": "data",
+            "model": None,
+            "data": data_answer.get("data"),
+            "context_summary": None,
+        }
+
     context = await build_assistant_context(db, user, message)
     context_json = __import__("json").dumps(context, ensure_ascii=False, default=str)
 

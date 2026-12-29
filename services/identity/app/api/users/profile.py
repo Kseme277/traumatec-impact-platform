@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps.auth import get_current_utilisateur
@@ -21,6 +22,10 @@ def _to_me_response(utilisateur: Utilisateur, roles: list[str]) -> UtilisateurMe
         nom=utilisateur.nom,
         prenom=utilisateur.prenom,
         phone=utilisateur.phone,
+        job_title=utilisateur.job_title,
+        organisation=utilisateur.organisation,
+        has_password=bool(utilisateur.password_hash),
+        has_google=bool(utilisateur.google_sub),
         role=primary_role(roles),
         roles=roles,
         est_actif=utilisateur.est_actif,
@@ -48,6 +53,21 @@ async def update_me(
 ) -> Utilisateur:
     utilisateur.nom = payload.nom.strip()
     utilisateur.prenom = payload.prenom.strip()
+    # Champs optionnels : une chaîne vide efface la valeur.
+    utilisateur.phone = (payload.phone or "").strip() or None
+    utilisateur.job_title = (payload.job_title or "").strip() or None
+    utilisateur.organisation = (payload.organisation or "").strip() or None
+    username = (payload.username or "").strip() or None
+    if username is not None and len(username) < 2:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Nom d'utilisateur trop court (2 caractères minimum).")
+    if username != utilisateur.username:
+        if username is not None:
+            taken = await db.scalar(
+                select(Utilisateur.id).where(Utilisateur.username == username, Utilisateur.id != utilisateur.id)
+            )
+            if taken:
+                raise HTTPException(status.HTTP_409_CONFLICT, detail="Ce nom d'utilisateur est déjà utilisé.")
+        utilisateur.username = username
 
     await record_audit_event(
         db,
@@ -55,7 +75,7 @@ async def update_me(
         action="profile.update",
         entity_type="user",
         entity_id=str(utilisateur.id),
-        payload={"prenom": utilisateur.prenom, "nom": utilisateur.nom},
+        payload={"prenom": utilisateur.prenom, "nom": utilisateur.nom, "username": utilisateur.username},
     )
     await db.commit()
     await db.refresh(utilisateur)

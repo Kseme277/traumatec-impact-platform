@@ -116,15 +116,22 @@ Les organisations adoptent des solutions web hébergées sur infrastructure maî
 | BF-20 | README automatique dans le ZIP | Élevée |
 | BF-21 | Workflow soumission → contrôle → validation | Critique |
 | BF-22 | Notifications in-app sur le workflow | Élevée |
-| BF-23 | Référentiels responsables nationaux et enseignants | Élevée |
+| BF-23 | Responsables nationaux et enseignants (données alimentées par import et participants ; page Référentiels supprimée) | Élevée |
 | BF-24 | Modèles Excel téléchargeables (événements, participants) | Élevée |
-| BF-25 | Pont SSO vers GuideHub (procédures) | Moyenne |
+| BF-25 | ~~Pont SSO vers GuideHub~~ — retiré (GuideHub autonome) | — |
+| BF-26 | Inscription publique par lien d'événement, anti-doublons e-mail/téléphone | Élevée |
+| BF-27 | Badges QR et présence par jour | Élevée |
+| BF-28 | Import CSV/Excel, export, parcours et statistiques des participants (année, pays, carte) | Élevée |
+| BF-29 | Certificats avec QR code et code unique, vérification publique | Élevée |
+| BF-30 | Kanban de tâches (responsable choisi dans l'annuaire utilisateurs, priorité, filtres par responsable/priorité), affiche d'inscription imprimable, programme et présentations par jour, programme .docx | Élevée |
+| BF-32 | Tableau de bord analytique des participants (menu Participants > Statistiques) : filtres croisés (année, pays, ville, activité, événement, rôle, genre, spécialité, présence), filtrage au clic, carte, entonnoir inscrits/présents/certifiés, export CSV/Excel | Moyenne |
+| BF-31 | Connexion identifiant + mot de passe, « rester connecté », mot de passe oublié | Critique |
 
 #### 3.1.2. Besoins non fonctionnels
 
 | ID | Catégorie | Exigence |
 |----|-----------|----------|
-| BNF-01 | Ergonomie | Interface intuitive pour non-techniciens (FR/EN) |
+| BNF-01 | Ergonomie | Interface AdminLTE 3.2 intuitive (FR/EN), mode sombre, plein écran |
 | BNF-02 | Performance | Génération paquet standard < 15 s côté worker |
 | BNF-03 | Performance | Chargement tableau de bord < 2 s |
 | BNF-04 | Sécurité | HTTPS, jeton de session TIP (JWT), RBAC par rôles |
@@ -157,7 +164,8 @@ Un même utilisateur peut cumuler plusieurs rôles.
 | **Responsable national** | Destinataire du dossier validé (email / mailto) — **pas de compte TIP** |
 | **AO Alliance** | Commanditaire, normes documentaires |
 | **Google** | Fournisseur d'identité (Google Identity Services, OpenID Connect) |
-| **GuideHub** | Application procédures (Next.js séparée), accès via handoff SSO |
+| **GuideHub** | Application procédures (Next.js séparée), autonome — non intégrée à TIP |
+| **Participant / visiteur** | S'inscrit via le lien public de l'événement, vérifie un certificat (`/verify`) — sans compte TIP |
 
 ### 3.3. Diagramme des cas d'utilisation
 
@@ -165,7 +173,7 @@ Un même utilisateur peut cumuler plusieurs rôles.
 
 *Source PlantUML : `docs/diagrams/analyse/use-case.puml`*
 
-Le diagramme regroupe tous les cas dans le périmètre **Traumatec Impact Platform (TIP)**. L'acteur abstrait **Utilisateur interne** est spécialisé par généricité (`<|--`) en quatre rôles. Chaque cas métier **inclut** (`<<include>>`) **S'authentifier**. Les relations `<<extend>>` modélisent les enchaînements optionnels (imports, workflow qualité, invitation, GuideHub).
+Le diagramme regroupe tous les cas dans le périmètre **Traumatec Impact Platform (TIP)**. L'acteur abstrait **Utilisateur interne** est spécialisé par généricité (`<|--`) en quatre rôles. Chaque cas métier **inclut** (`<<include>>`) **S'authentifier**. Les relations `<<extend>>` modélisent les enchaînements optionnels (imports, workflow qualité, invitation, inscription publique, badges, présence). L'acteur externe **Participant / visiteur** s'inscrit et vérifie un certificat sans compte.
 
 ### 3.4. Description textuelle des cas d'utilisation
 
@@ -178,7 +186,7 @@ Le diagramme regroupe tous les cas dans le périmètre **Traumatec Impact Platfo
 | **Acteurs** | Support administratif, Contrôleur de procédure, Validateur, Administrateur |
 | **Préconditions** | Compte invité par un administrateur ; application accessible (HTTPS) |
 | **Postcondition** | Session TIP active (jeton de session) ; profil utilisateur et rôles chargés ; redirection vers le tableau de bord |
-| **Scénario principal** | 1. L'utilisateur ouvre TIP. 2. Il clique sur le bouton Google. 3. Le système vérifie l'`id_token` Google, retrouve l'utilisateur créé par l'admin (par `google_sub`, sinon par e-mail exact à la première connexion) et émet un jeton de session TIP. 4. L'interface s'adapte aux rôles de l'utilisateur. |
+| **Scénario principal** | 1. L'utilisateur ouvre TIP. 2. Il saisit identifiant + mot de passe (option « Rester connecté », lien « Mot de passe oublié ») ou clique sur le bouton Google. 3. Le système vérifie l'`id_token` Google, retrouve l'utilisateur créé par l'admin (par `google_sub`, sinon par e-mail exact à la première connexion) et émet un jeton de session TIP. 4. L'interface s'adapte aux rôles de l'utilisateur. |
 | **Scénario alternatif** | Jeton invalide, compte désactivé ou « Aucun compte TIP pour cet e-mail » : accès refusé avec message explicite. |
 
 #### CU-01 — Générer le paquet documentaire
@@ -262,7 +270,7 @@ Le diagramme regroupe tous les cas dans le périmètre **Traumatec Impact Platfo
 | **Acteurs** | Administrateur |
 | **Préconditions** | Rôle administrateur |
 | **Postcondition** | Nouvelle version ZIP importée ou template édité |
-| **Scénario principal** | 1. L'admin ouvre Documents → Templates. 2. Il sélectionne catégorie et type. 3. Il importe un ZIP ou édite un fichier via ONLYOFFICE. 4. Il active la version souhaitée. |
+| **Scénario principal** | 1. L'admin ouvre Documents → Templates. 2. Il sélectionne catégorie et type. 3. Il importe un ZIP ou remplace un fichier (téléchargement, correction hors ligne, re-téléversement). 4. Il active la version souhaitée. |
 | **Scénario alternatif** | ZIP invalide ou type non reconnu : import refusé avec message. |
 
 ---
@@ -273,9 +281,15 @@ Le diagramme regroupe tous les cas dans le périmètre **Traumatec Impact Platfo
 
 | Entité | Attributs principaux | Méthodes (comportements métier) |
 |--------|---------------------|--------------------------------|
-| **Utilisateur** | id, googleSub, email, nom, prenom, role, estActif | seConnecter(), possèdeRole() |
+| **Utilisateur** | id, username, googleSub, email, nom, prenom, avatarUrl, estActif | seConnecter(), possèdeRole() |
 | **Evenement** | id, projectNumber, title, theme, packageType, status, dates, lieu | estPretPourGeneration(), associerParticipants() |
-| **Participant** | id, fullName, hospital, email | — |
+| **Participant** | id, fullName, email, phone, hospital, profession, gender (F/M/X, facultatif), certificateRole, registrationSource, paymentStatus | — |
+| **BadgeParticipant** | badgeCode, photoKey | — |
+| **Presence** | id, day, checkedInAt, method | — |
+| **TacheEvenement** | id, title, status, position, dueDate, assigneeName, assigneeUserId, priority (basse/normale/haute/urgente) | — |
+| **PresentationProgramme** | id, day, position, startTime, endTime, title, room | — |
+| **GenerationCertificats** | id, roleFilter, certificateCount, filename | — |
+| **CertificatEmis** | code, fullName, role, issuedAt, revokedAt | — |
 | **ImportAnnuel** | id, year, filename, rowCount | validerLignes() |
 | **PackageBundle** | id, packageType, version, isActive | activer(), desactiver() |
 | **PackageTemplate** | id, code, name, filePath | remplacerFichier() |
@@ -292,6 +306,8 @@ Le diagramme regroupe tous les cas dans le périmètre **Traumatec Impact Platfo
 ![Diagramme de classes d'analyse](diagrams/analyse/tip-class-analysis.png)
 
 *Source PlantUML : `docs/diagrams/analyse/class-diagram.puml`*
+
+Le diagramme est organisé en quatre packages (Identité, Événements, Catalogue, Génération documentaire). Aucune classe n'est orpheline : les associations entre packages portent leurs multiplicités (`Evenement 1—* Participant`, `Participant 1—* Presence`, `Evenement 1—* TacheEvenement`, `Evenement 1—* PresentationProgramme`, `Evenement 1—* JobGeneration`, `GenerationCertificats 1—* CertificatEmis`, `Evenement 0..*—0..1 ProfilEvenement`, etc.).
 
 ### 4.3. Diagramme d'objets
 
@@ -327,6 +343,10 @@ Pour chaque cas principal, le diagramme ne comporte que **deux lignes de vie** :
 
 ![Séquence — Gestion utilisateur](diagrams/analyse/tip-seq-utilisateur.png)
 
+### 5.6. Inscription publique et présence
+
+![Séquence — Inscription publique](diagrams/analyse/tip-seq-inscription.png)
+
 *Sources PlantUML : `docs/diagrams/analyse/sequence-*.puml`*
 
 ---
@@ -337,7 +357,7 @@ Ce cahier d'analyse a posé les fondations **fonctionnelles et comportementales*
 
 Cette modélisation confirme que TIP dépasse la simple génération de ZIP : le **workflow qualité intégré** (soumission, contrôle fichier par fichier, validation finale) constitue un flux métier à part entière, en plus de l'automatisation documentaire et de l'administration des templates.
 
-Le document suivant, le **[Cahier de conception](CAHIER_DE_CONCEPTION.md)**, traduira ces besoins en **architecture technique** : microservices, base de données, déploiement EC2, routage API, sécurité (Google, jeton de session) et intégrations (ONLYOFFICE, GuideHub, MinIO).
+Le document suivant, le **[Cahier de conception](CAHIER_DE_CONCEPTION.md)**, traduira ces besoins en **architecture technique** : microservices, base de données, déploiement EC2, routage API, sécurité (Google, jeton de session) et intégrations (MinIO).
 
 ---
 

@@ -1,0 +1,476 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router";
+import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
+import Card from "../components/adminlte/Card";
+import SmallBox from "../components/adminlte/SmallBox";
+import PageMeta from "../components/common/PageMeta";
+import { useAuth } from "../context/AuthContext";
+import { getApiToken } from "../lib/apiToken";
+import { useTipSWR } from "../lib/swr";
+import { ApiError } from "../api/client";
+import { fetchEvent } from "../api/events";
+import { checkIn, eventDays, fetchAttendance, markAttendance } from "../api/registration";
+import { useRoleLabel } from "../features/participants/RoleSelect";
+import { useTranslation } from "../i18n/useTranslation";
+import { showError } from "../lib/swal";
+
+type Feedback = { kind: "success" | "warning" | "danger"; title: string; text: string; sub?: string } | null;
+type ScanEntry = { at: Date; code: string; kind: "success" | "warning" | "danger"; label: string };
+
+interface BarcodeDetectorLike {
+  detect(source: CanvasImageSource): Promise<Array<{ rawValue: string }>>;
+}
+type BarcodeDetectorCtor = new (opts?: { formats?: string[] }) => BarcodeDetectorLike;
+
+function getDetectorCtor(): BarcodeDetectorCtor | null {
+  const ctor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
+  return ctor ?? null;
+}
+
+/** Les lecteurs peuvent renvoyer une URL ou du texte avec espaces : on garde le code du badge. */
+function extractCode(raw: string): string {
+  const text = raw.trim();
+  if (!text) return "";
+  try {
+    const url = new URL(text);
+    const q = url.searchParams.get("code") ?? url.searchParams.get("badge");
+    if (q) return q.trim();
+    const last = url.pathname.split("/").filter(Boolean).pop();
+    if (last) return decodeURIComponent(last).trim();
+  } catch {
+    /* pas une URL */
+  }
+  return text;
+}
+
+let audioCtx: AudioContext | null = null;
+function beep(kind: "success" | "warning" | "danger", enabled: boolean) {
+  try {
+    navigator.vibrate?.(kind === "success" ? 80 : kind === "warning" ? [60, 40, 60] : [200]);
+    if (!enabled) return;
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    audioCtx ??= new Ctx();
+    const tones: Record<typeof kind, number[]> = { success: [880, 1175], warning: [660, 660], danger: [220] };
+    let when = audioCtx.currentTime;
+    for (const freq of tones[kind]) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = kind === "danger" ? "sawtooth" : "sine";
+      osc.frequency.value = freq;
+      gain.gain.value = 0.15;
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(when);
+      osc.stop(when + (kind === "danger" ? 0.35 : 0.12));
+      when += kind === "danger" ? 0.35 : 0.14;
+    }
+  } catch {
+    /* audio indisponible */
+  }
+}
+
+export default function EventAttendancePage() {
+  const { id = "" } = useParams();
+  const { t, localeTag } = useTranslation();
+  const { getToken } = useAuth();
+  const roleLabel = useRoleLabel();
+
+  const { data: event } = useTipSWR(["event", id] as const, (token) => fetchEvent(token, id));
+  const days = useMemo(() => eventDays(event?.start_date ?? null, event?.end_date ?? null), [event]);
+  const [day, setDay] = useState("");
+  useEffect(() => {
+    if (day || days.length === 0) return;
+    const today = new Date().toISOString().slice(0, 10);
+    setDay(days.includes(today) ? today : days[0]);
+  }, [days, day]);
+
+  const { data: attendance, mutate, isLoading } = useTipSWR(
+    day ? (["attendance", id, day] as const) : null,
+    (token) => fetchAttendance(token, id, day),
+  );
+  const items = attendance?.items ?? [];
+  const [search, setSearch] = useState("");
+  const needle = search.trim().toLowerCase();
+  const visible = needle ? items.filter((r) => `${r.full_name} ${r.institution ?? ""}`.toLowerCase().includes(needle)) : items;
+  const presentCount = attendance?.present ?? items.filter((r) => r.present).length;
+  const total = attendance?.total ?? items.length;
+
+  const [feedback, setFeedback] = useState<Feedback>(null);
+  const [recent, setRecent] = useState<ScanEntry[]>([]);
+  const [manualCode, setManualCode] = useState("");
+  const [scanning, setScanning] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const lastScanRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
+  const hasCamera = !!navigator.mediaDevices?.getUserMedia;
+  const coarsePointer = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+
+  const focusReader = useCallback(() => {
+    if (!coarsePointer) inputRef.current?.focus();
+  }, [coarsePointer]);
+
+  useEffect(() => {
+    focusReader();
+  }, [focusReader, day]);
+
+  const submitCode = useCallback(
+    async (raw: string) => {
+      const code = extractCode(raw);
+      if (!code || !day) return;
+      const now = Date.now();
+      if (lastScanRef.current.code === code && now - lastScanRef.current.at < 2500) return;
+      lastScanRef.current = { code, at: now };
+      const push = (kind: "success" | "warning" | "danger", label: string) =>
+        setRecent((prev) => [{ at: new Date(), code, kind, label }, ...prev].slice(0, 15));
+      try {
+        const token = await getApiToken(getToken);
+        const res = await checkIn(token, id, code, day);
+        const name = res.participant?.full_name ?? res.full_name ?? code;
+        const role = res.participant?.role ? roleLabel(res.participant.role) : "";
+        const already = res.already_checked_in || res.already || res.status === "already_checked_in";
+        const kind = already ? "warning" : "success";
+        setFeedback({
+          kind,
+          title: already ? t("attendance.scanAlreadyTitle") : t("attendance.scanOkTitle"),
+          text: role ? `${name} — ${role}` : name,
+          sub: res.participant?.institution ?? undefined,
+        });
+        push(kind, role ? `${name} — ${role}` : name);
+        beep(kind, soundOn);
+        void mutate();
+      } catch (err) {
+        const unknown = err instanceof ApiError && err.status === 404;
+        const badDay = err instanceof ApiError && err.status === 422;
+        setFeedback({
+          kind: "danger",
+          title: unknown ? t("attendance.scanUnknownTitle") : t("attendance.error"),
+          text: unknown ? t("attendance.scanUnknownText") : badDay ? t("attendance.scanDayError") : err instanceof Error ? err.message : "",
+          sub: code,
+        });
+        push("danger", unknown ? t("attendance.scanUnknownTitle") : t("attendance.error"));
+        beep("danger", soundOn);
+      } finally {
+        focusReader();
+      }
+    },
+    [day, focusReader, getToken, id, mutate, roleLabel, soundOn, t],
+  );
+
+  const stopScan = useCallback(() => {
+    streamRef.current?.getTracks().forEach((tr) => tr.stop());
+    streamRef.current = null;
+    setScanning(false);
+    setCameraStarting(false);
+  }, []);
+
+  useEffect(() => stopScan, [stopScan]);
+
+  useEffect(() => {
+    if (!scanning) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    const canvas = document.createElement("canvas");
+
+    (async () => {
+      try {
+        setCameraStarting(true);
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } },
+          audio: false,
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((tr) => tr.stop());
+          return;
+        }
+        streamRef.current = stream;
+        const video = videoRef.current;
+        if (!video) return;
+        video.srcObject = stream;
+        await video.play();
+        setCameraStarting(false);
+
+        // BarcodeDetector natif si disponible, sinon repli jsQR (pur JS).
+        const Ctor = getDetectorCtor();
+        let detector: BarcodeDetectorLike | null = null;
+        if (Ctor) {
+          try {
+            detector = new Ctor({ formats: ["qr_code"] });
+          } catch {
+            detector = null;
+          }
+        }
+        const jsQR = detector ? null : (await import("jsqr")).default;
+
+        const tick = async () => {
+          if (cancelled) return;
+          try {
+            let value: string | undefined;
+            if (video.readyState >= 2 && video.videoWidth > 0) {
+              if (detector) {
+                value = (await detector.detect(video))[0]?.rawValue;
+              } else if (jsQR) {
+                const scale = Math.min(1, 640 / video.videoWidth);
+                canvas.width = Math.round(video.videoWidth * scale);
+                canvas.height = Math.round(video.videoHeight * scale);
+                const ctx = canvas.getContext("2d", { willReadFrequently: true });
+                if (ctx) {
+                  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                  value = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" })?.data;
+                }
+              }
+            }
+            if (value) await submitCodeRef.current(value);
+          } catch {
+            /* frame non lisible */
+          }
+          timer = window.setTimeout(tick, 250);
+        };
+        void tick();
+      } catch {
+        setFeedback({ kind: "danger", title: t("attendance.error"), text: t("attendance.cameraError") });
+        setScanning(false);
+        setCameraStarting(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+      streamRef.current?.getTracks().forEach((tr) => tr.stop());
+      streamRef.current = null;
+    };
+  }, [scanning, t]);
+
+  const submitCodeRef = useRef(submitCode);
+  useEffect(() => {
+    submitCodeRef.current = submitCode;
+  }, [submitCode]);
+
+  const toggle = async (participantId: string, present: boolean) => {
+    try {
+      const token = await getApiToken(getToken);
+      await markAttendance(token, id, participantId, day, present);
+      await mutate();
+    } catch (err) {
+      await showError(t("attendance.error"), err instanceof Error ? err.message : "");
+    }
+  };
+
+  const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(localeTag, { weekday: "short", day: "2-digit", month: "short" });
+
+  return (
+    <>
+      <PageMeta title={t("attendance.pageTitle")} description={t("attendance.pageDesc")} />
+      <AdminBreadcrumb
+        pageTitle={t("attendance.pageTitle")}
+        crumbs={[
+          { label: t("nav.certificates"), to: "/certificats" },
+          ...(event ? [{ label: event.title, to: `/certificats?event=${id}` }] : []),
+        ]}
+      />
+      <div className="mb-3">
+        <Link to={`/certificats?event=${id}`} className="btn btn-default">
+          <i className="fas fa-arrow-left mr-1" />
+          {t("attendance.backToParticipants")}
+        </Link>
+      </div>
+
+      <div className="row">
+        <div className="col-12 col-md-4">
+          <SmallBox icon="fas fa-user-check" color="success" label={t("attendance.todayCount")} value={presentCount} />
+        </div>
+        <div className="col-12 col-md-4">
+          <SmallBox icon="fas fa-users" color="info" label={t("attendance.total")} value={total} />
+        </div>
+        <div className="col-12 col-md-4">
+          <SmallBox
+            icon="fas fa-percentage"
+            color="orange"
+            label={t("attendance.rate")}
+            value={total > 0 ? `${Math.round((presentCount / total) * 100)} %` : "—"}
+          />
+        </div>
+      </div>
+
+      <Card title={t("attendance.scanTitle")}>
+        <p className="text-muted small">{t("attendance.scanHowTo")}</p>
+        <div className="form-row align-items-end">
+          <div className="form-group col-12 col-md-4">
+            <label htmlFor="att-day">{t("attendance.day")}</label>
+            <select id="att-day" className="form-control form-control-lg" value={day} onChange={(e) => setDay(e.target.value)}>
+              {days.map((d) => (
+                <option key={d} value={d}>
+                  {fmtDay(d)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-group col-12 col-md-8 d-flex flex-wrap align-items-center" style={{ gap: 12 }}>
+            {hasCamera ? (
+              <button
+                type="button"
+                className={`btn btn-lg ${scanning ? "btn-danger" : "btn-tip"}`}
+                onClick={() => (scanning ? stopScan() : setScanning(true))}
+                disabled={!day}
+              >
+                <i className={`fas ${scanning ? "fa-stop" : "fa-camera"} mr-1`} />
+                {scanning ? t("attendance.stopScan") : t("attendance.cameraStart")}
+              </button>
+            ) : (
+              <small className="text-muted">{t("attendance.noScanner")}</small>
+            )}
+            <div className="custom-control custom-switch">
+              <input type="checkbox" className="custom-control-input" id="att-sound" checked={soundOn} onChange={(e) => setSoundOn(e.target.checked)} />
+              <label className="custom-control-label" htmlFor="att-sound">
+                <i className="fas fa-volume-up mr-1" />
+                {t("attendance.sound")}
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {scanning ? (
+          <div className="mb-3 position-relative" style={{ maxWidth: 480 }}>
+            <video ref={videoRef} playsInline muted style={{ width: "100%", background: "#000", borderRadius: 8 }} className="d-block" />
+            <div
+              aria-hidden
+              style={{ position: "absolute", inset: "15% 15%", border: "3px solid rgba(149,193,37,.9)", borderRadius: 12, pointerEvents: "none" }}
+            />
+            <small className="text-muted d-block mt-1">{cameraStarting ? t("attendance.cameraStarting") : t("attendance.cameraHint")}</small>
+          </div>
+        ) : null}
+
+        <div className="form-group mb-2" style={{ maxWidth: 480 }}>
+          <label htmlFor="att-manual">{t("attendance.readerField")}</label>
+          <input
+            id="att-manual"
+            ref={inputRef}
+            className="form-control form-control-lg"
+            value={manualCode}
+            autoFocus={!coarsePointer}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            placeholder={t("attendance.readerPlaceholder")}
+            onChange={(e) => setManualCode(e.target.value)}
+            onBlur={() => {
+              // Un lecteur USB/Bluetooth « tape » dans le champ : on le garde actif.
+              window.setTimeout(() => {
+                const a = document.activeElement;
+                if (!a || a === document.body) focusReader();
+              }, 150);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                const code = manualCode;
+                setManualCode("");
+                void submitCode(code);
+              }
+            }}
+          />
+        </div>
+
+        {feedback ? (
+          <div
+            className={`alert alert-${feedback.kind} mb-0 mt-3 text-center`}
+            role="status"
+            style={{ fontSize: "1.25rem", padding: "1.25rem" }}
+          >
+            <div className="text-uppercase small font-weight-bold">
+              <i className={`fas ${feedback.kind === "success" ? "fa-check-circle" : feedback.kind === "warning" ? "fa-exclamation-circle" : "fa-times-circle"} mr-1`} />
+              {feedback.title}
+            </div>
+            <div className="font-weight-bold" style={{ fontSize: "1.6rem" }}>
+              {feedback.kind === "success" || feedback.kind === "warning" ? `${feedback.title} : ${feedback.text}` : feedback.text}
+            </div>
+            {feedback.sub ? <div className="small">{feedback.sub}</div> : null}
+          </div>
+        ) : null}
+      </Card>
+
+      <Card title={t("attendance.recentScans")}>
+        {recent.length === 0 ? (
+          <p className="text-muted mb-0">{t("attendance.noScansYet")}</p>
+        ) : (
+          <ul className="list-unstyled mb-0">
+            {recent.map((r, i) => (
+              <li key={`${r.at.getTime()}-${i}`} className="d-flex align-items-center py-1 border-bottom" style={{ gap: 8 }}>
+                <span className={`badge badge-${r.kind}`}>
+                  <i className={`fas ${r.kind === "success" ? "fa-check" : r.kind === "warning" ? "fa-redo" : "fa-times"}`} />
+                </span>
+                <span className="text-muted small">{r.at.toLocaleTimeString(localeTag)}</span>
+                <span className="font-weight-bold">{r.label}</span>
+                <code className="ml-auto small">{r.code}</code>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card title={t("attendance.listTitle")} noPadding={items.length > 0}>
+        {isLoading && items.length === 0 ? (
+          <div className="py-3 text-muted">
+            <i className="fas fa-spinner fa-spin mr-2" />
+            {t("common.loading")}
+          </div>
+        ) : items.length === 0 ? (
+          <p className="text-muted mb-0">{t("attendance.empty")}</p>
+        ) : (
+          <div className="table-responsive">
+            <div className="p-3 border-bottom">
+              <input
+                type="search"
+                className="form-control"
+                style={{ maxWidth: 360 }}
+                placeholder={t("attendance.searchName")}
+                aria-label={t("attendance.searchName")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <table className="table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>{t("participants.colName")}</th>
+                  <th>{t("registration.role")}</th>
+                  <th>{t("registration.institution")}</th>
+                  <th>{t("attendance.status")}</th>
+                  <th>{t("common.actions")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((r) => (
+                  <tr key={r.participant_id}>
+                    <td className="font-weight-bold">{r.full_name}</td>
+                    <td>{roleLabel(r.role)}</td>
+                    <td className="text-muted">{r.institution ?? "—"}</td>
+                    <td>
+                      <span className={`badge badge-${r.present ? "success" : "secondary"}`}>
+                        {r.present ? t("attendance.present") : t("attendance.absent")}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="btn-group btn-group-sm">
+                        <button type="button" className="btn btn-outline-success" disabled={r.present} onClick={() => void toggle(r.participant_id, true)}>
+                          <i className="fas fa-check" />
+                        </button>
+                        <button type="button" className="btn btn-outline-danger" disabled={!r.present} onClick={() => void toggle(r.participant_id, false)}>
+                          <i className="fas fa-times" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}

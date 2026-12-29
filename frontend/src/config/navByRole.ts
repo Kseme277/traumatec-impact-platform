@@ -16,6 +16,10 @@ export type NavItemDef = {
   tourId?: string;
   roles: RoleUtilisateur[];
   subItems?: NavSubItem[];
+  /** Toujours affiché, quel que soit le rôle. */
+  alwaysVisible?: boolean;
+  /** Lien externe de documentation (nouvel onglet, ou message si non configuré). */
+  docs?: boolean;
 };
 
 type RoleCheck = (role: RoleUtilisateur) => boolean;
@@ -31,7 +35,7 @@ export function filterNavItems(
   const result: NavItemDef[] = [];
 
   for (const item of items) {
-    if (!isVisible(item.roles, hasRole)) continue;
+    if (!item.alwaysVisible && !isVisible(item.roles, hasRole)) continue;
 
     if (item.subItems?.length) {
       const subItems = item.subItems.filter((sub) => isVisible(sub.roles, hasRole));
@@ -60,6 +64,8 @@ export function filterNavItems(
 export const ROUTE_ROLE_ACCESS: Record<string, RoleUtilisateur[]> = {
   "/dashboard": ["administrateur", "support_administratif", "controle_procedure", "validateur"],
   "/evenements": ["administrateur", "support_administratif"],
+  "/participants/statistiques": ["administrateur", "support_administratif"],
+  "/participants": ["administrateur", "support_administratif"],
   "/certificats": ["administrateur", "support_administratif"],
   "/predictions": ["administrateur"],
   "/notifications": ["administrateur", "support_administratif", "controle_procedure", "validateur"],
@@ -68,7 +74,6 @@ export const ROUTE_ROLE_ACCESS: Record<string, RoleUtilisateur[]> = {
   "/workflow/controle": ["administrateur", "controle_procedure"],
   "/workflow/validation": ["administrateur", "validateur"],
   "/utilisateurs": ["support_administratif"],
-  "/admin/referentiels": ["administrateur"],
   "/admin/referentiels/types-paquets": ["administrateur"],
   "/profil": ["administrateur", "support_administratif", "controle_procedure", "validateur"],
 };

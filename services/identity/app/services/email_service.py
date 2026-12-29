@@ -4,7 +4,7 @@ from email.message import EmailMessage
 import aiosmtplib
 
 from app.core.config import Settings
-from app.services.email_templates import render_invitation_email
+from app.services.email_templates import render_invitation_email, render_password_reset_email
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +32,11 @@ class EmailService:
             nom=nom,
             invitation_url=invitation_url,
         )
+        return await self._send(to_email=to_email, subject=subject, html=html)
+
+    async def send_password_reset(self, *, to_email: str, prenom: str, reset_url: str) -> bool:
+        subject = "Réinitialisation du mot de passe — Processing Support Platform"
+        html = render_password_reset_email(settings=self._settings, prenom=prenom, reset_url=reset_url)
         return await self._send(to_email=to_email, subject=subject, html=html)
 
     async def _send(self, *, to_email: str, subject: str, html: str) -> bool:

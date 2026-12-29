@@ -1,17 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { canOpenInEditor, editorHref } from "./docEditorLinks";
 import { useAuth } from "../../context/AuthContext";
-import Switch from "../../components/form/switch/Switch";
-import Button from "../../components/ui/button/Button";
 import Badge from "../../components/ui/badge/Badge";
 import Label from "../../components/form/Label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "../../components/ui/table";
 import {
   activatePackageBundle,
   bootstrapSystemPackages,
@@ -22,7 +14,6 @@ import {
   downloadTemplate,
   fetchPackageBundles,
   fetchPackageCatalog,
-  fetchTemplateEditorConfig,
   fetchTemplates,
   replaceTemplateFile,
   uploadPackageZip,
@@ -30,7 +21,7 @@ import {
 import { ApiError } from "../../api/client";
 import { getApiToken } from "../../lib/apiToken";
 import { useTranslation } from "../../i18n/useTranslation";
-import type { PackageBundle, PackageImportProgress, PackageTemplate, TemplateEditorConfig } from "./types";
+import type { PackageBundle, PackageImportProgress, PackageTemplate } from "./types";
 import { templateDisplayName } from "./types";
 import PackageImportProgressBar from "./PackageImportProgressBar";
 import {
@@ -48,10 +39,8 @@ import { documentRoleLabel } from "./documentRoleLabel";
 import { themeLabel, type PreparationTheme } from "../events/types";
 import { confirmAction, showError, showSuccess } from "../../lib/swal";
 import { revalidateTipKeys, useTipSWR } from "../../lib/swr";
-import OnlyOfficeEditor from "./OnlyOfficeEditor";
 import TemplateFileFieldsPanel from "./TemplateFileFieldsPanel";
-import { isOnlyofficeEditable, templateFileExtension } from "./templateFileExtension";
-import { Download, Eye, Trash2 } from "lucide-react";
+import { templateFileExtension } from "./templateFileExtension";
 import TableIconButton from "../../components/common/TableIconButton";
 import DocumentFileManagerTable from "./DocumentFileManagerTable";
 import { filterTemplatesByPackageDuration } from "./templateDurationFilter";
@@ -64,18 +53,19 @@ export default function PackageTemplatesManager({ isAdmin }: PackageTemplatesMan
   const { t, localeTag } = useTranslation();
   const { getToken } = useAuth();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const backHref = `${location.pathname}${location.search}`;
   const zipInputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
 
   const [activityTab, setActivityTab] = useState<ActivityKind>("cours");
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [selectedType, setSelectedType] = useState("OP_C");
   const [openedTemplateId, setOpenedTemplateId] = useState<string | null>(null);
-  const [editorConfig, setEditorConfig] = useState<TemplateEditorConfig | null>(null);
-  const [editorNote, setEditorNote] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<PackageImportProgress | null>(null);
   const [isBootstrapping, setIsBootstrapping] = useState(false);
-  const [isEditorLoading, setIsEditorLoading] = useState(false);
   const [isDownloadingZip, setIsDownloadingZip] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [importUseAi, setImportUseAi] = useState(false);
@@ -138,8 +128,6 @@ export default function PackageTemplatesManager({ isAdmin }: PackageTemplatesMan
 
   const closeEditor = useCallback(() => {
     setOpenedTemplateId(null);
-    setEditorConfig(null);
-    setEditorNote(null);
   }, []);
 
   const typeBundles = useMemo(
@@ -220,36 +208,9 @@ export default function PackageTemplatesManager({ isAdmin }: PackageTemplatesMan
   const openedTemplate = templates.find((row) => row.id === openedTemplateId) ?? null;
   const isEditorOpen = openedTemplateId !== null;
 
-  const openTemplate = useCallback(
-    async (template: PackageTemplate) => {
-      if (!isOnlyofficeEditable(template.file_path)) {
-        await showError(
-          t("common.error"),
-          t("documents.onlyofficeUnsupportedFormat"),
-        );
-        return;
-      }
-
-      setOpenedTemplateId(template.id);
-      setEditorConfig(null);
-      setEditorNote(null);
-      setIsEditorLoading(true);
-
-      const mode = isAdmin ? "edit" : "view";
-      try {
-        const token = await getApiToken(getToken);
-        const config = await fetchTemplateEditorConfig(token, template.id, mode);
-        setEditorConfig(config);
-      } catch (err) {
-        const message =
-          err instanceof ApiError ? err.message : t("documents.editorLoadFailed");
-        setEditorNote(message);
-      } finally {
-        setIsEditorLoading(false);
-      }
-    },
-    [getToken, isAdmin, t],
-  );
+  const openTemplate = useCallback((template: PackageTemplate) => {
+    setOpenedTemplateId(template.id);
+  }, []);
 
   const handleUploadZip = async (file: File) => {
     if (!file.name.toLowerCase().endsWith(".zip")) {
@@ -327,7 +288,6 @@ export default function PackageTemplatesManager({ isAdmin }: PackageTemplatesMan
       await showSuccess(t("documents.fileDeleted"), templateDisplayName(template));
       if (openedTemplateId === template.id) {
         setOpenedTemplateId(null);
-        setEditorConfig(null);
       }
       await mutateTemplates();
     } catch (err) {
@@ -344,12 +304,35 @@ export default function PackageTemplatesManager({ isAdmin }: PackageTemplatesMan
       const result = await replaceTemplateFile(getToken, openedTemplate.id, file);
       await showSuccess(t("documents.templateUpdated"), result.message);
       await mutateTemplates();
-      await openTemplate(result.template);
+      openTemplate(result.template);
     } catch (err) {
       await showError(t("common.error"), err instanceof ApiError ? err.message : t("documents.replaceFailed"));
     } finally {
       setBusyId(null);
     }
+  };
+
+  /** Œil : .docx/.doc -> visionneuse + éditeur ; .pdf -> nouvel onglet ; autres formats -> téléchargement. */
+  const handleViewFile = async (template: PackageTemplate) => {
+    if (canOpenInEditor(template.file_path)) {
+      navigate(editorHref("template", template.id, { back: backHref }));
+      return;
+    }
+    if (template.file_path.toLowerCase().endsWith(".pdf")) {
+      setBusyId(template.id);
+      try {
+        const { blob } = await downloadTemplate(getToken, template.id);
+        const url = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
+        window.open(url, "_blank", "noopener");
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      } catch (err) {
+        await showError(t("common.error"), err instanceof ApiError ? err.message : t("documents.downloadFailed"));
+      } finally {
+        setBusyId(null);
+      }
+      return;
+    }
+    await handleDownloadFile(template);
   };
 
   const handleDownloadFile = async (template: PackageTemplate) => {
@@ -412,61 +395,37 @@ export default function PackageTemplatesManager({ isAdmin }: PackageTemplatesMan
     }
   };
 
-  const handleDocumentSaved = useCallback(async () => {
-    if (!openedTemplateId) return;
-    try {
-      const data = await mutateTemplates();
-      const refreshed = data?.find((row) => row.id === openedTemplateId);
-      if (refreshed) await openTemplate(refreshed);
-    } catch {
-      /* le rechargement échoue silencieusement — l'éditeur reste ouvert */
-    }
-  }, [mutateTemplates, openTemplate, openedTemplateId]);
-
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-brand-100 bg-brand-50/40 p-4 dark:border-brand-500/20 dark:bg-brand-500/5">
-        <p className="text-sm text-gray-700 dark:text-gray-200">{t("documents.eventTypeHelp")}</p>
-        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t("documents.eventVsPackageHelp")}</p>
-      </div>
-
+    <div>
       {isAdmin ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-          <p className="text-sm text-gray-600 dark:text-gray-400">{t("documents.catalogAdminHint")}</p>
-          <Link to="/admin/referentiels/types-paquets">
-            <Button size="sm" variant="outline">{t("documents.manageCatalog")}</Button>
+        <div className="text-right mb-2">
+          <Link to="/admin/referentiels/types-paquets" className="btn btn-sm btn-default">
+            {t("documents.manageCatalog")}
           </Link>
         </div>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
+      <ul className="nav nav-tabs mb-3">
         {activityKinds.map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            onClick={() => setActivityTab(kind)}
-            className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
-              activityTab === kind
-                ? "bg-brand-500 text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300"
-            }`}
-          >
-            {categoryLabelForKind(categories, kind, t)}
-          </button>
+          <li key={kind} className="nav-item">
+            <button
+              type="button"
+              onClick={() => setActivityTab(kind)}
+              className={`nav-link ${activityTab === kind ? "active" : ""}`}
+            >
+              {categoryLabelForKind(categories, kind, t)}
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="d-flex flex-wrap mb-3" style={{ gap: 8 }}>
         {typesInTab.map((item) => (
           <button
             key={item.code}
             type="button"
             onClick={() => setSelectedType(item.code)}
-            className={`rounded-full border px-3 py-1.5 text-sm transition-colors ${
-              selectedType === item.code
-                ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300"
-                : "border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-400"
-            }`}
+            className={`btn btn-sm ${selectedType === item.code ? "btn-primary" : "btn-default"}`}
           >
             {item.label}
           </button>
@@ -474,20 +433,26 @@ export default function PackageTemplatesManager({ isAdmin }: PackageTemplatesMan
       </div>
 
       {typeInfo && (
-        <div className="rounded-xl border border-gray-100 p-4 dark:border-gray-800">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-semibold text-gray-800 dark:text-white/90">{typeInfo.title}</h3>
-            <Badge color="primary" size="sm">{typeInfo.activity_label}</Badge>
-            <Badge color="light" size="sm">{themeLabel(typeInfo.preparation_theme as PreparationTheme)}</Badge>
-            <Badge color="info" size="sm">
-              {typeInfo.duration_days} {typeInfo.duration_days > 1 ? t("documents.days") : t("documents.day")}
-            </Badge>
+        <div className="card card-outline mb-3">
+          <div className="card-body">
+            <div className="d-flex flex-wrap align-items-center" style={{ gap: 8 }}>
+              <h3 className="h5 font-weight-bold mb-0">{typeInfo.title}</h3>
+              <Badge color="primary" size="sm">
+                {typeInfo.activity_label}
+              </Badge>
+              <Badge color="light" size="sm">
+                {themeLabel(typeInfo.preparation_theme as PreparationTheme)}
+              </Badge>
+              <Badge color="info" size="sm">
+                {typeInfo.duration_days} {typeInfo.duration_days > 1 ? t("documents.days") : t("documents.day")}
+              </Badge>
+            </div>
+            <p className="text-muted mt-2 mb-0">{typeInfo.description}</p>
           </div>
-          <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{typeInfo.description}</p>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="d-flex flex-wrap align-items-center mb-4" style={{ gap: 12 }}>
         {isAdmin && (
           <>
             <input
@@ -495,100 +460,126 @@ export default function PackageTemplatesManager({ isAdmin }: PackageTemplatesMan
               type="file"
               accept=".zip"
               aria-label={t("documents.addPackageVersion")}
-              className="hidden"
+              className="d-none"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) void handleUploadZip(file);
               }}
             />
-            <Button size="sm" disabled={isUploading} onClick={() => zipInputRef.current?.click()}>
+            <button
+              type="button"
+              className="btn btn-sm btn-success"
+              disabled={isUploading}
+              onClick={() => zipInputRef.current?.click()}
+            >
+              <i className="fas fa-upload mr-1" />
               {isUploading ? t("common.importing") : t("documents.addPackageVersion")}
-            </Button>
-            <div className="flex items-center gap-2 rounded-lg border border-gray-100 px-3 py-2 dark:border-gray-800">
-              <Switch
-                checked={importUseAi}
-                disabled={isUploading}
-                aria-label={t("documents.importUseAi")}
-                onChange={setImportUseAi}
-              />
-              <div>
-                <p className="text-xs font-medium text-gray-800 dark:text-white/90">{t("documents.importUseAi")}</p>
-                <p className="text-[11px] text-gray-500 dark:text-gray-400">{t("documents.importUseAiHint")}</p>
-              </div>
-            </div>
+            </button>
           </>
         )}
-        <Link to="/documents/generation">
-          <Button size="sm" variant="outline">{t("documents.goToGeneration")}</Button>
-        </Link>
-        <Button size="sm" variant="outline" disabled={isLoading} onClick={() => void refreshAll()}>
-          {t("common.refresh")}
-        </Button>
-        {isAdmin && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={isBootstrapping}
-            onClick={() => void handleBootstrap()}
+        <div className="dropdown">
+          <button
+            type="button"
+            className="btn btn-sm btn-default dropdown-toggle"
+            aria-haspopup="true"
+            aria-expanded={actionsOpen}
+            onClick={() => setActionsOpen((v) => !v)}
           >
-            {isBootstrapping ? t("common.importing") : t("documents.bootstrapPackages")}
-          </Button>
-        )}
+            {t("common.actions")}
+          </button>
+          <div className={`dropdown-menu ${actionsOpen ? "show" : ""}`}>
+            <Link to="/documents/generation" className="dropdown-item" onClick={() => setActionsOpen(false)}>
+              {t("documents.goToGeneration")}
+            </Link>
+            <button
+              type="button"
+              className="dropdown-item"
+              disabled={isLoading}
+              onClick={() => {
+                setActionsOpen(false);
+                void refreshAll();
+              }}
+            >
+              {t("common.refresh")}
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                className="dropdown-item"
+                disabled={isBootstrapping}
+                onClick={() => {
+                  setActionsOpen(false);
+                  void handleBootstrap();
+                }}
+              >
+                {isBootstrapping ? t("common.importing") : t("documents.bootstrapPackages")}
+              </button>
+            )}
+            {isAdmin && (
+              <>
+                <div className="dropdown-divider" />
+                <label className="dropdown-item mb-0 d-flex align-items-center" style={{ gap: 8, cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={importUseAi}
+                    disabled={isUploading}
+                    onChange={(e) => setImportUseAi(e.target.checked)}
+                  />
+                  <span>{t("documents.importUseAi")}</span>
+                </label>
+              </>
+            )}
+          </div>
+        </div>
       </div>
 
       {uploadProgress && <PackageImportProgressBar progress={uploadProgress} />}
 
       {loadError ? (
-        <p className="rounded-lg border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-300">
+        <div className="alert alert-danger" role="alert">
           {loadError}
-        </p>
+        </div>
       ) : null}
 
       {isLoading || isBootstrapping ? (
-        <p className="text-sm text-gray-500">
-          {isBootstrapping ? t("documents.bootstrapInProgress") : t("common.loading")}
-        </p>
+        <p className="text-muted">{isBootstrapping ? t("documents.bootstrapInProgress") : t("common.loading")}</p>
       ) : (
         <>
-          <div>
+          <div className="mb-4">
             <Label>{t("documents.packageVersionsForType")}</Label>
             {typeBundles.length === 0 ? (
-              <p className="mt-2 text-sm text-gray-500">{t("documents.legacyPackageHint")}</p>
+              <p className="text-muted mt-2 mb-0">{t("documents.legacyPackageHint")}</p>
             ) : (
-              <div className="mt-2 overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-800">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableCell isHeader className="px-3 py-2 text-xs">{t("common.version")}</TableCell>
-                      <TableCell isHeader className="px-3 py-2 text-xs">{t("common.file")}</TableCell>
-                      <TableCell isHeader className="px-3 py-2 text-xs">{t("common.date")}</TableCell>
-                      <TableCell isHeader className="px-3 py-2 text-xs">{t("common.status")}</TableCell>
-                      {isAdmin && (
-                        <TableCell isHeader className="px-3 py-2 text-xs text-right">{t("common.actions")}</TableCell>
-                      )}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+              <div className="table-responsive mt-2">
+                <table className="table table-hover table-sm table-bordered mb-0">
+                  <thead style={{ background: "#6f8fa0", color: "#fff" }}>
+                    <tr>
+                      <th>{t("common.version")}</th>
+                      <th>{t("common.file")}</th>
+                      <th>{t("common.date")}</th>
+                      <th>{t("common.status")}</th>
+                      {isAdmin && <th className="text-right">{t("common.actions")}</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
                     {typeBundles.map((bundle) => (
-                      <TableRow key={bundle.id}>
-                        <TableCell className="px-3 py-2 font-medium">v{bundle.version}</TableCell>
-                        <TableCell className="px-3 py-2 text-sm text-gray-500">
+                      <tr key={bundle.id}>
+                        <td className="font-weight-bold">v{bundle.version}</td>
+                        <td className="text-muted">
                           {bundle.file_count} {t("documents.files")} · {bundle.source_zip_name ?? "—"}
-                        </TableCell>
-                        <TableCell className="px-3 py-2 text-xs text-gray-500">
-                          {new Date(bundle.created_at).toLocaleString(localeTag)}
-                        </TableCell>
-                        <TableCell className="px-3 py-2">
+                        </td>
+                        <td className="small text-muted">{new Date(bundle.created_at).toLocaleString(localeTag)}</td>
+                        <td>
                           <Badge color={bundle.is_active ? "success" : "light"} size="sm">
                             {bundle.is_active ? t("documents.packageActive") : t("documents.packageInactive")}
                           </Badge>
-                        </TableCell>
+                        </td>
                         {isAdmin && (
-                          <TableCell className="px-3 py-2 text-right space-x-2">
+                          <td className="text-right">
                             {!bundle.is_active && (
                               <button
                                 type="button"
-                                className="text-xs font-medium text-brand-500 hover:underline"
+                                className="btn btn-xs btn-success mr-1"
                                 disabled={busyId === bundle.id}
                                 onClick={() => void handleActivate(bundle)}
                               >
@@ -598,66 +589,66 @@ export default function PackageTemplatesManager({ isAdmin }: PackageTemplatesMan
                             {!bundle.is_active && (
                               <button
                                 type="button"
-                                className="text-xs font-medium text-error-500 hover:underline"
+                                className="btn btn-xs btn-danger"
                                 disabled={busyId === bundle.id}
                                 onClick={() => void handleDeleteBundle(bundle)}
                               >
                                 {t("common.delete")}
                               </button>
                             )}
-                          </TableCell>
+                          </td>
                         )}
-                      </TableRow>
+                      </tr>
                     ))}
-                  </TableBody>
-                </Table>
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
 
           {isTemplatesLoading ? (
-            <p className="text-sm text-gray-500">{t("documents.loadingTemplates")}</p>
+            <p className="text-muted">{t("documents.loadingTemplates")}</p>
           ) : visibleTemplates.length === 0 ? (
-            <p className="text-sm text-gray-500">{t("documents.noTemplatesAdmin")}</p>
+            <p className="text-muted">{t("documents.noTemplatesAdmin")}</p>
           ) : (
-            <div
-              className={
-                isEditorOpen
-                  ? "grid grid-cols-1 gap-6 xl:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]"
-                  : "w-full"
-              }
-            >
-              <div className={isEditorOpen ? "max-h-[min(55vh,520px)] overflow-auto" : undefined}>
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                    {activeBundle
-                      ? `${t("documents.filesInVersion")} v${activeBundle.version}`
-                      : t("documents.filesSystemPackage")}
-                  </p>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={isDownloadingZip || visibleTemplates.length === 0}
-                    onClick={() => void handleDownloadBundleZip()}
-                  >
-                    {isDownloadingZip ? t("common.downloading") : t("documents.downloadBundleZip")}
-                  </Button>
-                </div>
-                <DocumentFileManagerTable
+            <div className="row">
+              <div className={isEditorOpen ? "col-xl-4 mb-3" : "col-12"}>
+                <div style={isEditorOpen ? { maxHeight: 520, overflow: "auto" } : undefined}>
+                  <div className="d-flex flex-wrap align-items-center justify-content-between mb-3" style={{ gap: 8 }}>
+                    <strong>
+                      {activeBundle
+                        ? `${t("documents.filesInVersion")} v${activeBundle.version}`
+                        : t("documents.filesSystemPackage")}
+                    </strong>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-default"
+                      disabled={isDownloadingZip || visibleTemplates.length === 0}
+                      onClick={() => void handleDownloadBundleZip()}
+                    >
+                      {isDownloadingZip ? t("common.downloading") : t("documents.downloadBundleZip")}
+                    </button>
+                  </div>
+                  <DocumentFileManagerTable
                     rows={fileManagerRows}
                     renderActions={(row) => {
                       const tmpl = templateById.get(row.id);
                       if (!tmpl) return null;
-                      const editable = isOnlyofficeEditable(tmpl.file_path);
                       return (
                         <>
-                          {editable ? (
+                          <TableIconButton
+                            label={t("documents.openFile")}
+                            disabled={busyId === tmpl.id}
+                            onClick={() => void handleViewFile(tmpl)}
+                          >
+                            <i className="fas fa-eye" />
+                          </TableIconButton>
+                          {canOpenInEditor(tmpl.file_path) ? (
                             <TableIconButton
-                              label={isAdmin ? t("documents.openAndEdit") : t("documents.openFile")}
-                              disabled={busyId === tmpl.id}
-                              onClick={() => void openTemplate(tmpl)}
+                              label={t("docEditor.editOnline")}
+                              href={editorHref("template", tmpl.id, { back: backHref })}
                             >
-                              <Eye className="size-4.5" />
+                              <i className="fas fa-pencil-alt" />
                             </TableIconButton>
                           ) : null}
                           <TableIconButton
@@ -665,7 +656,7 @@ export default function PackageTemplatesManager({ isAdmin }: PackageTemplatesMan
                             disabled={busyId === tmpl.id}
                             onClick={() => void handleDownloadFile(tmpl)}
                           >
-                            <Download className="size-4.5" />
+                            <i className="fas fa-download" />
                           </TableIconButton>
                           {isAdmin ? (
                             <TableIconButton
@@ -674,63 +665,57 @@ export default function PackageTemplatesManager({ isAdmin }: PackageTemplatesMan
                               disabled={busyId === tmpl.id}
                               onClick={() => void handleDeleteTemplate(tmpl)}
                             >
-                              <Trash2 className="size-4.5" />
+                              <i className="fas fa-trash" />
                             </TableIconButton>
                           ) : null}
                         </>
                       );
                     }}
                   />
+                </div>
               </div>
 
               {isEditorOpen && openedTemplate ? (
-                <div className="rounded-xl border border-gray-100 dark:border-gray-800">
-                  <div className="border-b border-gray-100 p-4 dark:border-gray-800">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <h4 className="font-semibold">{openedTemplate.name}</h4>
-                        <p className="mt-1 text-xs text-gray-500">
-                          {documentRoleLabel(openedTemplate.document_type, t)} · {templateFileExtension(openedTemplate.file_path)}
-                        </p>
+                <div className="col-xl-8">
+                  <div className="card card-outline mb-0">
+                    <div className="card-header">
+                      <div className="d-flex flex-wrap align-items-start justify-content-between" style={{ gap: 12 }}>
+                        <div>
+                          <h4 className="h6 font-weight-bold mb-1">{openedTemplate.name}</h4>
+                          <small className="text-muted">
+                            {documentRoleLabel(openedTemplate.document_type, t)} · {templateFileExtension(openedTemplate.file_path)}
+                          </small>
+                        </div>
+                        <button type="button" className="btn btn-sm btn-default" onClick={closeEditor}>
+                          {t("documents.closeEditor")}
+                        </button>
                       </div>
-                      <Button size="sm" variant="outline" onClick={closeEditor}>
-                        {t("documents.closeEditor")}
-                      </Button>
+                      {isAdmin && (
+                        <div className="d-flex flex-wrap mt-3" style={{ gap: 8 }}>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-default"
+                            onClick={() => replaceInputRef.current?.click()}
+                          >
+                            {t("documents.replaceFile")}
+                          </button>
+                          <input
+                            ref={replaceInputRef}
+                            type="file"
+                            aria-label={t("documents.replaceFile")}
+                            className="d-none"
+                            accept=".doc,.docx,.odt,.xlsx,.xls,.ods"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) void handleReplaceFile(file);
+                              e.target.value = "";
+                            }}
+                          />
+                        </div>
+                      )}
+                      <p className="small text-muted mt-2 mb-0">{t("documents.editorSaveHint")}</p>
+                      <TemplateFileFieldsPanel template={openedTemplate} />
                     </div>
-                    {isAdmin && (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <Button size="sm" variant="outline" onClick={() => replaceInputRef.current?.click()}>
-                          {t("documents.replaceFile")}
-                        </Button>
-                        <input
-                          ref={replaceInputRef}
-                          type="file"
-                          aria-label={t("documents.replaceFile")}
-                          className="hidden"
-                          accept=".doc,.docx,.odt,.xlsx,.xls,.ods"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) void handleReplaceFile(file);
-                            e.target.value = "";
-                          }}
-                        />
-                      </div>
-                    )}
-                    <p className="mt-2 text-xs text-gray-500">{t("documents.editorSaveHint")}</p>
-                    <TemplateFileFieldsPanel template={openedTemplate} />
-                  </div>
-                  <div className="min-h-[400px] p-3">
-                    {editorNote ? (
-                      <p className="text-sm text-error-500">{editorNote}</p>
-                    ) : isEditorLoading ? (
-                      <p className="text-sm text-gray-500">{t("documents.onlyofficeLoading")}</p>
-                    ) : (
-                      <OnlyOfficeEditor
-                        editorConfig={editorConfig}
-                        className="min-h-[380px]"
-                        onDocumentSaved={() => void handleDocumentSaved()}
-                      />
-                    )}
                   </div>
                 </div>
               ) : null}
@@ -741,4 +726,3 @@ export default function PackageTemplatesManager({ isAdmin }: PackageTemplatesMan
     </div>
   );
 }
-

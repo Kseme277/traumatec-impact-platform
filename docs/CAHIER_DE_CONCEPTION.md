@@ -70,8 +70,8 @@ Les objectifs ci-dessous sont alignés sur le [cahier des charges](CAHIER_DES_CH
 | **Conformité AO Alliance**      | Respecter les modèles de préparation, le nommage ZIP et les règles certificats (2 passes)                                  | Convention `[Projet]_[Événement]_[Ville]_[Pays]_[Date].zip` |
 | **Circuit qualité intégré**     | Soumission, contrôle fichier par fichier, validation finale, traçabilité                                                   | États workflow persistés et notifiés in-app                 |
 | **Administration maîtrisée**    | Templates versionnés, catalogue types/catégories, utilisateurs multi-rôles, audit                                          | RBAC 4 rôles + journal d'audit exportable                   |
-| **Interopérabilité**            | Pont SSO GuideHub, édition ONLYOFFICE, auth Google                                                                          | Handoff JWT à usage unique (TTL 120 s)                      |
-| **Exploitabilité**              | Déploiement reproductible, observabilité, données souveraines                                                              | Docker Compose identique dev/prod sur EC2                   |
+| **Interopérabilité**            | Auth Google, API REST documentées                                                                      | Jeton de session TIP (HS256)                                |
+| **Exploitabilité**              | Déploiement reproductible, données souveraines                                                              | Docker Compose identique dev/prod sur EC2                   |
 
 
 
@@ -84,13 +84,11 @@ Les objectifs ci-dessous sont alignés sur le [cahier des charges](CAHIER_DES_CH
 | Interface                      | Type                             | Protocole                                           | Rôle                                                           |
 | ------------------------------ | -------------------------------- | --------------------------------------------------- | -------------------------------------------------------------- |
 | **Google Identity Services**   | Authentification (identité)      | OpenID Connect, `id_token` RS256 (certs Google)     | Connexion ; vérification de l'`id_token` par identity, qui émet le jeton de session TIP (HS256) |
-| **GuideHub**                   | Application procédures (Next.js) | HTTP proxy Nginx `/gh/`*, JWT bridge + ticket Redis | SSO sans double saisie de mot de passe                         |
-| **ONLYOFFICE Document Server** | Édition collaborative            | HTTP (config WOPI-like)                             | Édition des templates Word/Excel et prévisualisation workflow  |
 | **Mistral API**                | Intelligence artificielle        | REST HTTPS                                          | Assistant commandes, scan variables à l'import ZIP             |
 | **NVIDIA NIM** (optionnel)     | Classification événement         | REST HTTPS                                          | Inférence type de paquet / thème de préparation                |
 | **MinIO**                      | Stockage objet                   | API S3                                              | Templates, ZIP générés, pièces jointes, exports audit          |
 | **PostgreSQL**                 | Base relationnelle               | SQL (async SQLAlchemy)                              | Persistance métier (schémas identity, events, catalog, docgen) |
-| **Redis**                      | Cache / file de messages         | Protocole Redis                                     | File RQ DocGen, tickets handoff GuideHub                       |
+| **Redis**                      | Cache / file de messages         | Protocole Redis                                     | File RQ DocGen                       |
 | **Navigateur client**          | Frontend SPA                     | HTTPS REST `/api/v1/`*                              | Consommation API via passerelle Nginx                          |
 | **Courriel (mailto)**          | Sortie vers responsable national | URI `mailto:` préremplie                            | Remise du dossier validé (acteur externe sans compte TIP)      |
 
@@ -146,7 +144,7 @@ Les objectifs ci-dessous sont alignés sur le [cahier des charges](CAHIER_DES_CH
 
 | Élément                     | Choix retenu                              | Justification                                                                                                                 |
 | --------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Démarche**                | **SCRUM** (4 sprints d'une semaine)       | Projet académique ISI avec livraisons incrémentales ; adaptation rapide aux retours du PO (workflow qualité, RBAC, GuideHub)  |
+| **Démarche**                | **SCRUM** (4 sprints d'une semaine)       | Projet académique ISI avec livraisons incrémentales ; adaptation rapide aux retours du PO (workflow qualité, RBAC)  |
 | **Langage de modélisation** | **UML 2.x** (PlantUML)                    | Cas d'utilisation, classes, objets, séquences, composants, déploiement, machine d'états — outil textuel versionnable dans Git |
 | **Architecture**            | C4 (contexte, conteneurs) + microservices | Séparation claire des responsabilités ; ADR documentés                                                                        |
 
@@ -162,7 +160,7 @@ Les diagrammes d'**analyse** (boîte noire, sans types ni méthodes) figurent da
 
 | Domaine                   | Technologie                                      | Version / rôle                                              |
 | ------------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
-| **Frontend**              | React, TypeScript, Vite, Tailwind CSS, TailAdmin | React 19, Vite 6, Tailwind 4                                |
+| **Frontend**              | React, TypeScript, Vite, AdminLTE 3.2 (CSS), SweetAlert2 | React 19, Vite 6                                |
 | **Backend**               | FastAPI, Pydantic, SQLAlchemy async              | Python 3.11+                                                |
 | **Architecture**          | Microservices modulaires                         | identity, events, catalog, docgen, analytics                |
 | **Bibliothèque partagée** | `tip-common`                                     | Jeton de session TIP (`SessionTokenVerifier`), rôles RBAC, storage S3, contrats inter-services |
@@ -170,17 +168,15 @@ Les diagrammes d'**analyse** (boîte noire, sans types ni méthodes) figurent da
 | **File de tâches**        | Redis + RQ                                       | Jobs DocGen asynchrones                                     |
 | **Stockage fichiers**     | MinIO (API S3)                                   | Templates, ZIP, audit exports                               |
 | **Auth**                  | Google Identity Services + jeton de session TIP  | `id_token` Google → JWT HS256 `tip-identity`, invitations   |
-| **Édition documents**     | ONLYOFFICE Document Server                       | 8.0.1                                                       |
 | **Moteur DocGen**         | docxtpl, openpyxl, python-docx                   | Injection templates Office                                  |
 | **Passerelle**            | Nginx                                            | TLS, reverse proxy, routage API                             |
 | **Conteneurisation**      | Docker Compose                                   | Dev local + prod EC2                                        |
-| **Observabilité**         | Prometheus, Grafana                              | Métriques services                                          |
 | **IA**                    | Mistral API, NVIDIA NIM (optionnel)              | Assistant, classification                                   |
 | **Versionnement**         | Git / GitHub                                     | Branche `staging`                                           |
 | **IDE**                   | Visual Studio Code / Cursor                      | Développement                                               |
 
 
-**Infrastructure production :** AWS EC2 Ubuntu 24.04 (`tip-platform.hopto.org`), UFW (22, 80, 443, 3101), Let's Encrypt.
+**Infrastructure production :** AWS EC2 Ubuntu 24.04 (`tip-platform.hopto.org`), UFW (22, 80, 443), Let's Encrypt.
 
 #### 4.2.2. Standard de programmation
 
@@ -227,13 +223,13 @@ Dans ce projet, le plan de qualité s'appuie sur les processus de la norme **ISO
 
 | Module                               | Service / couche                           | Responsabilités principales                                                                                    |
 | ------------------------------------ | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| **M1 — Authentification & identité** | `identity-service` (:8001)                 | Connexion Google, jeton de session, liaison `google_sub`, multi-rôles, invitations par e-mail, audit, notifications, pont GuideHub                         |
-| **M2 — Événements**                  | `events-service` (:8002)                   | CRUD événements, import plan annuel Excel, participants, enseignants, contacts nationaux, assistant IA         |
-| **M3 — Catalogue documentaire**      | `catalog-service` (:8003)                  | Templates, bundles ZIP versionnés, catégories/types de paquet, jeux certificats, profils événement, ONLYOFFICE |
-| **M4 — Génération documentaire**     | `docgen-service` (:8004) + `docgen-worker` | Jobs génération asynchrone, pipeline DocGen, workflow qualité, certificats, garbage collector stockage         |
+| **M1 — Authentification & identité** | `identity-service` (:8001)                 | Connexion Google, jeton de session, liaison `google_sub`, multi-rôles, invitations par e-mail, audit, notifications                         |
+| **M2 — Événements**                  | `events-service` (:8002)                   | CRUD événements, import plan annuel Excel, participants (inscription publique, badges QR, présence par jour, anti-doublons, import/export, statistiques et analytique filtrable `/participants/analytics` calculée en SQL pour support/admin), Kanban de tâches, programme et présentations, enseignants, contacts nationaux, assistant IA (export PDF/CSV)         |
+| **M3 — Catalogue documentaire**      | `catalog-service` (:8003)                  | Templates, bundles ZIP versionnés, catégories/types de paquet, jeux certificats, profils événement |
+| **M4 — Génération documentaire**     | `docgen-service` (:8004) + `docgen-worker` | Jobs génération asynchrone, pipeline DocGen, programme .docx, workflow qualité, certificats avec QR et code unique (vérification publique), garbage collector stockage         |
 | **M5 — Analytics**                   | `analytics-service` (:8005)                | Prédictions et corrélations (admin, hors flux principal)                                                       |
-| **M6 — Interface utilisateur**       | `frontend/` (React)                        | SPA : dashboards par rôle, événements, documents, workflow, administration                                     |
-| **M7 — Passerelle API**              | Nginx                                      | TLS, routage `/api/v1/`*, proxy GuideHub/ONLYOFFICE, routage `/api/auth/` vers identity, service fichiers statiques                          |
+| **M6 — Interface utilisateur**       | `frontend/` (React)                        | SPA AdminLTE 3.2 : dashboards par rôle, événements (calendrier/tableau, Kanban, programme), participants, vérification de certificats, documents, workflow, administration, mode sombre                                     |
+| **M7 — Passerelle API**              | Nginx                                      | TLS, routage `/api/v1/`*, routage `/api/auth/` vers identity, service fichiers statiques                          |
 | **M8 — Bibliothèque partagée**       | `packages/tip-common`                      | Auth, rôles, storage MinIO, analyse ZIP, factory FastAPI, contrats Pydantic                                    |
 
 
@@ -252,7 +248,7 @@ Diagramme de composants TIP
 
 *Source PlantUML :* `docs/diagrams/conception/components.puml`
 
-Le diagramme montre la couche présentation (React), la passerelle Nginx, les cinq microservices FastAPI, les workers asynchrones, la bibliothèque `tip-common`, les bases de données (PostgreSQL, Redis, MinIO), ONLYOFFICE et les services externes (Google, GuideHub, Mistral).
+Le diagramme montre la couche présentation (React), la passerelle Nginx, les cinq microservices FastAPI, les workers asynchrones, la bibliothèque `tip-common`, les bases de données (PostgreSQL, Redis, MinIO) et les services externes (Google, Mistral).
 
 ### 5.3. Diagramme de déploiement
 
@@ -278,7 +274,9 @@ Diagramme de déploiement EC2
 
 
 
-### 6.1. Diagramme de classes de conception
+### 6.1. ![Diagramme de classes de conception](diagrams/conception/tip-class-design.png)
+
+Le diagramme est organisé en **quatre packages** (un par service : identity, events, catalog, docgen). Toutes les classes sont reliées : composition `Event 1—* Participant / Attendance / EventTask / EventPresentation / EventAttachment`, `Participant 1—* Attendance`, `CertificateGeneration 1—* IssuedCertificate`, `GenerationJob 1—* PackageFileReview / PackageWorkflowStep`, `Utilisateur 1—1..* UserRole`, associations inter-services (`Event → EventProfile / CertificateTemplateSet`, `EventProfile → PackageBundle`, `GenerationJob/CertificateGeneration → Utilisateur`), les références inter-services étant des identifiants (pas de classe partagée).
 
 Contrairement au [diagramme de classes d'analyse](CAHIER_D_ANALYSE.md#42-diagramme-de-classes), ce diagramme précise les **types des attributs** et les **signatures des méthodes** principales.
 
@@ -293,7 +291,11 @@ Diagramme de classes de conception
 | ----------------------------------- | --------------------------------------------------------- |
 | `Utilisateur`                       | Compte local lié à un compte Google (`google_sub`) ; rôles RBAC          |
 | `Event`                             | Fiche événement (métadonnées, budget, thème, type paquet) |
-| `Participant`                       | Ligne importée pour certificats et émargement             |
+| `Participant`                       | Inscrit (import, manuel ou inscription publique), badge QR, parcours, genre facultatif (`gender` : F, M, X ; migration 030) pour les statistiques |
+| `Attendance`                        | Présence d'un participant pour un jour (scan, manuel, auto) |
+| `EventTask`                         | Tâche Kanban d'un événement (backlog, todo, doing, done) ; `assignee_user_id` (utilisateur TIP, lu via `/v1/notifications/directory`) + `assignee_name` conservé, `priority` (low/normal/high/urgent), migration 028 |
+| `EventPresentation`                 | Présentation ordonnée par jour, attribuée à un intervenant |
+| `CertificateGeneration` / `IssuedCertificate` | Lot de certificats et certificats émis (QR + code unique, vérifiables publiquement) |
 | `PackageBundle` / `PackageTemplate` | Modèles documentaires versionnés                          |
 | `GenerationJob`                     | Job DocGen + état workflow                                |
 | `PackageFileReview`                 | Revue fichier par fichier (contrôle / validation)         |
@@ -394,7 +396,7 @@ ALGORITHME validation finale :
 
 ### 6.3. Thème de l'application
 
-Le thème visuel est basé sur le template **TailAdmin**, adapté à l'identité Traumatec / AO Alliance. Il est conservé pour toutes les maquettes et interfaces.
+Le thème visuel est basé sur le template **AdminLTE 3.2** (mode sombre, plein écran, loader de démarrage, pages d'erreur AdminLTE), adapté à l'identité Traumatec / AO Alliance. Il est conservé pour toutes les maquettes et interfaces.
 
 #### Logo
 
@@ -435,7 +437,7 @@ Le thème visuel est basé sur le template **TailAdmin**, adapté à l'identité
 | **Bouton outline**     | Bordure `gray-300`, fond transparent                                        |
 | **Champs texte**       | `rounded-lg border-gray-300 focus:ring-brand-500/10 focus:border-brand-300` |
 | **Listes déroulantes** | `Select`, `MultiSelect` — focus ring brand                                  |
-| **Cases à cocher**     | Composants formulaire TailAdmin, accent brand                               |
+| **Cases à cocher**     | Composants formulaire AdminLTE, accent brand                               |
 | **Tableaux**           | `DataTable` + `DataTablePagination` — lignes hover `gray-50`                |
 | **Badges statut**      | Couleur selon `workflowStatusVisual.ts` / `projectStatus.ts`                |
 | **Sidebar**            | Fond blanc/sombre, item actif `brand-500`, menu filtré par rôle             |
@@ -489,7 +491,7 @@ Les maquettes ci-dessous décrivent la structure des écrans livrés. L'applicat
 
 - Sélecteur d'événement ; import Excel participants
 - Statistiques participants / certificats générés
-- Prévisualisation ONLYOFFICE
+- Téléchargement des certificats générés
 
 
 
@@ -497,7 +499,7 @@ Les maquettes ci-dessous décrivent la structure des écrans livrés. L'applicat
 
 - Onglets par catégorie (Cours, Séminaire, Faculty, custom)
 - Chips types de paquet ; table versions ZIP
-- Panneau ONLYOFFICE + variables détectées
+- Panneau détail du fichier (remplacement) + variables détectées
 
 
 
@@ -514,7 +516,7 @@ Les maquettes ci-dessous décrivent la structure des écrans livrés. L'applicat
 
 - En-tête événement ; liste fichiers du paquet
 - Revue : statut pending/approved/rejected + commentaire
-- Prévisualisation ONLYOFFICE ; bouton « Terminer le contrôle »
+- Téléchargement fichier par fichier ; bouton « Terminer le contrôle »
 
 
 
@@ -533,8 +535,6 @@ Les maquettes ci-dessous décrivent la structure des écrans livrés. L'applicat
 | Utilisateurs     | `/admin/utilisateurs`               | Tableau, invitation par e-mail, multi-rôles |
 | Types de paquets | `/admin/referentiels/types-paquets` | CRUD catégories et types               |
 | Audit            | `/admin/audit`                      | Journal actions, export                |
-| Stockage         | `/admin/stockage`                   | Rétention, purge, graphiques           |
-| GuideHub         | `/admin/guidehub`                   | Configuration pont SSO                 |
 
 
 ---
@@ -543,7 +543,7 @@ Les maquettes ci-dessous décrivent la structure des écrans livrés. L'applicat
 
 ## 7. Conclusion
 
-Ce cahier de conception a traduit l'analyse fonctionnelle de TIP en une **architecture microservices** opérationnelle : cinq services FastAPI, une bibliothèque partagée `tip-common`, une passerelle Nginx, PostgreSQL multi-schéma, Redis/RQ pour la génération asynchrone, MinIO pour les documents, et des intégrations Google, ONLYOFFICE et GuideHub.
+Ce cahier de conception a traduit l'analyse fonctionnelle de TIP en une **architecture microservices** opérationnelle : cinq services FastAPI, une bibliothèque partagée `tip-common`, une passerelle Nginx, PostgreSQL multi-schéma, Redis/RQ pour la génération asynchrone, MinIO pour les documents, et des intégration Google.
 
 Les livrables de conception comprennent :
 

@@ -4,11 +4,11 @@ actor "Support administratif" as SA
 participant "Système TIP" as SYS
 
 SA -> SYS : Ouvrir la fiche événement
-SA -> SYS : Vérifier participants et modèles
+SA -> SYS : Vérifier participants, programme et modèles
 SA -> SYS : Lancer la génération du paquet
 SYS -> SYS : Vérifier les prérequis
 alt Prérequis satisfaits
-  SYS -> SYS : Traiter la génération en arrière-plan
+  SYS -> SYS : Traiter en arrière-plan (documents + programme .docx des présentations par jour)
   SYS --> SA : Afficher la progression
   SYS --> SA : Notifier la fin de génération
   SA -> SYS : Télécharger le paquet

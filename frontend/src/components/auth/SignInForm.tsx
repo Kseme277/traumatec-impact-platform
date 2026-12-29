@@ -1,17 +1,19 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../../context/AuthContext";
 import { ApiError } from "../../api/client";
-import TipAnimatedLogo from "../brand/TipAnimatedLogo";
 import { useTranslation } from "../../i18n/useTranslation";
-import { ChevronLeftIcon } from "../../icons";
 import GoogleSignInButton from "./GoogleSignInButton";
+import PasswordField from "./PasswordField";
 
 export default function SignInForm() {
   const { t } = useTranslation();
-  const { signInWithGoogle } = useAuth();
+  const { signInWithPassword, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -20,11 +22,11 @@ export default function SignInForm() {
     navigate(from && from !== "/" ? from : "/dashboard", { replace: true });
   };
 
-  const handleCredential = async (credential: string) => {
+  const run = async (action: () => Promise<unknown>) => {
     setIsSubmitting(true);
     setError(null);
     try {
-      await signInWithGoogle(credential);
+      await action();
       goToDashboard();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("auth.signInFailed"));
@@ -33,51 +35,78 @@ export default function SignInForm() {
     }
   };
 
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void run(() => signInWithPassword(identifier.trim(), password, remember));
+  };
+
   return (
-    <div className="flex flex-col flex-1">
-      <div className="w-full max-w-md pt-10 mx-auto">
-        <Link
-          to="/"
-          className="inline-flex items-center text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
-        >
-          <ChevronLeftIcon className="size-5" />
-          {t("common.backToHome")}
-        </Link>
-      </div>
-      <div className="flex flex-col justify-center flex-1 w-full max-w-md mx-auto">
-        <div className="mb-5 sm:mb-8">
-          <div className="mb-6 flex justify-center lg:hidden">
-            <TipAnimatedLogo size="md" layout="stack" showWordmark showPlatformName showSlogan animate />
+    <>
+      {error && (
+        <div role="alert" className="alert alert-danger">
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit}>
+        <div className="input-group mb-3">
+          <input
+            type="text"
+            className="form-control"
+            placeholder={t("auth.identifier")}
+            autoComplete="username"
+            required
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+          />
+          <div className="input-group-append">
+            <div className="input-group-text">
+              <span className="fas fa-user" />
+            </div>
           </div>
-          <h1 className="mb-2 font-semibold text-gray-800 text-title-sm dark:text-white/90 sm:text-title-md">
-            {t("auth.signIn")}
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">{t("auth.signInDesc")}</p>
         </div>
 
-        {error && (
-          <div
-            role="alert"
-            className="mb-4 rounded-lg border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-700 dark:border-error-900/50 dark:bg-error-950/30 dark:text-error-300"
-          >
-            {error}
+        <PasswordField
+          value={password}
+          onChange={setPassword}
+          placeholder={t("auth.passwordLabel")}
+          autoComplete="current-password"
+        />
+
+        <div className="row align-items-center mb-3">
+          <div className="col-7">
+            <div className="custom-control custom-checkbox">
+              <input
+                type="checkbox"
+                className="custom-control-input"
+                id="remember-me"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+              />
+              <label className="custom-control-label font-weight-normal" htmlFor="remember-me">
+                {t("auth.staySignedIn")}
+              </label>
+            </div>
           </div>
-        )}
-
-        <GoogleSignInButton onCredential={(c) => void handleCredential(c)} disabled={isSubmitting} />
-        {isSubmitting ? (
-          <p className="mt-3 text-center text-sm text-gray-500 dark:text-gray-400">{t("auth.signingIn")}</p>
-        ) : null}
-
-        <div className="mt-6 space-y-2">
-          <p className="text-sm font-normal text-center text-gray-700 dark:text-gray-400 sm:text-start">
-            {t("auth.firstLoginHint")}
-          </p>
-          <p className="text-sm text-center text-gray-500 dark:text-gray-500 sm:text-start">
-            {t("auth.noPublicSignup")}
-          </p>
+          <div className="col-5 text-right">
+            <Link to="/forgot-password" className="small">
+              {t("auth.forgotPassword")}
+            </Link>
+          </div>
         </div>
-      </div>
-    </div>
+
+        <button type="submit" className="btn btn-tip btn-block" disabled={isSubmitting}>
+          {isSubmitting ? <span className="spinner-border spinner-border-sm mr-2" /> : null}
+          {t("auth.signInSubmit")}
+        </button>
+      </form>
+
+      <div className="text-center text-muted my-3">— {t("auth.orDivider")} —</div>
+
+      <GoogleSignInButton
+        onCredential={(credential) => void run(() => signInWithGoogle(credential, remember))}
+        disabled={isSubmitting}
+      />
+    </>
   );
 }

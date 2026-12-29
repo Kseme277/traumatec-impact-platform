@@ -1,0 +1,20 @@
+@startuml tip-seq-inscription
+!include ../_common.puml
+actor "Participant" as P
+participant "Système TIP" as SYS
+actor "Support administratif" as SA
+
+P -> SYS : Ouvrir le lien /inscription/{événement}
+SYS --> P : Formulaire (si inscriptions ouvertes)
+P -> SYS : Envoyer ses informations (e-mail, téléphone, photo)
+SYS -> SYS : Contrôler les doublons e-mail / téléphone
+alt Nouvelle inscription
+  SYS -> SYS : Créer le participant et son badge QR
+  SYS --> P : Confirmation et badge
+else Doublon détecté
+  SYS --> P : Message (déjà inscrit)
+end
+SA -> SYS : Scanner le badge le jour J
+SYS -> SYS : Enregistrer la présence du jour
+SYS --> SA : Présence confirmée
+@enduml

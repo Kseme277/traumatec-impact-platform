@@ -1,6 +1,5 @@
 import { useAuth } from "../../../context/AuthContext";
 import { useState } from "react";
-import Button from "../../../components/ui/button/Button";
 import { updateUserRoles } from "../../../api/users";
 import { getApiToken } from "../../../lib/apiToken";
 import { useTranslation } from "../../../i18n/useTranslation";
@@ -41,11 +40,11 @@ export default function UserRolesEditor({ user, disabled = false, onUpdated }: U
   };
 
   return (
-    <div className="space-y-4">
-      <RoleSelector value={roles} onChange={setRoles} disabled={disabled || isSaving} showHint={false} />
-      <Button size="sm" disabled={disabled || isSaving} onClick={() => void handleSave()}>
+    <div>
+      <RoleSelector value={roles} onChange={setRoles} disabled={disabled || isSaving} />
+      <button type="button" className="btn btn-tip btn-sm mt-2" disabled={disabled || isSaving} onClick={() => void handleSave()}>
         {isSaving ? t("common.saving") : t("users.saveRoles")}
-      </Button>
+      </button>
     </div>
   );
 }

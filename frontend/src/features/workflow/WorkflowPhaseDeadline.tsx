@@ -27,8 +27,8 @@ export default function WorkflowPhaseDeadline({
   });
 
   return (
-    <div className={`flex flex-wrap items-center gap-1.5 text-xs ${className}`}>
-      <span className="text-gray-500 dark:text-gray-400">
+    <div className={`d-flex flex-wrap align-items-center small ${className}`.trim()} style={{ gap: 6 }}>
+      <span className="text-muted">
         {t("workflow.deadline")}: {formatted}
       </span>
       {isOverdue ? (

@@ -11,11 +11,11 @@ export default function ProjectStatusLegend() {
   ] as const;
 
   return (
-    <div className="mb-4 flex flex-wrap gap-3 rounded-xl border border-gray-200 bg-gray-50/80 px-4 py-3 dark:border-gray-800 dark:bg-white/[0.02]">
+    <div className="d-flex flex-wrap border bg-light px-3 py-2 mb-3" style={{ gap: ".75rem" }}>
       {items.map((item) => (
-        <div key={item.status} className="flex items-center gap-2">
+        <div key={item.status} className="d-flex align-items-center" style={{ gap: ".5rem" }}>
           <ProjectStatusBadge projectStatus={item.status} />
-          <span className="text-theme-xs text-gray-500 dark:text-gray-400">{item.desc}</span>
+          <small className="text-muted">{item.desc}</small>
         </div>
       ))}
     </div>

@@ -1,0 +1,32 @@
+/* Widgets AdminLTE (Projects / Timeline / Calendar) pour les événements TIP. */
+.tip-avatar-list { display: flex; margin: 0; padding: 0; list-style: none; }
+.tip-avatar-list li { margin-right: -6px; }
+.tip-avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2.1rem; height: 2.1rem; border-radius: 50%;
+  background: #487a91; color: #fff; font-size: .75rem; font-weight: 700;
+  border: 2px solid #fff; text-transform: uppercase; cursor: default;
+}
+.tip-avatar.tip-avatar-alt { background: #17a2b8; }
+.tip-event-progress .progress { margin-bottom: .2rem; }
+.tip-event-progress-compact { max-width: 360px; }
+.tip-event-progress-compact .progress { height: .5rem; }
+.tip-event-progress small { display: block; }
+
+.tip-card-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .3s ease; }
+.tip-card-collapse.is-collapsed { grid-template-rows: 0fr; }
+.tip-card-collapse > .tip-card-collapse-inner { overflow: hidden; min-height: 0; }
+
+/* Calendrier façon AdminLTE : en-têtes en gras, jour courant surligné, événements en bandes */
+.events-calendar .fc-col-header-cell-cushion { font-weight: 700; text-transform: capitalize; }
+.events-calendar .fc-day-today { background: rgba(72, 122, 145, .14) !important; }
+.events-calendar .fc-day-today .fc-daygrid-day-number { background: #487a91; color: #fff; border-radius: 50%; min-width: 1.6rem; text-align: center; margin: 2px; }
+.events-calendar .fc-event-main.fc-bg-primary,
+.events-calendar .fc-event-main.fc-bg-success,
+.events-calendar .fc-event-main.fc-bg-danger,
+.events-calendar .fc-event-main.fc-bg-warning { color: #fff; border-radius: 3px; padding: 1px 6px; }
+.events-calendar .fc-event-main .fc-daygrid-event-dot { display: none; }
+.events-calendar .fc-event-main .fc-event-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.events-calendar .fc-daygrid-event { border: 0; background: transparent; }
+.tip-event-progress-link { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: inherit; cursor: pointer; }
+.tip-event-progress-link:hover small { text-decoration: underline; }

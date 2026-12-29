@@ -1,25 +1,14 @@
-import type { LucideIcon } from "lucide-react";
-import {
-  File,
-  FileImage,
-  FileSpreadsheet,
-  FileText,
-  Presentation,
-} from "lucide-react";
 import { templateFileExtension } from "./templateFileExtension";
 
 type TranslateFn = (key: string) => string;
 
-const ICON_WRAPPER =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-gray-900/60";
-
 const ICON_CLASSES: Record<string, string> = {
-  document: "text-brand-600 dark:text-brand-400",
-  spreadsheet: "text-success-600 dark:text-success-400",
-  pdf: "text-error-600 dark:text-error-400",
-  presentation: "text-warning-600 dark:text-warning-400",
-  image: "text-purple-600 dark:text-purple-400",
-  other: "text-gray-500 dark:text-gray-400",
+  document: "text-primary",
+  spreadsheet: "text-success",
+  pdf: "text-danger",
+  presentation: "text-warning",
+  image: "text-purple",
+  other: "text-muted",
 };
 
 function resolveFileKind(ext: string): keyof typeof ICON_CLASSES {
@@ -39,13 +28,13 @@ function resolveFileKind(ext: string): keyof typeof ICON_CLASSES {
   return "other";
 }
 
-function iconForKind(kind: keyof typeof ICON_CLASSES): LucideIcon {
-  if (kind === "spreadsheet") return FileSpreadsheet;
-  if (kind === "pdf") return FileText;
-  if (kind === "presentation") return Presentation;
-  if (kind === "image") return FileImage;
-  if (kind === "document") return FileText;
-  return File;
+function iconForKind(kind: keyof typeof ICON_CLASSES): string {
+  if (kind === "spreadsheet") return "fas fa-file-excel";
+  if (kind === "pdf") return "fas fa-file-pdf";
+  if (kind === "presentation") return "fas fa-file-powerpoint";
+  if (kind === "image") return "fas fa-file-image";
+  if (kind === "document") return "fas fa-file-word";
+  return "fas fa-file";
 }
 
 export function fileCategoryFromPath(filePath: string, t: TranslateFn): string {
@@ -70,10 +59,12 @@ interface FileTypeIconProps {
 export function FileTypeIcon({ filePath, className = "" }: FileTypeIconProps) {
   const ext = templateFileExtension(filePath);
   const kind = resolveFileKind(ext);
-  const Icon = iconForKind(kind);
   return (
-    <span className={`${ICON_WRAPPER} ${className}`.trim()}>
-      <Icon className={`size-5 ${ICON_CLASSES[kind]}`} aria-hidden />
+    <span
+      className={`d-inline-flex align-items-center justify-content-center border bg-light flex-shrink-0 ${className}`.trim()}
+      style={{ width: 36, height: 36 }}
+    >
+      <i className={`${iconForKind(kind)} ${ICON_CLASSES[kind]}`} aria-hidden />
     </span>
   );
 }
@@ -86,16 +77,16 @@ interface DocumentFileNameCellProps {
 
 export function DocumentFileNameCell({ name, filePath, subtitle }: DocumentFileNameCellProps) {
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    <div className="d-flex align-items-center" style={{ minWidth: 0, gap: 10 }}>
       <FileTypeIcon filePath={filePath} />
-      <div className="min-w-0">
-        <p className="truncate font-medium text-gray-800 dark:text-white/90" title={name}>
+      <div style={{ minWidth: 0 }}>
+        <div className="text-truncate font-weight-bold" title={name}>
           {name}
-        </p>
+        </div>
         {subtitle ? (
-          <p className="mt-0.5 truncate text-xs text-gray-400 dark:text-gray-500" title={subtitle}>
+          <small className="text-muted d-block text-truncate" title={subtitle}>
             {subtitle}
-          </p>
+          </small>
         ) : null}
       </div>
     </div>

@@ -1,13 +1,6 @@
 import PageMeta from "../components/common/PageMeta";
 import SpinnerLoader from "../components/common/SpinnerLoader";
-import Badge from "../components/ui/badge/Badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "../components/ui/table";
+import Card from "../components/adminlte/Card";
 import UserProfileCell from "../features/admin/users/UserProfileCell";
 import { fetchUsersDirectory } from "../api/workflow";
 import { useTranslation } from "../i18n/useTranslation";
@@ -27,54 +20,36 @@ export default function UtilisateursReadOnlyPage() {
   return (
     <>
       <PageMeta title={t("users.title")} description={t("users.readOnlyDesc")} />
-      <h1 className="mb-2 text-2xl font-semibold text-gray-800 dark:text-white/90">{t("users.title")}</h1>
-      <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">{t("users.readOnlyDesc")}</p>
-      {loading ? <SpinnerLoader message={t("common.loading")} /> : null}
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-white/[0.05] dark:bg-white/[0.03]">
-        <div className="max-w-full overflow-x-auto">
-          <Table className="w-full table-fixed">
-            <TableHeader className="border-b border-gray-100 dark:border-white/[0.05]">
-              <TableRow>
-                <TableCell
-                  isHeader
-                  className="w-[38%] px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
-                >
-                  {t("users.profilePhoto")}
-                </TableCell>
-                <TableCell
-                  isHeader
-                  className="w-[42%] px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
-                >
-                  {t("common.email")}
-                </TableCell>
-                <TableCell
-                  isHeader
-                  className="w-[20%] px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
-                >
-                  {t("common.status")}
-                </TableCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="divide-y divide-gray-100 dark:divide-white/[0.05]">
+      <Card title={t("users.title")} noPadding>
+        <p className="text-muted px-3 pt-3 mb-0">{t("users.readOnlyDesc")}</p>
+        {loading ? <SpinnerLoader message={t("common.loading")} /> : null}
+        <div className="table-responsive">
+          <table className="table table-hover table-striped mb-0">
+            <thead className="tip-thead">
+              <tr>
+                <th style={{ width: "38%" }}>{t("users.profilePhoto")}</th>
+                <th style={{ width: "42%" }}>{t("common.email")}</th>
+                <th style={{ width: "20%" }}>{t("common.status")}</th>
+              </tr>
+            </thead>
+            <tbody>
               {users.map((user) => (
-                <TableRow key={user.id} className="hover:bg-gray-50 dark:hover:bg-white/[0.02]">
-                  <TableCell className="px-5 py-4 text-start sm:px-6">
+                <tr key={user.id}>
+                  <td>
                     <UserProfileCell user={user} t={t} showPrimaryRole />
-                  </TableCell>
-                  <TableCell className="px-4 py-4 text-start text-theme-sm text-gray-500 dark:text-gray-400">
-                    {user.email}
-                  </TableCell>
-                  <TableCell className="px-4 py-4 text-start">
-                    <Badge color={user.est_actif ? "success" : "error"} size="sm">
+                  </td>
+                  <td className="text-muted">{user.email}</td>
+                  <td>
+                    <span className={`badge badge-${user.est_actif ? "success" : "danger"}`}>
                       {user.est_actif ? t("common.active") : t("common.inactive")}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
+                    </span>
+                  </td>
+                </tr>
               ))}
-            </TableBody>
-          </Table>
+            </tbody>
+          </table>
         </div>
-      </div>
+      </Card>
     </>
   );
 }

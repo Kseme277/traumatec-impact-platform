@@ -23,13 +23,14 @@ Diagrammes rédigés en **PlantUML** avec lignes **orthogonales** (segments droi
 | `analyse/tip-seq-generer-paquet.png` | `sequence-generer-paquet.puml` |
 | `analyse/tip-seq-workflow.png` | `sequence-soumettre-workflow.puml` |
 | `analyse/tip-seq-utilisateur.png` | `sequence-gerer-utilisateur.puml` |
+| `analyse/tip-seq-inscription.png` | `sequence-inscription-publique.puml` |
 
 ### Conception (L-03)
 
 | Image | Source PlantUML |
 |-------|-----------------|
-| `conception/tip-components.png` | `components.puml` — identity-service, events-service, base de données, Redis, MinIO |
-| `conception/tip-class-design.png` | `class-design.puml` |
+| `conception/tip-components.png` | `components.puml` — frontend AdminLTE, Nginx, 5 microservices, worker, base de données, Redis, MinIO, Google, SMTP, Mistral |
+| `conception/tip-class-design.png` | `class-design.puml` (4 packages par service, tous reliés par des associations) |
 | `conception/tip-deployment.png` | `deployment.puml` |
 | `conception/tip-workflow-states.png` | `workflow-states.puml` |
 

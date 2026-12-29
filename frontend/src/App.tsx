@@ -1,5 +1,5 @@
-import { BrowserRouter as Router, Routes, Route } from "react-router";
-import { lazy, Suspense, useEffect } from "react";
+import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from "react-router";
+import { lazy, Suspense } from "react";
 const NotFound = lazy(() => import("./pages/OtherPage/NotFound"));
 const UserProfiles = lazy(() => import("./pages/UserProfiles"));
 import AppLayout from "./layout/AppLayout";
@@ -11,6 +11,13 @@ const EvenementCreatePage = lazy(() => import("./pages/EvenementCreatePage"));
 const EvenementEditPage = lazy(() => import("./pages/EvenementEditPage"));
 const CertificatesPage = lazy(() => import("./pages/CertificatesPage"));
 const EventParticipantsPage = lazy(() => import("./pages/EventParticipantsPage"));
+function LegacyParticipantRedirect() {
+  const { participantId = "" } = useParams();
+  return <Navigate to={`/participants/${participantId}`} replace />;
+}
+const ParticipantsListPage = lazy(() => import("./pages/ParticipantsListPage"));
+const ParticipantsStatsPage = lazy(() => import("./pages/ParticipantsStatsPage"));
+const ParticipantAddPage = lazy(() => import("./pages/ParticipantAddPage"));
 const ParticipantDetailPage = lazy(() => import("./pages/ParticipantDetailPage"));
 import ProtectedRoute from "./features/auth/ProtectedRoute";
 import SignIn from "./pages/AuthPages/SignIn";
@@ -19,35 +26,35 @@ const UtilisateursListPage = lazy(() => import("./pages/admin/UtilisateursListPa
 const UtilisateurCreatePage = lazy(() => import("./pages/admin/UtilisateurCreatePage"));
 const UtilisateurDetailPage = lazy(() => import("./pages/admin/UtilisateurDetailPage"));
 const AuditPage = lazy(() => import("./pages/admin/AuditPage"));
-const ParametresStockagePage = lazy(() => import("./pages/admin/ParametresStockagePage"));
-const ParametresGuideHubPage = lazy(() => import("./pages/admin/ParametresGuideHubPage"));
 const DocumentsTemplatesPage = lazy(() => import("./pages/DocumentsTemplatesPage"));
 const DocumentsGenerationPage = lazy(() => import("./pages/DocumentsGenerationPage"));
 const DocumentsGenerationDetailPage = lazy(() => import("./pages/DocumentsGenerationDetailPage"));
-const GuidesAdminHandoffGate = lazy(() => import("./pages/GuidesAdminHandoffGate"));
+const DocumentEditorPage = lazy(() => import("./pages/DocumentEditorPage"));
 const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
 const WorkflowControlePage = lazy(() => import("./pages/WorkflowControlePage"));
 const WorkflowControleDetailPage = lazy(() => import("./pages/WorkflowControleDetailPage"));
 const WorkflowValidationPage = lazy(() => import("./pages/WorkflowValidationPage"));
 const WorkflowValidationDetailPage = lazy(() => import("./pages/WorkflowValidationDetailPage"));
+const WorkflowDeliveryComposePage = lazy(() => import("./pages/WorkflowDeliveryComposePage"));
 const UtilisateursRoutePage = lazy(() => import("./pages/UtilisateursRoutePage"));
-const ReferentielsAdminPage = lazy(() => import("./pages/admin/ReferentielsAdminPage"));
 const PackageCatalogAdminPage = lazy(() => import("./pages/admin/PackageCatalogAdminPage"));
+const PackageCategoryCreatePage = lazy(() => import("./pages/admin/PackageCategoryCreatePage"));
+const PackageTypeFormPage = lazy(() => import("./pages/admin/PackageTypeFormPage"));
+const VerifyCertificate = lazy(() => import("./pages/AuthPages/VerifyCertificate"));
+const ForgotPassword = lazy(() => import("./pages/AuthPages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/AuthPages/ResetPassword"));
+const PublicRegistrationPage = lazy(() => import("./pages/PublicRegistrationPage"));
+const PublicBadgePage = lazy(() => import("./pages/PublicBadgePage"));
+const EventAttendancePage = lazy(() => import("./pages/EventAttendancePage"));
+const EventBadgesPage = lazy(() => import("./pages/EventBadgesPage"));
 const PredictionsPage = lazy(() => import("./pages/PredictionsPage"));
 
 function RouteFallback() {
   return (
-    <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
-      <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-500 border-t-transparent" />
+    <div className="d-flex align-items-center justify-content-center" style={{ minHeight: "40vh" }} role="status" aria-live="polite">
+      <div className="spinner-border text-info" />
     </div>
   );
-}
-
-function GuideHubProxyRedirect({ target }: { target: string }) {
-  useEffect(() => {
-    window.location.replace(target);
-  }, [target]);
-  return null;
 }
 
 export default function App() {
@@ -57,12 +64,13 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route index path="/" element={<SignIn />} />
+        <Route path="/verify" element={<VerifyCertificate />} />
+        <Route path="/verify/:code" element={<VerifyCertificate />} />
+        <Route path="/inscription/:eventId" element={<PublicRegistrationPage />} />
+        <Route path="/mon-badge/:code" element={<PublicBadgePage />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/accept-invitation" element={<AcceptInvitation />} />
-
-        <Route path="/guides/admin-handoff" element={<GuidesAdminHandoffGate />} />
-
-        {/* GuideHub SPA navigue parfois vers /admin — rediriger vers le proxy nginx /gh/admin */}
-        <Route path="/admin" element={<GuideHubProxyRedirect target="/gh/admin" />} />
 
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
@@ -73,8 +81,14 @@ export default function App() {
               <Route path="/evenements/:id" element={<EvenementDetailPage />} />
               <Route path="/evenements/:id/modifier" element={<EvenementEditPage />} />
               <Route path="/certificats" element={<CertificatesPage />} />
-              <Route path="/certificats/participants/:participantId" element={<ParticipantDetailPage />} />
+              <Route path="/certificats/participants/:participantId" element={<LegacyParticipantRedirect />} />
+              <Route path="/participants" element={<ParticipantsListPage />} />
+              <Route path="/participants/statistiques" element={<ParticipantsStatsPage />} />
+              <Route path="/participants/nouveau" element={<ParticipantAddPage />} />
+              <Route path="/participants/:participantId" element={<ParticipantDetailPage />} />
               <Route path="/evenements/:id/participants" element={<EventParticipantsPage />} />
+              <Route path="/evenements/:id/presence" element={<EventAttendancePage />} />
+              <Route path="/evenements/:id/badges" element={<EventBadgesPage />} />
               <Route path="/documents/generation" element={<DocumentsGenerationPage />} />
               <Route path="/documents/generation/:eventId" element={<DocumentsGenerationDetailPage />} />
             </Route>
@@ -84,6 +98,7 @@ export default function App() {
               <Route path="/predictions" element={<PredictionsPage />} />
             </Route>
 
+            <Route path="/documents/edition/:kind/:id" element={<DocumentEditorPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/utilisateurs" element={<UtilisateursRoutePage />} />
 
@@ -94,6 +109,7 @@ export default function App() {
             <Route element={<ProtectedRoute requireAnyRole={["administrateur", "validateur"]} />}>
               <Route path="/workflow/validation" element={<WorkflowValidationPage />} />
               <Route path="/workflow/validation/:jobId" element={<WorkflowValidationDetailPage />} />
+              <Route path="/workflow/validation/:jobId/envoyer" element={<WorkflowDeliveryComposePage />} />
             </Route>
             <Route path="/profil" element={<UserProfiles />} />
 
@@ -101,11 +117,11 @@ export default function App() {
               <Route path="/admin/utilisateurs" element={<UtilisateursListPage />} />
               <Route path="/admin/utilisateurs/nouveau" element={<UtilisateurCreatePage />} />
               <Route path="/admin/utilisateurs/:id" element={<UtilisateurDetailPage />} />
-              <Route path="/admin/referentiels" element={<ReferentielsAdminPage />} />
               <Route path="/admin/referentiels/types-paquets" element={<PackageCatalogAdminPage />} />
+              <Route path="/admin/referentiels/types-paquets/categories/nouveau" element={<PackageCategoryCreatePage />} />
+              <Route path="/admin/referentiels/types-paquets/types/nouveau" element={<PackageTypeFormPage />} />
+              <Route path="/admin/referentiels/types-paquets/types/:code/modifier" element={<PackageTypeFormPage />} />
               <Route path="/admin/audit" element={<AuditPage />} />
-              <Route path="/admin/stockage" element={<ParametresStockagePage />} />
-              <Route path="/admin/guidehub" element={<ParametresGuideHubPage />} />
             </Route>
           </Route>
         </Route>

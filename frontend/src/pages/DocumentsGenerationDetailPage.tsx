@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeft } from "lucide-react";
 import HelpTipAlert from "../components/common/HelpTipAlert";
 import { useAuth } from "../context/AuthContext";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
-import ComponentCard from "../components/common/ComponentCard";
+import Card from "../components/adminlte/Card";
 import PageMeta from "../components/common/PageMeta";
 import SpinnerLoader from "../components/common/SpinnerLoader";
 import TipAnimatedLogo from "../components/brand/TipAnimatedLogo";
 import Label from "../components/form/Label";
-import Button from "../components/ui/button/Button";
 import Badge from "../components/ui/badge/Badge";
 import { fetchEvent, updateEvent } from "../api/events";
 import { fetchPackageBundles, fetchTemplates } from "../api/catalog";
@@ -238,7 +236,8 @@ export default function DocumentsGenerationDetailPage() {
   }, [loadHistory]);
 
   const loadFileReviews = useCallback(async () => {
-    const remarksJob = getRemarksJob(history);
+    // Fichiers listés dès la génération (édition en ligne), pas seulement après soumission.
+    const remarksJob = getLatestCompletedJob(history);
     if (!remarksJob || remarksJob.status !== "completed") {
       setFileReviews([]);
       setCentralRemark(null);
@@ -531,14 +530,23 @@ export default function DocumentsGenerationDetailPage() {
 
   if (!selectedEventId || !selectedEvent) {
     return (
-      <div className="py-16 text-center">
-        <p className="text-sm text-gray-500">{t("events.notFound")}</p>
-        <Link to="/documents/generation" className="mt-4 inline-block text-sm text-brand-500 hover:underline">
+      <div className="py-5 text-center">
+        <p className="text-muted">{t("events.notFound")}</p>
+        <Link to="/documents/generation" className="btn btn-default mt-3">
           {t("documents.backToGenerationList")}
         </Link>
       </div>
     );
   }
+
+  const generateDisabled =
+    isGenerating ||
+    themeInferenceLoading ||
+    generationLocked ||
+    !canGenerate ||
+    !selectedEvent ||
+    !selectedIsGeneratable ||
+    (showThemePanel && needsTheme);
 
   return (
     <>
@@ -554,331 +562,303 @@ export default function DocumentsGenerationDetailPage() {
         ]}
       />
 
-      <div className="mb-6">
-        <Link to="/documents/generation">
-          <Button size="sm" variant="outline" startIcon={<ArrowLeft className="size-4" />}>
-            {t("documents.backToGenerationList")}
-          </Button>
+      <div className="mb-3">
+        <Link to="/documents/generation" className="btn btn-sm btn-default">
+          <i className="fas fa-arrow-left mr-1" />
+          {t("documents.backToGenerationList")}
         </Link>
       </div>
 
-      <ComponentCard className="mb-6" desc={t("ux.safeModeDesc")}>
+      <Card>
+        <p className="text-muted">{t("ux.safeModeDesc")}</p>
         <GenerationProcessGuide
           hasEvent
           eventReady={Boolean(selectedIsGeneratable && !needsEventData)}
           hasCompletedJob={Boolean(getLatestCompletedJob(history))}
           workflowStatus={latestPackageWorkflow}
         />
-      </ComponentCard>
+      </Card>
 
-      <div className="space-y-6">
-        <ComponentCard title={t("documents.launchGeneration")} desc={t("documents.launchGenerationDesc")}>
-          <div className="space-y-6">
-            <div className="rounded-xl border border-gray-100 p-4 dark:border-gray-800">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-medium text-gray-800 dark:text-white/90">{selectedEvent.title}</p>
-                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                      {selectedEvent.project_number} ·{" "}
-                      {[selectedEvent.city, selectedEvent.country].filter(Boolean).join(", ")}
-                    </p>
-                    <p className="mt-1 text-sm font-medium text-brand-600 dark:text-brand-400">
-                      {formatEventDateRange(selectedEvent)}
-                    </p>
-                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                      {effectiveTheme ? themeLabel(effectiveTheme) : t("documents.themeRequired")}
-                    </p>
-                  </div>
-                  <Badge color={statusColor(selectedEvent.status)} size="sm">
-                    {statusLabel(selectedEvent.status, t)}
-                  </Badge>
-                </div>
-                {!selectedIsGeneratable && (
-                  <p className="mt-3 text-sm text-warning-600 dark:text-warning-400">
-                    {t("documents.notEligible")}
-                  </p>
-                )}
-
-                {inferredPackage && (
-                  <div className="mt-4 rounded-lg border border-brand-100 bg-brand-50/30 p-3 dark:border-brand-500/20 dark:bg-brand-500/5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                        {t("events.inferredPackage")} : {packageTypeLabel(inferredPackage.package_type, t)} ({inferredPackage.package_type})
-                      </p>
-                      <Badge color={inferredPackage.classifier === "nvidia" ? "primary" : "light"} size="sm">
-                        {classifierLabel(inferredPackage.classifier)}
-                      </Badge>
-                      {inferredPackage.confidence != null && inferredPackage.classifier === "nvidia" && (
-                        <span className="text-xs text-gray-500">
-                          {Math.round(inferredPackage.confidence * 100)}%
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      {inferredPackage.activity_label} ·{" "}
-                      {inferredPackage.expected_package_days}{" "}
-                      {inferredPackage.expected_package_days > 1 ? t("documents.days") : t("documents.day")}
-                      {inferredPackage.expected_package_days !== inferredPackage.duration_days && (
-                        <span>
-                          {" "}
-                          ({t("documents.eventCalendarDays")}: {inferredPackage.duration_days})
-                        </span>
-                      )}
-                      {eventPackageBundle ? ` · v${eventPackageBundle.version}` : ""}
-                    </p>
-                    <Link
-                      to={`/documents/templates?type=${inferredPackage.package_type}`}
-                      className="mt-2 inline-block text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
-                    >
-                      {t("documents.viewEventPackage")}
-                    </Link>
-                  </div>
-                )}
-
-                {packagePreviewLoading ? (
-                  <p className="mt-3 text-sm text-gray-500">{t("documents.loadingEventPackage")}</p>
-                ) : eventPackageFiles.length > 0 ? (
-                  <div className="mt-4 rounded-xl border border-gray-100 dark:border-gray-800">
-                    <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-800">
-                      <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                        {t("documents.eventPackageFiles")} ({eventPackageFiles.length})
-                      </p>
-                    </div>
-                    <DocumentFileManagerTable
-                      rows={eventPackageFiles.map((file) => ({
-                        id: file.id,
-                        name: templateDisplayName(file),
-                        filePath: file.file_path,
-                        subtitle: documentRoleLabel(file.document_type, t),
-                        category: documentRoleLabel(file.document_type, t),
-                        modifiedAt: file.created_at,
-                      }))}
-                    />
-                  </div>
-                ) : inferredPackage ? (
-                  <p className="mt-3 text-sm text-warning-600 dark:text-warning-400">
-                    {t("documents.noEventPackageFiles")}
-                  </p>
-                ) : null}
-              </div>
-
-
-            {hasCompletedPackage(history) && latestPackageWorkflow ? (
-              <HelpTipAlert
-                variant={
-                  generationLocked
-                    ? "success"
-                    : workflowRejected
-                      ? "error"
-                      : workflowInReview
-                        ? "warning"
-                        : "info"
-                }
-                title={
-                  generationLocked
-                    ? t("documents.packageApprovedTitle")
-                    : workflowRejected
-                      ? t("documents.packageRejectedTitle")
-                      : workflowInReview
-                        ? t("documents.packageInReviewTitle")
-                        : t("documents.existingPackageTitle")
-                }
-                message={
-                  generationLocked
-                    ? t("documents.packageApprovedDesc")
-                    : workflowRejected
-                      ? t("documents.packageRejectedDesc")
-                      : workflowInReview
-                        ? t("documents.packageInReviewDesc")
-                        : workflowStatusLabel(latestPackageWorkflow, t)
-                }
-              />
-            ) : null}
-
-            {showThemePanel && !themeInferenceLoading && (
-              <HelpTipAlert
-                variant="warning"
-                title={t("documents.themeRequiredTitle")}
-                message={t("documents.themeRequiredDesc")}
-              />
+      <Card
+        title={t("documents.launchGeneration")}
+        footer={
+          <>
+            {activeJob?.status === "completed" && activeJob.zip_available === false && (
+              <span className="small text-muted mr-3">{t("documents.zipExpired")}</span>
             )}
-
-            {showThemePanel && themeInferenceLoading ? (
-              <div
-                className="flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400"
-                role="status"
-                aria-live="polite"
-                aria-busy="true"
-              >
-                <TipAnimatedLogo size="xs" iconOnly animate className="shrink-0" />
-                <span>{t("documents.loadingThemeSuggestion")}</span>
-              </div>
-            ) : showThemePanel ? (
-              <>
-                <p className="text-sm text-gray-600 dark:text-gray-300">
-                  {t("events.suggestThemePick")}
-                  {inferredPackage?.classifier === "nvidia" && (
-                    <span className="ml-1 text-xs text-brand-500">
-                      ({t("documents.classifierNvidia")})
-                    </span>
-                  )}
-                </p>
-                {packageCandidates.length > 0 ? (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {packageCandidates.map((candidate) => (
-                      <Button
-                        key={candidate.package_type}
-                        size="sm"
-                        variant={candidate.suggested ? "primary" : "outline"}
-                        disabled={isSubmitting}
-                        onClick={() => void applyPackageCandidate(candidate)}
-                      >
-                        {packageTypeLabel(candidate.package_type, t)}
-                        {candidate.suggested ? ` (${t("events.suggestedPackage")})` : ""}
-                      </Button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="mt-4 max-w-md">
-                    <Label>{t("events.theme")}</Label>
-                    <Select
-                      placeholder={t("events.chooseTheme")}
-                      options={isFacultyEvent ? [] : themeSelectOptions}
-                      value={themeDraft}
-                      onChange={(value) => setThemeDraft(value as PreparationTheme | "")}
-                    />
-                    <div className="mt-4 flex flex-wrap gap-3">
-                      <Button
-                        size="sm"
-                        disabled={isSubmitting || (!isFacultyEvent && !isPreparationTheme(themeDraft))}
-                        onClick={() => void handleSaveThemeOnly()}
-                      >
-                        {isSubmitting ? t("common.saving") : t("documents.saveTheme")}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : null}
-
-            {activeJob && (
-              <div className="space-y-3">
-                <div className="rounded-xl border border-brand-100 bg-brand-50/50 p-4 dark:border-brand-500/20 dark:bg-brand-500/10">
-                  <p className="text-sm font-medium text-gray-800 dark:text-white/90">{t("documents.jobRunning")}</p>
-                  <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-                    <span className="mr-2 inline-block">
-                      <Badge color={jobStatusColor(activeJob.status)} size="sm">
-                        {jobStatusLabel(activeJob.status, t)}
-                      </Badge>
-                    </span>
-                    {activeJob.error_message ?? ""}
-                  </p>
-                </div>
-                <GenerationLogPanel
-                  logs={activeJob.logs ?? []}
-                  maxHeightClass={isGenerating ? "max-h-72" : "max-h-48"}
-                />
-              </div>
+            {selectedEvent && (
+              <Link to={`/evenements/${selectedEvent.id}/modifier`} className="btn btn-default mr-2">
+                {t("documents.editEvent")}
+              </Link>
             )}
+            {activeJob?.status === "completed" && activeJob.zip_available !== false && (
+              <button type="button" className="btn btn-primary mr-2" onClick={() => void handleDownload(activeJob)}>
+                <i className="fas fa-download mr-1" />
+                {t("documents.downloadZip")}
+              </button>
+            )}
+            <button type="button" className="btn btn-success" disabled={generateDisabled} onClick={() => void handleGenerate()}>
+              {isGenerating
+                ? t("documents.generating")
+                : needsTheme
+                  ? t("documents.saveThemeAndGenerate")
+                  : t("documents.generateZip")}
+            </button>
+          </>
+        }
+      >
+        <p className="text-muted">{t("documents.launchGenerationDesc")}</p>
 
-            <div className="flex flex-wrap gap-3 border-t border-gray-100 pt-6 dark:border-gray-800">
-              <Button
-                size="sm"
-                disabled={
-                  isGenerating ||
-                  themeInferenceLoading ||
-                  generationLocked ||
-                  !canGenerate ||
-                  !selectedEvent ||
-                  !selectedIsGeneratable ||
-                  (showThemePanel && needsTheme)
-                }
-                onClick={() => void handleGenerate()}
-              >
-                {isGenerating
-                  ? t("documents.generating")
-                  : needsTheme
-                    ? t("documents.saveThemeAndGenerate")
-                    : t("documents.generateZip")}
-              </Button>
-              {activeJob?.status === "completed" && activeJob.zip_available !== false && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void handleDownload(activeJob)}
-                >
-                  {t("documents.downloadZip")}
-                </Button>
-              )}
-              {activeJob?.status === "completed" && activeJob.zip_available === false && (
-                <span className="text-xs text-gray-500 dark:text-gray-400">
-                  {t("documents.zipExpired")}
-                </span>
-              )}
-              {selectedEvent && (
-                <Link to={`/evenements/${selectedEvent.id}/modifier`}>
-                  <Button size="sm" variant="outline">
-                    {t("documents.editEvent")}
-                  </Button>
-                </Link>
-              )}
+        <div className="border p-3 mb-3">
+          <div className="d-flex flex-wrap align-items-center justify-content-between" style={{ gap: 12 }}>
+            <div>
+              <p className="font-weight-bold mb-1">{selectedEvent.title}</p>
+              <p className="text-muted mb-1">
+                {selectedEvent.project_number} ·{" "}
+                {[selectedEvent.city, selectedEvent.country].filter(Boolean).join(", ")}
+              </p>
+              <p className="font-weight-bold text-primary mb-1">{formatEventDateRange(selectedEvent)}</p>
+              <p className="text-muted mb-0">
+                {effectiveTheme ? themeLabel(effectiveTheme) : t("documents.themeRequired")}
+              </p>
             </div>
-
-            {activeJob?.workflow_status ? (
-              <div className="rounded-xl border border-gray-100 p-4 dark:border-gray-800">
-                <WorkflowStatusStepper status={activeJob.workflow_status} />
-              </div>
-            ) : null}
+            <Badge color={statusColor(selectedEvent.status)} size="sm">
+              {statusLabel(selectedEvent.status, t)}
+            </Badge>
           </div>
-        </ComponentCard>
+          {!selectedIsGeneratable && <p className="text-warning mt-3 mb-0">{t("documents.notEligible")}</p>}
 
-        {hasCompletedPackage(history) ? (
-          <ComponentCard title={t("documents.fileRemarksTitle")} desc={t("documents.fileRemarksDesc")}>
-            {fileReviewsLoading ? (
-              <p className="text-sm text-gray-500">{t("common.loading")}</p>
-            ) : (
-              <PackageFileRemarksPanel
-                files={fileReviews}
-                workflowStatus={latestPackageWorkflow}
-                centralRemark={centralRemark}
-                jobId={workflowJob?.id ?? null}
-                canEdit={canCorrectFiles}
-                onFileCorrected={() => void loadFileReviews()}
-              />
-            )}
-          </ComponentCard>
-        ) : null}
+          {inferredPackage && (
+            <div className="border rounded p-3 mt-3 mb-0" style={{ background: "var(--tip-surface-2)" }}>
+              <div className="d-flex flex-wrap align-items-center" style={{ gap: 8 }}>
+                <strong>
+                  {t("events.inferredPackage")} : {packageTypeLabel(inferredPackage.package_type, t)} ({inferredPackage.package_type})
+                </strong>
+                <Badge color={inferredPackage.classifier === "nvidia" ? "primary" : "light"} size="sm">
+                  {classifierLabel(inferredPackage.classifier)}
+                </Badge>
+                {inferredPackage.confidence != null && inferredPackage.classifier === "nvidia" && (
+                  <small className="text-muted">{Math.round(inferredPackage.confidence * 100)}%</small>
+                )}
+              </div>
+              <p className="small text-muted mt-1 mb-1">
+                {inferredPackage.activity_label} · {inferredPackage.expected_package_days}{" "}
+                {inferredPackage.expected_package_days > 1 ? t("documents.days") : t("documents.day")}
+                {inferredPackage.expected_package_days !== inferredPackage.duration_days && (
+                  <span>
+                    {" "}
+                    ({t("documents.eventCalendarDays")}: {inferredPackage.duration_days})
+                  </span>
+                )}
+                {eventPackageBundle ? ` · v${eventPackageBundle.version}` : ""}
+              </p>
+              <Link to={`/documents/templates?type=${inferredPackage.package_type}`} className="small font-weight-bold">
+                {t("documents.viewEventPackage")}
+              </Link>
+            </div>
+          )}
 
-        {workflowJob && canSubmitForReview ? (
-          <ComponentCard title={t("workflow.submitForReview")} desc={t("workflow.selectReviewer")}>
-            <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-              <div className="min-w-[220px] flex-1">
-                <Label>{t("workflow.assignReviewer")}</Label>
-                <Select
-                  options={[
-                    { value: "", label: t("workflow.selectReviewerPlaceholder") },
-                    ...reviewerOptions,
-                  ]}
-                  value={submitReviewerId}
-                  onChange={setSubmitReviewerId}
+          {packagePreviewLoading ? (
+            <p className="text-muted mt-3 mb-0">{t("documents.loadingEventPackage")}</p>
+          ) : eventPackageFiles.length > 0 ? (
+            <div className="card card-outline mt-3 mb-0">
+              <div className="card-header py-2">
+                <h3 className="card-title">
+                  {t("documents.eventPackageFiles")} ({eventPackageFiles.length})
+                </h3>
+              </div>
+              <div className="card-body p-0">
+                <DocumentFileManagerTable
+                  rows={eventPackageFiles.map((file) => ({
+                    id: file.id,
+                    name: templateDisplayName(file),
+                    filePath: file.file_path,
+                    subtitle: documentRoleLabel(file.document_type, t),
+                    category: documentRoleLabel(file.document_type, t),
+                    modifiedAt: file.created_at,
+                  }))}
                 />
               </div>
-              <Button size="sm" onClick={() => void handleSubmit(workflowJob)}>
-                {t("workflow.submitForReview")}
-              </Button>
             </div>
-          </ComponentCard>
+          ) : inferredPackage ? (
+            <p className="text-warning mt-3 mb-0">{t("documents.noEventPackageFiles")}</p>
+          ) : null}
+        </div>
+
+        {hasCompletedPackage(history) && latestPackageWorkflow ? (
+          <div className="mb-3">
+            <HelpTipAlert
+              variant={
+                generationLocked
+                  ? "success"
+                  : workflowRejected
+                    ? "error"
+                    : workflowInReview
+                      ? "warning"
+                      : "info"
+              }
+              title={
+                generationLocked
+                  ? t("documents.packageApprovedTitle")
+                  : workflowRejected
+                    ? t("documents.packageRejectedTitle")
+                    : workflowInReview
+                      ? t("documents.packageInReviewTitle")
+                      : t("documents.existingPackageTitle")
+              }
+              message={
+                generationLocked
+                  ? t("documents.packageApprovedDesc")
+                  : workflowRejected
+                    ? t("documents.packageRejectedDesc")
+                    : workflowInReview
+                      ? t("documents.packageInReviewDesc")
+                      : workflowStatusLabel(latestPackageWorkflow, t)
+              }
+            />
+          </div>
         ) : null}
 
-        <ComponentCard title={t("documents.history")} desc={t("documents.historyDesc")}>
-          <GenerationHistoryPanel
-            jobs={history}
-            loading={historyLoading}
-            eventId={selectedEventId}
-            onDownload={(job) => void handleDownload(job)}
-          />
-        </ComponentCard>
-      </div>
+        {showThemePanel && !themeInferenceLoading && (
+          <div className="mb-3">
+            <HelpTipAlert
+              variant="warning"
+              title={t("documents.themeRequiredTitle")}
+              message={t("documents.themeRequiredDesc")}
+            />
+          </div>
+        )}
+
+        {showThemePanel && themeInferenceLoading ? (
+          <div
+            className="d-flex align-items-center text-muted mb-3"
+            style={{ gap: 12 }}
+            role="status"
+            aria-live="polite"
+            aria-busy="true"
+          >
+            <TipAnimatedLogo size="xs" iconOnly animate className="flex-shrink-0" />
+            <span>{t("documents.loadingThemeSuggestion")}</span>
+          </div>
+        ) : showThemePanel ? (
+          <div className="mb-3">
+            <p className="mb-2">
+              {t("events.suggestThemePick")}
+              {inferredPackage?.classifier === "nvidia" && (
+                <small className="ml-1 text-info">({t("documents.classifierNvidia")})</small>
+              )}
+            </p>
+            {packageCandidates.length > 0 ? (
+              <div className="d-flex flex-wrap" style={{ gap: 8 }}>
+                {packageCandidates.map((candidate) => (
+                  <button
+                    type="button"
+                    key={candidate.package_type}
+                    className={`btn btn-sm ${candidate.suggested ? "btn-primary" : "btn-default"}`}
+                    disabled={isSubmitting}
+                    onClick={() => void applyPackageCandidate(candidate)}
+                  >
+                    {packageTypeLabel(candidate.package_type, t)}
+                    {candidate.suggested ? ` (${t("events.suggestedPackage")})` : ""}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div style={{ maxWidth: 448 }}>
+                <Label>{t("events.theme")}</Label>
+                <Select
+                  placeholder={t("events.chooseTheme")}
+                  options={isFacultyEvent ? [] : themeSelectOptions}
+                  value={themeDraft}
+                  onChange={(value) => setThemeDraft(value as PreparationTheme | "")}
+                />
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-success"
+                    disabled={isSubmitting || (!isFacultyEvent && !isPreparationTheme(themeDraft))}
+                    onClick={() => void handleSaveThemeOnly()}
+                  >
+                    {isSubmitting ? t("common.saving") : t("documents.saveTheme")}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        {activeJob && (
+          <div className="mb-3">
+            <div className="border rounded p-3" style={{ background: "var(--tip-surface-2)" }}>
+              <strong>{t("documents.jobRunning")}</strong>
+              <p className="mt-1 mb-0">
+                <span className="d-inline-block mr-2">
+                  <Badge color={jobStatusColor(activeJob.status)} size="sm">
+                    {jobStatusLabel(activeJob.status, t)}
+                  </Badge>
+                </span>
+                {activeJob.error_message ?? ""}
+              </p>
+            </div>
+            <GenerationLogPanel logs={activeJob.logs ?? []} maxHeight={isGenerating ? 288 : 192} />
+          </div>
+        )}
+
+        {activeJob?.workflow_status ? (
+          <div className="border p-3">
+            <WorkflowStatusStepper status={activeJob.workflow_status} />
+          </div>
+        ) : null}
+      </Card>
+
+      {hasCompletedPackage(history) ? (
+        <Card title={t("documents.fileRemarksTitle")} className="mb-4">
+          <p className="text-muted">{t("documents.fileRemarksDesc")}</p>
+          {fileReviewsLoading ? (
+            <p className="text-muted mb-0">{t("common.loading")}</p>
+          ) : (
+            <PackageFileRemarksPanel
+              files={fileReviews}
+              workflowStatus={latestPackageWorkflow}
+              centralRemark={centralRemark}
+              jobId={workflowJob?.id ?? null}
+              canEdit={canCorrectFiles}
+              onFileCorrected={() => void loadFileReviews()}
+            />
+          )}
+        </Card>
+      ) : null}
+
+      {workflowJob && canSubmitForReview ? (
+        <Card
+          title={t("workflow.submitForReview")}
+          footer={
+            <button type="button" className="btn btn-success" onClick={() => void handleSubmit(workflowJob)}>
+              {t("workflow.submitForReview")}
+            </button>
+          }
+        >
+          <p className="text-muted">{t("workflow.selectReviewer")}</p>
+          <div style={{ maxWidth: 420 }}>
+            <Label>{t("workflow.assignReviewer")}</Label>
+            <Select
+              options={[{ value: "", label: t("workflow.selectReviewerPlaceholder") }, ...reviewerOptions]}
+              value={submitReviewerId}
+              onChange={setSubmitReviewerId}
+            />
+          </div>
+        </Card>
+      ) : null}
+
+      <Card title={t("documents.history")} color="default">
+        <p className="text-muted">{t("documents.historyDesc")}</p>
+        <GenerationHistoryPanel
+          jobs={history}
+          loading={historyLoading}
+          eventId={selectedEventId}
+          onDownload={(job) => void handleDownload(job)}
+        />
+      </Card>
     </>
   );
 }

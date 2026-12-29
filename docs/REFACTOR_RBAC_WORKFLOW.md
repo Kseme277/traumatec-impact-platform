@@ -47,6 +47,7 @@ Chaque transition enregistre : **date/heure**, **acteur** (nom), **commentaire**
 - [x] Proxy Vite `/api/v1/workflow`, `/api/v1/notifications`
 - [x] Sidebar filtrée par rôle (`navByRole.ts`, `buildNavItems.tsx`)
 - [x] Routes protégées par rôle (`App.tsx`, `ProtectedRoute`)
+- [x] Route `/participants/statistiques` (support + admin, `ROUTE_ROLE_ACCESS`) et API `GET /api/v1/participants/analytics[/options|/list|/export]` (`require_support_or_admin`)
 
 ### Phase 2 — Événements enrichis (en cours)
 
@@ -64,7 +65,7 @@ Chaque transition enregistre : **date/heure**, **acteur** (nom), **commentaire**
 
 ### Phase 3 — Contrôle & validateur (à faire)
 
-- [ ] Prévisualisation ONLYOFFICE **view** par fichier du paquet (workflow)
+- [ ] Téléchargement par fichier du paquet (workflow)
 - [ ] Lien téléchargement paquet dans mailto validateur
 - [ ] i18n statuts workflow (`workflow.status.*`)
 
@@ -156,6 +157,6 @@ Vérifier les rôles cumulés sur le compte (`identity.user_roles`). La sidebar 
 ## Prochaines priorités recommandées
 
 1. Référentiel responsables nationaux + select dans le formulaire
-2. ONLYOFFICE view dans pages workflow
+2. Téléchargement par fichier dans les pages workflow
 3. UI admin référentiels (enseignants, contacts nationaux)
 4. Tests manuels avec 4 comptes de test (un par rôle)

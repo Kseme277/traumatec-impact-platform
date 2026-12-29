@@ -3,7 +3,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from prometheus_fastapi_instrumentator import Instrumentator
 
 from tip_common.config import BaseServiceSettings
 
@@ -47,12 +46,5 @@ def create_service_app(
     @app.get("/health", tags=["health"])
     async def health_check() -> dict[str, str]:
         return {"status": "ok", "service": settings.service_name}
-
-    Instrumentator(
-        should_group_status_codes=True,
-        should_ignore_untemplated=True,
-        should_instrument_requests_inprogress=True,
-        excluded_handlers=["/metrics"],
-    ).instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
     return app

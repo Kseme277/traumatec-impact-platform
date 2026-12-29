@@ -3,27 +3,24 @@ import type { GenerationLogEntry } from "./types";
 import { useTranslation } from "../../i18n/useTranslation";
 
 function levelClass(level: string): string {
-  if (level === "error") {
-    return "text-error-600 dark:text-error-400";
-  }
-  if (level === "warn" || level === "warning") {
-    return "text-warning-600 dark:text-warning-400";
-  }
-  return "text-gray-600 dark:text-gray-300";
+  if (level === "error") return "text-danger";
+  if (level === "warn" || level === "warning") return "text-warning";
+  return "text-secondary";
 }
 
 interface GenerationLogPanelProps {
   logs: GenerationLogEntry[];
   title?: string;
   emptyMessage?: string;
-  maxHeightClass?: string;
+  /** Hauteur maximale de la zone défilante, en pixels. */
+  maxHeight?: number;
 }
 
 export default function GenerationLogPanel({
   logs,
   title,
   emptyMessage,
-  maxHeightClass = "max-h-64",
+  maxHeight = 256,
 }: GenerationLogPanelProps) {
   const { t, localeTag } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -36,27 +33,20 @@ export default function GenerationLogPanel({
   }, [logs]);
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-gray-50/80 dark:border-gray-700 dark:bg-gray-900/40">
-      <div className="border-b border-gray-200 px-3 py-2 dark:border-gray-700">
-        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+    <div className="card card-outline mb-0" style={{ borderTopWidth: 1 }}>
+      <div className="card-header py-2">
+        <h3 className="card-title small font-weight-bold text-uppercase text-muted">
           {title ?? t("documents.generationLogs")}
-        </p>
+        </h3>
       </div>
-      <div
-        ref={scrollRef}
-        className={`overflow-y-auto px-3 py-2 font-mono text-xs leading-relaxed ${maxHeightClass}`}
-      >
+      <div ref={scrollRef} className="card-body py-2 text-monospace small bg-light" style={{ overflowY: "auto", maxHeight }}>
         {logs.length === 0 ? (
-          <p className="text-gray-400 dark:text-gray-500">
-            {emptyMessage ?? t("documents.noGenerationLogs")}
-          </p>
+          <p className="text-muted mb-0">{emptyMessage ?? t("documents.noGenerationLogs")}</p>
         ) : (
-          <ul className="space-y-1">
+          <ul className="list-unstyled mb-0">
             {logs.map((entry, index) => (
-              <li key={`${entry.at}-${index}`} className="flex flex-wrap gap-x-2">
-                <span className="shrink-0 text-gray-400 dark:text-gray-500">
-                  {new Date(entry.at).toLocaleTimeString(localeTag)}
-                </span>
+              <li key={`${entry.at}-${index}`} className="d-flex flex-wrap">
+                <span className="text-muted mr-2 flex-shrink-0">{new Date(entry.at).toLocaleTimeString(localeTag)}</span>
                 <span className={levelClass(entry.level)}>{entry.message}</span>
               </li>
             ))}

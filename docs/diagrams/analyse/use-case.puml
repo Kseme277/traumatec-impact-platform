@@ -37,6 +37,7 @@ actor "Support administratif" as SA
 actor "Contrôleur de procédure" as CP
 actor "Validateur" as VAL
 actor "Administrateur" as ADM
+actor "Participant / visiteur" as PUB
 
 USER <|-- SA
 USER <|-- CP
@@ -46,7 +47,6 @@ USER <|-- ADM
 rectangle "Traumatec Impact Platform (TIP)" {
   usecase "S'authentifier" as UC00
   usecase "Consulter le tableau de bord" as UC01
-  usecase "Accéder à GuideHub" as UC16
   usecase "Gérer la fiche événement" as UC02
   usecase "Importer le plan annuel" as UC03
   usecase "Télécharger le modèle Excel" as UC03a
@@ -62,7 +62,16 @@ rectangle "Traumatec Impact Platform (TIP)" {
   usecase "Gérer catégories et types de paquet" as UC13
   usecase "Gérer les utilisateurs" as UC11
   usecase "Inviter un utilisateur" as UC11a
-  usecase "Gérer les référentiels" as UC14
+  usecase "S'inscrire via le lien de l'événement" as UC15
+  usecase "Vérifier un certificat (code / QR)" as UC16
+  usecase "Gérer les participants (import, export, doublons)" as UC17
+  usecase "Imprimer les badges QR" as UC18
+  usecase "Pointer la présence par jour" as UC19
+  usecase "Gérer le Kanban de tâches" as UC20
+  usecase "Gérer programme et présentations" as UC21
+  usecase "Générer les certificats (QR + code)" as UC22
+  usecase "Consulter statistiques et assistant" as UC23
+  usecase "Réinitialiser son mot de passe" as UC24
   usecase "Consulter l'audit" as UC12
 }
 
@@ -73,6 +82,17 @@ SA --> UC02
 SA --> UC04
 SA --> UC05
 SA --> UC07
+SA --> UC17
+SA --> UC18
+SA --> UC19
+SA --> UC20
+SA --> UC21
+SA --> UC22
+SA --> UC23
+
+PUB --> UC15
+PUB --> UC16
+USER --> UC24
 
 CP --> UC08
 
@@ -83,8 +103,6 @@ ADM --> UC10
 ADM --> UC11
 ADM --> UC12
 ADM --> UC13
-ADM --> UC14
-ADM --> UC16
 
 note right of UC00
   Tous les cas métier
@@ -92,7 +110,6 @@ note right of UC00
 end note
 
 UC01 ..> UC00 : <<include>>
-UC16 ..> UC01 : <<extend>>
 UC03 ..> UC02 : <<extend>>
 UC03a ..> UC03 : <<extend>>
 UC03a ..> UC04 : <<extend>>
@@ -104,5 +121,13 @@ UC07 ..> UC05 : <<extend>>
 UC08 ..> UC07 : <<extend>>
 UC09 ..> UC08 : <<extend>>
 UC11a ..> UC11 : <<extend>>
+UC17 ..> UC02 : <<extend>>
+UC15 ..> UC17 : <<extend>>
+UC18 ..> UC17 : <<include>>
+UC19 ..> UC18 : <<extend>>
+UC21 ..> UC02 : <<extend>>
+UC22 ..> UC17 : <<include>>
+UC05 ..> UC21 : <<include>>
+UC24 ..> UC00 : <<extend>>
 
 @enduml

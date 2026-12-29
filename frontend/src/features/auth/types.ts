@@ -19,6 +19,10 @@ export interface Utilisateur {
   nom: string;
   prenom: string;
   phone?: string | null;
+  job_title?: string | null;
+  organisation?: string | null;
+  has_password?: boolean;
+  has_google?: boolean;
   role: RoleUtilisateur;
   roles: RoleUtilisateur[];
   est_actif: boolean;
@@ -48,6 +52,10 @@ export interface UtilisateurCreatePayload {
 export interface UtilisateurUpdatePayload {
   nom: string;
   prenom: string;
+  username?: string | null;
+  phone?: string | null;
+  job_title?: string | null;
+  organisation?: string | null;
 }
 
 export interface ToggleStatusResponse {

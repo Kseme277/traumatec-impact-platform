@@ -34,7 +34,7 @@ interface TableCellProps {
 
 // Table Component
 const Table: React.FC<TableProps> = ({ children, className }) => {
-  return <table className={className ?? "min-w-full"}>{children}</table>;
+  return <table className={className ?? "table table-hover table-sm"}>{children}</table>;
 };
 
 // TableHeader Component
@@ -50,7 +50,12 @@ const TableBody: React.FC<TableBodyProps> = ({ children, className }) => {
 // TableRow Component
 const TableRow: React.FC<TableRowProps> = ({ children, className, onClick }) => {
   return (
-    <tr className={className} onClick={onClick} role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined}>
+    <tr
+      className={`${onClick ? "cursor-pointer " : ""}${className ?? ""}`.trim() || undefined}
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+    >
       {children}
     </tr>
   );
@@ -63,7 +68,7 @@ const TableCell: React.FC<TableCellProps> = ({
   className,
 }) => {
   const CellTag = isHeader ? "th" : "td";
-  return <CellTag className={` ${className}`}>{children}</CellTag>;
+  return <CellTag className={className}>{children}</CellTag>;
 };
 
 export { Table, TableHeader, TableBody, TableRow, TableCell };

@@ -1,9 +1,8 @@
 import { useAuth } from "../../context/AuthContext";
-import { Loader2, Send, Sparkles } from "lucide-react";
 import ChatTypingDots from "./ChatTypingDots";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { assistantChat } from "../../api/assistant";
+import { assistantChat, type AssistantData } from "../../api/assistant";
 import { SEARCH_ENTRIES } from "../../config/searchIndex";
 import { useCommandAssistant } from "../../context/CommandAssistantContext";
 import { useTutorial } from "../../context/TutorialContext";
@@ -35,6 +34,7 @@ interface AssistantMessage {
   id: string;
   role: MessageRole;
   text: string;
+  data?: AssistantData | null;
   tone?: "default" | "success" | "error" | "pending";
   typing?: boolean;
 }
@@ -65,7 +65,7 @@ export default function CommandAssistant() {
   const { isOpen, close, open, consumeSeedMessage } = useCommandAssistant();
   const { startTutorial } = useTutorial();
   const { getToken } = useAuth();
-  const { isAdmin } = useTipAuth();
+  const { isAdmin, hasRole } = useTipAuth();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -81,12 +81,12 @@ export default function CommandAssistant() {
     setMessages((prev) => [...prev, { ...message, id: nextId() }]);
   }, []);
 
-  const updateLastAssistant = useCallback((text: string, tone: AssistantMessage["tone"] = "default") => {
+  const updateLastAssistant = useCallback((text: string, tone: AssistantMessage["tone"] = "default", data?: AssistantData | null) => {
     setMessages((prev) => {
       const copy = [...prev];
       for (let i = copy.length - 1; i >= 0; i -= 1) {
         if (copy[i].role === "assistant" && copy[i].tone === "pending") {
-          copy[i] = { ...copy[i], text, tone, typing: false };
+          copy[i] = { ...copy[i], text, tone, typing: false, data };
           return copy;
         }
       }
@@ -259,7 +259,7 @@ export default function CommandAssistant() {
           .filter((message) => message.tone !== "pending")
           .map((message) => ({ role: message.role, content: message.text }));
         const response = await assistantChat(token, text, history);
-        updateLastAssistant(response.reply, "default");
+        updateLastAssistant(response.reply, "default", response.data);
       } catch {
         updateLastAssistant(t("assistant.aiError"), "error");
       }
@@ -312,7 +312,11 @@ export default function CommandAssistant() {
         }
 
         if (intent.type === "navigate") {
-          const target = resolveNavigatePath(intent.label, SEARCH_ENTRIES, isAdmin);
+          const target = resolveNavigatePath(
+            intent.label,
+            SEARCH_ENTRIES.filter((e) => isAdmin || !e.roles?.length || e.roles.some((r) => hasRole(r))),
+            isAdmin,
+          );
           if (!target) {
             appendMessage({
               role: "assistant",
@@ -404,6 +408,7 @@ export default function CommandAssistant() {
       getToken,
       input,
       isAdmin,
+      hasRole,
       isRunning,
       messages,
       navigate,
@@ -455,153 +460,126 @@ export default function CommandAssistant() {
   if (!isOpen) return null;
 
   return (
+    <>
+    <div className="tip-assistant-backdrop" onClick={close} aria-hidden="true" />
     <div
-      className="fixed inset-0 z-99999 flex items-end justify-center bg-gray-900/50 px-4 pb-6 pt-24 backdrop-blur-[2px] sm:items-start sm:pt-20"
-      onClick={close}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("assistant.dialogLabel")}
+      className="card card-primary card-outline tip-assistant-panel"
     >
-      <div
-        role="dialog"
-        onClick={(e) => e.stopPropagation()}
-        aria-modal="true"
-        aria-label={t("assistant.dialogLabel")}
-        className="flex h-[min(640px,calc(100vh-6rem))] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xl dark:border-gray-800 dark:bg-gray-900"
-      >
-        <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-brand-50 text-brand-500 dark:bg-brand-500/10">
-            <Sparkles className="size-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-semibold text-gray-800 dark:text-white/90">{t("assistant.title")}</h2>
-            <p className="truncate text-xs text-gray-500 dark:text-gray-400">{t("assistant.subtitle")}</p>
-          </div>
-          <button
-            type="button"
-            onClick={close}
-            className="rounded-lg px-2 py-1 text-xs text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5"
-          >
-            {t("common.cancel")}
-          </button>
+      <div className="card-header d-flex align-items-center">
+        <i className="fas fa-magic mr-2 text-info" />
+        <div className="flex-grow-1" style={{ minWidth: 0 }}>
+          <h3 className="card-title float-none mb-0 h6 font-weight-bold">{t("assistant.title")}</h3>
+          <small className="text-muted d-block text-truncate">{t("assistant.subtitle")}</small>
         </div>
+        <button type="button" className="close ml-2" aria-label={t("common.cancel")} title={t("common.cancel")} onClick={close}>
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
 
-        <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4">
-          {messages.map((message) => (
-            <div
-              key={message.id}
-              className={`flex gap-2 ${message.role === "user" ? "justify-end" : "justify-start"}`}
-            >
-              {message.role === "assistant" && (
-                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-500 dark:bg-brand-500/10">
-                  <Sparkles className="size-4" />
-                </span>
-              )}
-              <div
-                className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${
-                  message.role === "user"
-                    ? "bg-brand-500 text-white"
-                    : message.tone === "error"
-                      ? "bg-error-50 text-error-700 dark:bg-error-500/10 dark:text-error-300"
-                      : message.tone === "success"
-                        ? "bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-300"
-                        : message.tone === "pending"
-                          ? "bg-gray-100 text-gray-700 dark:bg-white/5 dark:text-gray-300"
-                          : "bg-gray-50 text-gray-700 dark:bg-white/[0.03] dark:text-gray-300"
-                }`}
-              >
+      <div ref={scrollRef} className="card-body">
+        {messages.map((message) => {
+          const bubbleClass =
+            message.role === "user"
+              ? "bg-info text-white"
+              : message.tone === "error"
+                ? "alert-danger"
+                : message.tone === "success"
+                  ? "alert-success"
+                  : "bg-light";
+          return (
+            <div key={message.id} className={`d-flex mb-2 ${message.role === "user" ? "justify-content-end" : "justify-content-start"}`}>
+              {message.role === "assistant" && <i className="fas fa-magic text-info mr-2 mt-2" />}
+              <div className={`rounded px-3 py-2 ${bubbleClass}`} style={{ maxWidth: "85%" }}>
                 {message.tone === "pending" && message.typing ? (
                   <ChatTypingDots />
                 ) : (
                   <>
-                    {message.tone === "pending" && (
-                      <Loader2 className="mr-2 inline size-4 animate-spin align-[-2px]" />
-                    )}
+                    {message.tone === "pending" && <i className="fas fa-spinner fa-spin mr-2" />}
                     {message.role === "assistant" && message.tone !== "pending" ? (
-                      <AssistantMessageBody text={message.text} />
+                      <AssistantMessageBody text={message.text} data={message.data} />
                     ) : (
-                      <span className="whitespace-pre-wrap">{message.text}</span>
+                      <span style={{ whiteSpace: "pre-wrap" }}>{message.text}</span>
                     )}
                   </>
                 )}
               </div>
             </div>
-          ))}
+          );
+        })}
 
-          {pendingChoice && (
-            <div className="space-y-2 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{t("assistant.chooseOne")}</p>
-              {pendingChoice.items.map((item) => (
-                <button
-                  key={pendingChoice.kind === "event" ? (item as Evenement).id : (item as Utilisateur).id}
-                  type="button"
-                  onClick={() => void handlePick(item)}
-                  className="flex w-full flex-col rounded-xl px-3 py-2 text-left transition hover:bg-brand-50 dark:hover:bg-brand-500/10"
-                >
-                  <span className="text-sm font-medium text-gray-800 dark:text-white/90">
-                    {pendingChoice.kind === "event"
-                      ? (item as Evenement).title
-                      : `${(item as Utilisateur).prenom} ${(item as Utilisateur).nom}`}
-                  </span>
-                  <span className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                    {pendingChoice.kind === "event"
-                      ? `${(item as Evenement).project_number} · ${(item as Evenement).city ?? ""}`
-                      : (item as Utilisateur).email}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="border-t border-gray-100 px-4 py-3 dark:border-gray-800">
-          <p className="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">
-            {t("assistant.examplesLabel")}
-          </p>
-          <div className="flex max-h-28 flex-wrap gap-2 overflow-y-auto">
-            {suggestions.map((suggestion) => (
+        {pendingChoice && (
+          <div className="list-group mt-2">
+            <span className="list-group-item small font-weight-bold text-muted">{t("assistant.chooseOne")}</span>
+            {pendingChoice.items.map((item) => (
               <button
-                key={suggestion}
+                key={pendingChoice.kind === "event" ? (item as Evenement).id : (item as Utilisateur).id}
                 type="button"
-                onClick={() => void handleSubmit(suggestion)}
-                disabled={isRunning}
-                className="rounded-full border border-gray-200 px-3 py-1 text-xs text-gray-600 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-600 disabled:opacity-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-brand-500/10"
+                onClick={() => void handlePick(item)}
+                className="list-group-item list-group-item-action"
               >
-                {suggestion}
+                <strong className="d-block">
+                  {pendingChoice.kind === "event"
+                    ? (item as Evenement).title
+                    : `${(item as Utilisateur).prenom} ${(item as Utilisateur).nom}`}
+                </strong>
+                <small className="text-muted">
+                  {pendingChoice.kind === "event"
+                    ? `${(item as Evenement).project_number} · ${(item as Evenement).city ?? ""}`
+                    : (item as Utilisateur).email}
+                </small>
               </button>
             ))}
           </div>
-        </div>
+        )}
+      </div>
 
-        <div className="border-t border-gray-100 p-4 dark:border-gray-800">
-          <div className="flex items-end gap-2">
-            <textarea
-              ref={inputRef}
-              rows={2}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void handleSubmit();
-                }
-              }}
-              placeholder={t("assistant.placeholder")}
-              disabled={isRunning}
-              className="min-h-[44px] flex-1 resize-none rounded-xl border border-gray-200 bg-transparent px-4 py-2.5 text-sm text-gray-800 outline-none focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-950 dark:text-white/90"
-            />
+      <div className="card-footer">
+        <p className="small font-weight-bold text-muted mb-1">{t("assistant.examplesLabel")}</p>
+        <div className="mb-2" style={{ maxHeight: 84, overflowY: "auto" }}>
+          {suggestions.map((suggestion) => (
             <button
+              key={suggestion}
               type="button"
-              onClick={() => void handleSubmit()}
-              disabled={isRunning || !input.trim()}
-              className="inline-flex size-11 items-center justify-center rounded-xl bg-brand-500 text-white transition hover:bg-brand-600 disabled:opacity-50"
+              onClick={() => void handleSubmit(suggestion)}
+              disabled={isRunning}
+              className="btn btn-xs btn-outline-secondary mr-1 mb-1"
             >
-              {isRunning ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+              {suggestion}
+            </button>
+          ))}
+        </div>
+        <div className="input-group">
+          <textarea
+            ref={inputRef}
+            rows={2}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void handleSubmit();
+              }
+            }}
+            placeholder={t("assistant.placeholder")}
+            disabled={isRunning}
+            className="form-control"
+            style={{ resize: "none" }}
+          />
+          <div className="input-group-append">
+            <button type="button" className="btn btn-tip" onClick={() => void handleSubmit()} disabled={isRunning || !input.trim()}>
+              <i className={isRunning ? "fas fa-spinner fa-spin" : "fas fa-paper-plane"} />
             </button>
           </div>
-          <div className="mt-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-            <span>{t("assistant.hint")}</span>
-            <span>{shortcutLabel}</span>
-          </div>
+        </div>
+        <div className="d-flex justify-content-between small text-muted mt-1">
+          <span>{t("assistant.hint")}</span>
+          <span>{shortcutLabel}</span>
         </div>
       </div>
     </div>
+    </>
   );
 }

@@ -16,6 +16,16 @@ _COUNTRY_FR: dict[str, str] = {
     "cote d'ivoire": "Côte d'Ivoire",
     "cameroon": "Cameroun",
     "cameroun": "Cameroun",
+    "chad": "Tchad",
+    "benin": "Bénin",
+    "central african republic": "République centrafricaine",
+    "guinea": "Guinée",
+    "ethiopia": "Éthiopie",
+    "mauritania": "Mauritanie",
+    "gambia": "Gambie",
+    "burkina faso": "Burkina Faso",
+    "tanzania": "Tanzanie",
+    "zimbabwe": "Zimbabwe",
 }
 
 _THEME_PATTERNS: list[tuple[re.Pattern[str], str]] = [

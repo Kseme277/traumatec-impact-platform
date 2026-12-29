@@ -1,83 +1,63 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-type SidebarContextType = {
-  isExpanded: boolean;
+interface SidebarContextValue {
+  /** Menu réduit en icônes (bureau). */
+  isCollapsed: boolean;
+  /** Menu ouvert en surimpression (mobile). */
   isMobileOpen: boolean;
-  isHovered: boolean;
-  activeItem: string | null;
-  openSubmenu: string | null;
   toggleSidebar: () => void;
-  toggleMobileSidebar: () => void;
-  setIsHovered: (isHovered: boolean) => void;
-  setActiveItem: (item: string | null) => void;
-  toggleSubmenu: (item: string) => void;
-};
+  closeMobile: () => void;
+}
 
-const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
+const SidebarContext = createContext<SidebarContextValue | undefined>(undefined);
 
-export const useSidebar = () => {
-  const context = useContext(SidebarContext);
-  if (!context) {
-    throw new Error("useSidebar must be used within a SidebarProvider");
-  }
-  return context;
-};
+const DESKTOP_MIN_WIDTH = 992;
 
-export const SidebarProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const [isExpanded, setIsExpanded] = useState(true);
+export function SidebarProvider({ children }: { children: ReactNode }) {
+  const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-  const [activeItem, setActiveItem] = useState<string | null>(null);
-  const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
+
+  const [isDesktop, setIsDesktop] = useState(() => window.innerWidth >= DESKTOP_MIN_WIDTH);
 
   useEffect(() => {
-    const handleResize = () => {
-      const mobile = window.innerWidth < 768;
-      setIsMobile(mobile);
-      if (!mobile) {
-        setIsMobileOpen(false);
-      }
+    const onResize = () => {
+      const desktop = window.innerWidth >= DESKTOP_MIN_WIDTH;
+      setIsDesktop(desktop);
+      if (desktop) setIsMobileOpen(false);
     };
-
-    handleResize();
-    window.addEventListener("resize", handleResize);
-
-    return () => {
-      window.removeEventListener("resize", handleResize);
-    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const toggleSidebar = () => {
-    setIsExpanded((prev) => !prev);
-  };
+  // AdminLTE pilote la mise en page par des classes sur <body> :
+  // « sidebar-collapse » = icônes seules (bureau uniquement), « sidebar-open » = surimpression (mobile).
+  useEffect(() => {
+    document.body.classList.toggle("sidebar-collapse", isDesktop && isCollapsed);
+    document.body.classList.toggle("sidebar-open", !isDesktop && isMobileOpen);
+    return () => {
+      document.body.classList.remove("sidebar-collapse", "sidebar-open");
+    };
+  }, [isCollapsed, isMobileOpen, isDesktop]);
 
-  const toggleMobileSidebar = () => {
-    setIsMobileOpen((prev) => !prev);
-  };
+  const toggleSidebar = useCallback(() => {
+    if (window.innerWidth >= DESKTOP_MIN_WIDTH) {
+      setIsCollapsed((prev) => !prev);
+    } else {
+      setIsMobileOpen((prev) => !prev);
+    }
+  }, []);
 
-  const toggleSubmenu = (item: string) => {
-    setOpenSubmenu((prev) => (prev === item ? null : item));
-  };
+  const closeMobile = useCallback(() => setIsMobileOpen(false), []);
 
-  return (
-    <SidebarContext.Provider
-      value={{
-        isExpanded: isMobile ? false : isExpanded,
-        isMobileOpen,
-        isHovered,
-        activeItem,
-        openSubmenu,
-        toggleSidebar,
-        toggleMobileSidebar,
-        setIsHovered,
-        setActiveItem,
-        toggleSubmenu,
-      }}
-    >
-      {children}
-    </SidebarContext.Provider>
+  const value = useMemo(
+    () => ({ isCollapsed, isMobileOpen, toggleSidebar, closeMobile }),
+    [isCollapsed, isMobileOpen, toggleSidebar, closeMobile],
   );
-};
+  return <SidebarContext.Provider value={value}>{children}</SidebarContext.Provider>;
+}
+
+export function useSidebar(): SidebarContextValue {
+  const ctx = useContext(SidebarContext);
+  if (!ctx) throw new Error("useSidebar doit être utilisé dans SidebarProvider");
+  return ctx;
+}

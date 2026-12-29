@@ -63,29 +63,3 @@ async def replace_template_file(
     await db.commit()
     await db.refresh(template)
     return template
-
-
-async def replace_template_bytes(
-    db: AsyncSession,
-    settings: Settings,
-    template: PackageTemplate,
-    data: bytes,
-    *,
-    ext: str,
-    content_type: str,
-) -> PackageTemplate:
-    """Remplace le fichier stocké (callback ONLYOFFICE)."""
-    if not data:
-        raise ValueError("Fichier vide")
-
-    storage = get_object_storage(settings)
-    storage.upload_bytes(template.file_path, data, content_type=content_type)
-
-    meta = dict(template.placeholders or {})
-    meta["file_format"] = ext.lstrip(".")
-    meta["source_file"] = meta.get("source_file") or f"{template.code}{ext}"
-    template.placeholders = meta
-    template.version += 1
-    await db.commit()
-    await db.refresh(template)
-    return template

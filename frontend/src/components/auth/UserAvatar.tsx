@@ -2,15 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useTipAuth } from "../../context/TipAuthContext";
 
 type UserAvatarProps = {
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   className?: string;
 };
 
-const sizeClasses = {
-  sm: "h-10 w-10 text-sm",
-  md: "h-12 w-12 text-sm",
-  lg: "h-16 w-16 text-xl",
-};
+const sizePx = { sm: 32, md: 40, lg: 64, xl: 112 };
 
 function buildInitials(prenom: string, nom: string, email: string): string {
   const first = prenom.trim();
@@ -38,10 +34,12 @@ export default function UserAvatar({ size = "sm", className = "" }: UserAvatarPr
   }, [imageUrl]);
 
   const showImage = Boolean(imageUrl) && !imageFailed;
+  const px = sizePx[size];
 
   return (
     <span
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-500/10 font-semibold text-brand-600 dark:text-brand-400 ${sizeClasses[size]} ${className}`}
+      className={`d-inline-flex align-items-center justify-content-center rounded-circle overflow-hidden font-weight-bold bg-info text-white flex-shrink-0 ${className}`}
+      style={{ width: px, height: px, fontSize: px * 0.4 }}
       aria-hidden={showImage ? "true" : undefined}
     >
       {showImage ? (
@@ -49,7 +47,8 @@ export default function UserAvatar({ size = "sm", className = "" }: UserAvatarPr
           src={imageUrl!}
           alt=""
           referrerPolicy="no-referrer"
-          className="h-full w-full object-cover"
+          className="w-100 h-100"
+          style={{ objectFit: "cover" }}
           onError={() => setImageFailed(true)}
         />
       ) : (

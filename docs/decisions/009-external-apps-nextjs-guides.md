@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded / abandonné (2026-12) — GuideHub héberge lui-même la documentation ; TIP n'a plus de pont ni d'intégration (il ne subsiste qu'un lien externe optionnel `VITE_DOCS_URL`).
 
 ## Date
 
@@ -14,7 +14,7 @@ L'écosystème Traumatec comprend plusieurs produits. **TIP** (ce dépôt) couvr
 
 Le cahier des charges prévoit :
 - Un lien contextuel TIP → Guides (évolution ultérieure)
-- SSO commun via **Firebase Auth** (sans ré-authentification)
+- SSO commun via Firebase Auth (option historique, abandonnée) (sans ré-authentification)
 - Guides **hors périmètre** du code TIP
 
 Il faut distinguer deux modes d'extension :

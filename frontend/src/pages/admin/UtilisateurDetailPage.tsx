@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import AdminBreadcrumb from "../../components/common/AdminBreadcrumb";
 import PageMeta from "../../components/common/PageMeta";
-import Button from "../../components/ui/button/Button";
 import UtilisateurDetailCard from "../../features/admin/users/UtilisateurDetailCard";
 import { useAdminUsers } from "../../features/admin/users/useAdminUsers";
 import type { Utilisateur } from "../../features/auth/types";
@@ -65,17 +64,15 @@ export default function UtilisateurDetailPage() {
   };
 
   if (isLoading) {
-    return <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">{t("common.loading")}</p>;
+    return <p className="py-5 text-center text-muted">{t("common.loading")}</p>;
   }
 
   if (!user) {
     return (
-      <div className="space-y-4 py-8 text-center">
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t("users.notFound")}</p>
-        <Link to="/admin/utilisateurs">
-          <Button variant="outline" size="sm">
-            {t("common.backToList")}
-          </Button>
+      <div className="py-5 text-center">
+        <p className="text-muted">{t("users.notFound")}</p>
+        <Link to="/admin/utilisateurs" className="btn btn-default btn-sm">
+          {t("common.backToList")}
         </Link>
       </div>
     );

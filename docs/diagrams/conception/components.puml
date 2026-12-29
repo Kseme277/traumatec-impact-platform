@@ -7,15 +7,13 @@ skinparam ranksep 45
 
 cloud "Services externes" as EXT {
   [Google Identity] as GOOGLE
-  [GuideHub] as GH
+  [SMTP / Gmail] as SMTP
   [Mistral API] as MISTRAL
-  GOOGLE -[hidden]right- GH
-  GH -[hidden]right- MISTRAL
 }
 
 rectangle "Traumatec Impact Platform" as TIP {
 
-  [Frontend React] as FE
+  [Frontend React\n(AdminLTE 3.2)] as FE
   [Nginx] as NGX
 
   together {
@@ -33,7 +31,6 @@ rectangle "Traumatec Impact Platform" as TIP {
   [tip-common] as TC
   [docgen-worker] as WORKER
   [docgen-gc] as GC
-  [ONLYOFFICE] as OO
 
   together {
     database "base de données" as PG
@@ -56,8 +53,6 @@ NGX --> EV
 NGX --> CA
 NGX --> DG
 NGX --> AN
-NGX --> OO
-NGX ..> GH
 
 ID --> TC
 EV --> TC
@@ -78,6 +73,7 @@ DG --> MINIO
 GC --> MINIO
 
 ID --> GOOGLE
+ID ..> SMTP
 EV ..> MISTRAL
 CA ..> MISTRAL
 

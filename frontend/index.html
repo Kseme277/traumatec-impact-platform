@@ -7,13 +7,21 @@
       name="description"
       content="Processing Support Platform — plateforme de gestion des événements et dossiers documentaires."
     />
-    <meta name="theme-color" content="#465FFF" />
+    <meta name="theme-color" content="#487a91" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/adminlte/plugins/fontawesome-free/css/all.min.css" />
+    <link rel="stylesheet" href="/adminlte/css/adminlte.min.css" />
     <title>Processing Support Platform</title>
   </head>
-  <body class="dark:bg-gray-900">
-    <div id="root"></div>
+  <body class="hold-transition sidebar-mini layout-fixed">
+    <div id="root"><div id="tip-boot" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;font-family:system-ui,sans-serif">
+      <style>@keyframes tipb{to{transform:rotate(360deg)}}@media(prefers-color-scheme:dark){#tip-boot{background:#1f262b!important}}</style>
+      <div style="width:100px;height:100px;border-radius:50%;background:#487a91;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(72,122,145,.35);margin-bottom:40px"><img src="/images/logo/tip-logo.svg" alt="TIP" style="width:62%;height:62%;filter:brightness(0) invert(1)" /></div>
+      <div style="width:44px;height:44px;border-radius:50%;border:3px solid transparent;border-top-color:#487a91;border-left-color:#487a91;animation:tipb .9s linear infinite;margin-bottom:24px"></div>
+      <div style="width:250px;height:6px;border-radius:3px;background:#e9ecef;overflow:hidden"><div style="width:0%;height:100%;background:#487a91"></div></div>
+      <small style="margin-top:12px;font-weight:700;color:#487a91">0%</small>
+    </div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

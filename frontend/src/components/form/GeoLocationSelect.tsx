@@ -93,8 +93,8 @@ export default function GeoLocationSelect({
   const useCityInput = Boolean(countryCode && !citiesLoading && cities.length === 0);
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <div>
+    <div className="row">
+      <div className="col-sm-4 form-group">
         <Label>{t("events.country")}</Label>
         <Select
           options={[{ value: "", label: "—" }, ...countries]}
@@ -107,7 +107,7 @@ export default function GeoLocationSelect({
           disabled={disabled}
         />
       </div>
-      <div>
+      <div className="col-sm-4 form-group">
         <Label>{t("events.region")}</Label>
         <Select
           options={regionOptions}
@@ -115,11 +115,11 @@ export default function GeoLocationSelect({
           onChange={(value) => onChange({ country, region: value, city })}
           disabled={disabled}
         />
-        <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">
+        <p className="form-text text-muted small mb-0">
           {t("events.regionHint")}
         </p>
       </div>
-      <div>
+      <div className="col-sm-4 form-group">
         <Label>{t("events.city")}</Label>
         {useCityInput ? (
           <Input

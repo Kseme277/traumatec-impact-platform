@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import ComponentCard from "../../../components/common/ComponentCard";
+import Card from "../../../components/adminlte/Card";
 import Switch from "../../../components/form/switch/Switch";
-import Badge from "../../../components/ui/badge/Badge";
-import Button from "../../../components/ui/button/Button";
 import { useTranslation } from "../../../i18n/useTranslation";
 import type { Utilisateur } from "../../auth/types";
 import { useTipAuth } from "../../../context/TipAuthContext";
+import { UserAvatar } from "./UserProfileCell";
 import InvitationLinkCopy from "./InvitationLinkCopy";
 import UserRolesEditor from "./UserRolesEditor";
 
@@ -24,9 +23,9 @@ interface UtilisateurDetailCardProps {
 
 function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1 border-b border-gray-100 py-4 last:border-0 dark:border-gray-800 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-      <span className="shrink-0 text-theme-sm font-medium text-gray-500 dark:text-gray-400 sm:pt-1">{label}</span>
-      <div className="min-w-0 flex-1 text-theme-sm text-gray-800 dark:text-white/90">{children}</div>
+    <div className="form-group row border-bottom pb-3">
+      <label className="col-sm-3 col-form-label">{label}</label>
+      <div className="col-sm-9 pt-2">{children}</div>
     </div>
   );
 }
@@ -61,34 +60,49 @@ export default function UtilisateurDetailCard({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-      <ComponentCard title={t("users.profile")} desc={t("users.profileDesc")} className="xl:col-span-2">
-        <DetailRow label={t("users.fullName")}>
-          {user.prenom} {user.nom}
-        </DetailRow>
-        <DetailRow label={t("common.email")}>{user.email}</DetailRow>
-        <DetailRow label={t("users.rolesLabel")}>
-          <div className="w-full">
-            <UserRolesEditor
-              user={user}
-              disabled={isSelf}
-              onUpdated={(updated) => onUserUpdated?.(updated)}
-            />
+    <div className="row">
+      <div className="col-xl-8">
+        <Card title={t("users.profile")}>
+          <p className="text-muted">{t("users.profileDesc")}</p>
+          <div className="d-flex align-items-center mb-4">
+            <UserAvatar user={user} size="lg" />
+            <div className="ml-3">
+              <div className="h5 mb-0">{user.prenom} {user.nom}</div>
+              <div className="text-muted">{user.email}</div>
+            </div>
           </div>
-        </DetailRow>
-        <DetailRow label={t("users.createdAt")}>
-          {new Date(user.created_at).toLocaleString(localeTag)}
-        </DetailRow>
-      </ComponentCard>
+          <div className="form-horizontal">
+            <DetailRow label={t("users.fullName")}>
+              {user.prenom} {user.nom}
+            </DetailRow>
+            <DetailRow label={t("users.username")}>{user.username ?? "—"}</DetailRow>
+            <DetailRow label={t("common.email")}>{user.email}</DetailRow>
+            <DetailRow label={t("users.phone")}>{user.phone ?? "—"}</DetailRow>
+            <DetailRow label={t("users.jobTitle")}>{user.job_title ?? "—"}</DetailRow>
+            <DetailRow label={t("users.organisation")}>{user.organisation ?? "—"}</DetailRow>
+            <DetailRow label={t("users.loginMethod")}>
+              {[user.has_google ? t("users.methodGoogle") : null, user.has_password ? t("users.methodPassword") : null]
+                .filter(Boolean)
+                .join(", ") || "—"}
+            </DetailRow>
+            <DetailRow label={t("users.lastAccess")}>
+              {user.last_access ? new Date(user.last_access).toLocaleString(localeTag) : t("users.never")}
+            </DetailRow>
+            <DetailRow label={t("users.rolesLabel")}>
+              <UserRolesEditor user={user} disabled={isSelf} onUpdated={(updated) => onUserUpdated?.(updated)} />
+            </DetailRow>
+            <DetailRow label={t("users.createdAt")}>{new Date(user.created_at).toLocaleString(localeTag)}</DetailRow>
+          </div>
+        </Card>
+      </div>
 
-      <ComponentCard title={t("users.access")} desc={t("users.accessDesc")}>
-        <div className="space-y-6">
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-gray-100 p-4 dark:border-gray-800">
+      <div className="col-xl-4">
+        <Card title={t("users.access")}>
+          <p className="text-muted">{t("users.accessDesc")}</p>
+          <div className="d-flex justify-content-between align-items-center border p-3 mb-3">
             <div>
-              <p className="text-sm font-medium text-gray-800 dark:text-white/90">{t("users.accountActive")}</p>
-              <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">
-                {active ? t("users.canSignIn") : t("users.accessSuspended")}
-              </p>
+              <strong>{t("users.accountActive")}</strong>
+              <div className="small text-muted">{active ? t("users.canSignIn") : t("users.accessSuspended")}</div>
             </div>
             <Switch
               checked={active}
@@ -98,46 +112,33 @@ export default function UtilisateurDetailCard({
             />
           </div>
 
-          {isSelf && (
-            <p className="text-theme-xs text-warning-600 dark:text-orange-400">
-              {t("users.cannotDisableSelf")}
-            </p>
-          )}
+          {isSelf && <p className="small text-warning">{t("users.cannotDisableSelf")}</p>}
 
-          <Badge color={active ? "success" : "light"} size="sm">
-            {active ? t("common.active") : t("common.inactive")}
-          </Badge>
+          <p>
+            <span className={`badge badge-${active ? "success" : "secondary"}`}>
+              {active ? t("common.active") : t("common.inactive")}
+            </span>
+          </p>
 
-          <Button
-            className="w-full"
-            variant="outline"
-            size="sm"
-            disabled={!active || isResending}
-            onClick={() => void onResend(user)}
-          >
+          <button type="button" className="btn btn-default btn-block btn-sm" disabled={!active || isResending} onClick={() => void onResend(user)}>
             {isResending ? t("common.sending") : t("users.resendInvite")}
-          </Button>
+          </button>
 
-          <Button
-            className="w-full"
-            size="sm"
-            disabled={!active || isResending}
-            onClick={() => void onGenerateLink(user)}
-          >
+          <button type="button" className="btn btn-tip btn-block btn-sm" disabled={!active || isResending} onClick={() => void onGenerateLink(user)}>
             {isResending ? t("common.loading") : t("users.getActivationLink")}
-          </Button>
+          </button>
 
           {activationLink ? (
-            <InvitationLinkCopy url={activationLink} hint={activationHint} />
+            <div className="mt-3">
+              <InvitationLinkCopy url={activationLink} hint={activationHint} />
+            </div>
           ) : null}
 
-          <Link to="/admin/utilisateurs">
-            <Button className="w-full" variant="outline" size="sm">
-              {t("common.backToList")}
-            </Button>
+          <Link to="/admin/utilisateurs" className="btn btn-default btn-block btn-sm mt-3">
+            {t("common.backToList")}
           </Link>
-        </div>
-      </ComponentCard>
+        </Card>
+      </div>
     </div>
   );
 }

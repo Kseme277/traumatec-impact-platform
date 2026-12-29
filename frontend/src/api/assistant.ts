@@ -5,7 +5,17 @@ export interface AssistantChatMessage {
   content: string;
 }
 
+export interface AssistantData {
+  title: string;
+  columns: { key: string; label: string }[];
+  rows: Record<string, string | number | null>[];
+  total: number;
+  truncated: boolean;
+  filters: Record<string, string>;
+}
+
 export interface AssistantChatResponse {
+  data?: AssistantData | null;
   reply: string;
   source: "nvidia" | "local" | string;
   model: string | null;

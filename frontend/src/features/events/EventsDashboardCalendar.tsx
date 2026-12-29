@@ -2,11 +2,10 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
-import listPlugin from "@fullcalendar/list";
 import interactionPlugin from "@fullcalendar/interaction";
 import type { DatesSetArg, EventClickArg, EventContentArg } from "@fullcalendar/core";
 import { useTranslation } from "../../i18n/useTranslation";
-import ComponentCard from "../../components/common/ComponentCard";
+import Card from "../../components/adminlte/Card";
 import TableLoader from "../../components/common/TableLoader";
 import type { DashboardEventStats } from "./types";
 import { isEventOpen } from "./projectStatus";
@@ -17,6 +16,7 @@ import {
   getMonthBounds,
   toCalendarMonthEvent,
 } from "./eventDates";
+import "./eventsWidgets.css";
 import EventTypeCalendarLegend from "./EventTypeCalendarLegend";
 
 interface EventsDashboardCalendarProps {
@@ -33,7 +33,7 @@ function renderCalendarEventContent(eventInfo: EventContentArg) {
   const tone = String(eventInfo.event.extendedProps.calendar ?? "Primary");
   const colorClass = `fc-bg-${tone.toLowerCase()}`;
   return (
-    <div className={`event-fc-color flex fc-event-main ${colorClass} rounded-sm`}>
+    <div className={`event-fc-color d-flex fc-event-main ${colorClass} rounded-sm`}>
       <div className="fc-daygrid-event-dot" />
       <div className="fc-event-title">{eventInfo.event.title}</div>
     </div>
@@ -91,52 +91,31 @@ export default function EventsDashboardCalendar({
     end: `${calendarYear + 1}-01-01`,
   };
 
-  const periodLabel = new Date(`${visibleRange.start}T12:00:00`).toLocaleDateString(localeTag, {
-    month: "long",
-    year: "numeric",
-  });
-
   if (isLoading) {
     return (
-      <ComponentCard
-        title={`${t("events.calendar")} ${calendarYear}`}
-        desc={t("events.calendarLoadingDesc")}
-      >
+      <Card title={`${t("events.calendar")} ${calendarYear}`}>
         <TableLoader message={t("events.calendarLoading")} />
-      </ComponentCard>
+      </Card>
     );
   }
 
   return (
-    <ComponentCard
-      title={`${t("events.calendar")} ${calendarYear}`}
-      desc={`${t("events.calendarStartDayHint")} — ${periodLabel} (${periodEvents.length})`}
-    >
-      <EventTypeCalendarLegend className="mb-4" />
+    <Card collapsible title={`${t("events.calendar")} ${calendarYear}`}>
+      <EventTypeCalendarLegend className="mb-3" />
       <div className="custom-calendar events-calendar">
         <FullCalendar
           eventContent={renderCalendarEventContent}
-          plugins={[dayGridPlugin, listPlugin, interactionPlugin]}
+          plugins={[dayGridPlugin, interactionPlugin]}
           initialView="dayGridMonth"
           initialDate={initialDate}
           validRange={yearRange}
           headerToolbar={{
             left: "prev,next today",
             center: "title",
-            right: "dayGridMonth,listMonth",
+            right: "",
           }}
           buttonText={{
             today: t("events.calendarToday"),
-            month: t("events.calendarMonth"),
-            list: t("events.calendarList"),
-          }}
-          views={{
-            listMonth: {
-              type: "list",
-              duration: { months: 1 },
-              buttonText: t("events.calendarList"),
-              noEventsContent: t("events.calendarNoEvents"),
-            },
           }}
           locale={localeTag.startsWith("en") ? "en-gb" : "fr"}
           height="auto"
@@ -149,6 +128,6 @@ export default function EventsDashboardCalendar({
           eventDisplay="block"
         />
       </div>
-    </ComponentCard>
+    </Card>
   );
 }

@@ -14,40 +14,28 @@ interface ProcessGuideStepsProps {
 
 export default function ProcessGuideSteps({ steps, className = "" }: ProcessGuideStepsProps) {
   return (
-    <ol className={`grid gap-3 sm:grid-cols-2 xl:grid-cols-4 ${className}`}>
+    <ol className={`row list-unstyled mb-0 ${className}`.trim()}>
       {steps.map((step, index) => {
         const isDone = step.status === "done";
         const isCurrent = step.status === "current";
+        const color = isDone ? "success" : isCurrent ? "primary" : "secondary";
 
         return (
-          <li
-            key={step.id}
-            className={`rounded-xl border p-4 transition ${
-              isCurrent
-                ? "border-brand-500 bg-brand-50/60 ring-2 ring-brand-500/20 dark:border-brand-500/50 dark:bg-brand-500/10"
-                : isDone
-                  ? "border-success-200 bg-success-50/40 dark:border-success-500/30 dark:bg-success-500/10"
-                  : "border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.02]"
-            }`}
-          >
-            <div className="flex items-start gap-3">
+          <li key={step.id} className="col-sm-6 col-xl-3 mb-3">
+            <div
+              className={`callout callout-${isDone ? "success" : isCurrent ? "info" : ""} h-100 mb-0 d-flex align-items-start`}
+              style={!isDone && !isCurrent ? { borderLeftColor: "#ced4da" } : undefined}
+            >
               <span
-                className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
-                  isDone
-                    ? "bg-success-500 text-white"
-                    : isCurrent
-                      ? "bg-brand-500 text-white"
-                      : "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-                }`}
+                className={`badge badge-${color} badge-pill mr-3 d-inline-flex align-items-center justify-content-center`}
+                style={{ width: 28, height: 28, fontSize: "0.85rem" }}
                 aria-hidden
               >
                 {isDone ? "✓" : index + 1}
               </span>
-              <div className="min-w-0 text-left">
-                <p className="text-sm font-medium text-gray-800 dark:text-white/90">{step.label}</p>
-                {step.hint ? (
-                  <p className="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">{step.hint}</p>
-                ) : null}
+              <div className="text-left" style={{ minWidth: 0 }}>
+                <p className="mb-0 font-weight-bold">{step.label}</p>
+                {step.hint ? <small className="text-muted d-block mt-1">{step.hint}</small> : null}
               </div>
             </div>
           </li>

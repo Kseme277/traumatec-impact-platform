@@ -82,7 +82,7 @@ export function TipAuthProvider({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn, getToken, signOut } = useAuth();
 
   const {
-    data: tipUser,
+    data: fetchedUser,
     error: swrError,
     isLoading: profileLoading,
     mutate,
@@ -96,6 +96,8 @@ export function TipAuthProvider({ children }: { children: ReactNode }) {
       dedupingInterval: 5000,
     },
   );
+
+  const tipUser = fetchedUser;
 
   useEffect(() => {
     if (!(swrError instanceof ApiError) || !isInvalidTokenStatus(swrError.status)) {

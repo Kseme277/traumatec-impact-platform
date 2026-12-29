@@ -143,7 +143,7 @@ def render_invitation_email(
   en tant que <strong>{full_name}</strong>.
 </p>
 <p style="margin:0;color:{C.gray_600};">
-  Cliquez sur le bouton ci-dessous pour activer votre compte avec votre compte Google (l'adresse e-mail doit être celle qui a reçu cette invitation).
+  Cliquez sur le bouton ci-dessous pour activer votre compte : choisissez un mot de passe ou connectez-vous avec Google (avec l'adresse e-mail qui a reçu cette invitation).
 </p>"""
 
     cta_html = f"""\
@@ -177,6 +177,51 @@ def render_invitation_email(
     return _layout(
         settings=settings,
         title="Invitation Processing Support Platform",
+        main_html=main_html,
+        cta_html=cta_html,
+        secondary_html=secondary_html,
+    )
+
+
+def render_password_reset_email(*, settings: Settings, prenom: str, reset_url: str) -> str:
+    safe_prenom = escape(prenom.strip() or "collègue")
+    safe_url = escape(reset_url)
+
+    main_html = f"""\
+<p style="margin:0 0 12px;color:{C.gray_900};">Bonjour {safe_prenom},</p>
+<p style="margin:0;color:{C.gray_600};">
+  Vous avez demandé à réinitialiser votre mot de passe sur <strong>{escape(settings.app_name)}</strong>.
+  Le lien ci-dessous est valable 1 heure et ne peut être utilisé qu'une fois.
+</p>"""
+
+    cta_html = f"""\
+<tr>
+  <td style="padding:35px 30px 11px 30px;font-size:0;background-color:{C.white};border-bottom:1px solid {C.gray_200};">
+    <div style="font-family:Arial,sans-serif;font-size:16px;line-height:22px;color:{C.gray_900};">
+      <p style="margin:0 0 18px;">
+        <a href="{safe_url}" style="background:{C.brand_500};text-decoration:none;padding:14px 32px;color:{C.white};border-radius:8px;display:inline-block;font-weight:bold;">
+          Choisir un nouveau mot de passe
+        </a>
+      </p>
+      <p style="margin:0;font-size:13px;line-height:20px;color:{C.gray_500};">
+        Lien direct : <a href="{safe_url}" style="color:{C.brand_500};word-break:break-all;">{safe_url}</a>
+      </p>
+    </div>
+  </td>
+</tr>"""
+
+    secondary_html = f"""\
+<tr>
+  <td style="padding:24px 30px 30px 30px;background-color:{C.white};">
+    <p style="margin:0;font-size:14px;line-height:20px;color:{C.gray_500};">
+      Si vous n&apos;êtes pas à l&apos;origine de cette demande, ignorez cet e-mail : votre mot de passe reste inchangé.
+    </p>
+  </td>
+</tr>"""
+
+    return _layout(
+        settings=settings,
+        title="Réinitialisation du mot de passe",
         main_html=main_html,
         cta_html=cta_html,
         secondary_html=secondary_html,

@@ -16,6 +16,9 @@ CREATE TABLE identity.utilisateurs (
     id                  SERIAL PRIMARY KEY,
     google_sub          VARCHAR(64) UNIQUE,
     avatar_url          VARCHAR(512),
+    password_hash       VARCHAR(255),
+    reset_token_hash    VARCHAR(64) UNIQUE,
+    reset_expires_at    TIMESTAMPTZ,
     invitation_token_hash VARCHAR(64) UNIQUE,
     invitation_expires_at TIMESTAMPTZ,
     username            VARCHAR(64) UNIQUE,
@@ -23,6 +26,8 @@ CREATE TABLE identity.utilisateurs (
     nom                 VARCHAR(128) NOT NULL,
     prenom              VARCHAR(128) NOT NULL,
     phone               VARCHAR(32),
+    job_title           VARCHAR(128),
+    organisation        VARCHAR(160),
     role                VARCHAR(32) NOT NULL
                         CHECK (role IN ('administrateur', 'preparateur')),
     est_actif           BOOLEAN NOT NULL DEFAULT TRUE,
@@ -184,6 +189,10 @@ CREATE TABLE events.events (
     project_status          VARCHAR(128),
     start_date              DATE,
     end_date                DATE,
+    registration_open       BOOLEAN NOT NULL DEFAULT false,
+    registration_paid       BOOLEAN NOT NULL DEFAULT false,
+    registration_fee        NUMERIC(10, 2),
+    registration_currency   VARCHAR(8) NOT NULL DEFAULT 'XAF',
     status                  VARCHAR(32) NOT NULL DEFAULT 'imported'
                             CHECK (status IN ('imported', 'in_progress', 'ready', 'generated', 'error')),
     metadata_json           JSONB,
@@ -206,11 +215,32 @@ CREATE TABLE events.participants (
     hospital            VARCHAR(255),
     email               VARCHAR(255),
     statut              VARCHAR(128),
-    certificate_role    VARCHAR(32) NOT NULL DEFAULT 'participant',
+    certificate_role    VARCHAR(32) NOT NULL DEFAULT 'participant',  -- participant | enseignant | responsable
     row_number          INTEGER,
     registration_meta   JSONB,
+    phone               VARCHAR(32),
+    email_normalized    VARCHAR(255),
+    phone_normalized    VARCHAR(32),
+    profession          VARCHAR(128),
+    gender              CHAR(1),  -- F | M | X (nullable)
+    photo_key           VARCHAR(512),
+    badge_code          VARCHAR(12),
+    badge_sent_at       TIMESTAMPTZ,  -- dernier envoi du badge par e-mail
+    registration_source VARCHAR(16) NOT NULL DEFAULT 'import',  -- import | manual | self
+    payment_status      VARCHAR(16) NOT NULL DEFAULT 'not_required',  -- not_required | pending | paid
     imported_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE events.attendance (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_id        UUID NOT NULL REFERENCES events.events(id) ON DELETE CASCADE,
+    participant_id  UUID NOT NULL REFERENCES events.participants(id) ON DELETE CASCADE,
+    day             DATE NOT NULL,
+    checked_in_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    checked_in_by   INTEGER REFERENCES identity.utilisateurs(id) ON DELETE SET NULL,
+    method          VARCHAR(16) NOT NULL DEFAULT 'scan' CHECK (method IN ('scan', 'manual', 'auto')),
+    CONSTRAINT uq_events_attendance_participant_day UNIQUE (participant_id, day)
 );
 
 CREATE TABLE events.event_attachments (
@@ -222,10 +252,50 @@ CREATE TABLE events.event_attachments (
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE events.event_tasks (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_id      UUID NOT NULL REFERENCES events.events(id) ON DELETE CASCADE,
+    title         VARCHAR(255) NOT NULL,
+    description   TEXT,
+    status        VARCHAR(16) NOT NULL DEFAULT 'todo' CHECK (status IN ('backlog', 'todo', 'doing', 'done')),
+    position      INTEGER NOT NULL DEFAULT 0,
+    due_date      DATE,
+    assignee_name VARCHAR(160),
+    assignee_user_id INTEGER,   -- utilisateur TIP responsable (identity.utilisateurs.id, sans FK inter-services)
+    priority      VARCHAR(16) NOT NULL DEFAULT 'normal' CHECK (priority IN ('low', 'normal', 'high', 'urgent')),
+    system_key    VARCHAR(64),  -- tâche de base (NULL = personnalisée), unique par événement
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE events.event_presentations (
+    id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_id               UUID NOT NULL REFERENCES events.events(id) ON DELETE CASCADE,
+    day                    DATE NOT NULL,
+    position               INTEGER NOT NULL DEFAULT 0,
+    start_time             TIME,
+    end_time               TIME,
+    title                  VARCHAR(255) NOT NULL,
+    speaker_participant_id UUID REFERENCES events.participants(id) ON DELETE SET NULL,
+    speaker_name           VARCHAR(160),
+    room                   VARCHAR(120),
+    notes                  TEXT,
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE INDEX idx_events_events_status ON events.events(status);
 CREATE INDEX idx_events_events_project_number ON events.events(project_number);
 CREATE INDEX idx_events_participants_event_id ON events.participants(event_id);
 CREATE INDEX idx_events_participants_certificate_role ON events.participants(event_id, certificate_role);
+CREATE UNIQUE INDEX idx_events_participants_badge_code ON events.participants(badge_code) WHERE badge_code IS NOT NULL;
+CREATE UNIQUE INDEX idx_events_participants_event_email_norm ON events.participants(event_id, email_normalized) WHERE email_normalized IS NOT NULL;
+CREATE UNIQUE INDEX idx_events_participants_event_phone_norm ON events.participants(event_id, phone_normalized) WHERE phone_normalized IS NOT NULL;
+CREATE INDEX idx_events_participants_email_norm ON events.participants(email_normalized) WHERE email_normalized IS NOT NULL;
+CREATE INDEX idx_events_attendance_event_day ON events.attendance(event_id, day);
+CREATE INDEX idx_events_event_tasks_event ON events.event_tasks(event_id, status, position);
+CREATE UNIQUE INDEX uq_events_event_tasks_system_key ON events.event_tasks(event_id, system_key) WHERE system_key IS NOT NULL;
+CREATE INDEX idx_events_event_presentations_event ON events.event_presentations(event_id, day, position);
 
 -- ---------------------------------------------------------------------------
 -- docgen-service
@@ -267,3 +337,15 @@ CREATE TABLE docgen.certificate_generations (
 
 CREATE INDEX idx_docgen_certificate_generations_event_id
     ON docgen.certificate_generations(event_id, created_at DESC);
+
+-- QR de vérification des certificats (vérification publique par code)
+CREATE TABLE IF NOT EXISTS docgen.issued_certificates (
+    code            VARCHAR(16) PRIMARY KEY,
+    generation_id   UUID NOT NULL REFERENCES docgen.certificate_generations(id) ON DELETE CASCADE,
+    event_id        UUID NOT NULL REFERENCES events.events(id) ON DELETE CASCADE,
+    full_name       VARCHAR(255) NOT NULL,
+    role            VARCHAR(32) NOT NULL DEFAULT 'participant',
+    revoked_at      TIMESTAMPTZ,
+    issued_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_docgen_issued_certificates_generation ON docgen.issued_certificates(generation_id);

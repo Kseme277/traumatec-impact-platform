@@ -1,0 +1,20 @@
+.tip-prog-day { margin-bottom: 1.5rem; }
+.tip-prog-day-head { display: flex; justify-content: space-between; align-items: center; padding: .5rem .75rem; background: var(--tip-surface-2); border: 1px solid var(--tip-border); border-left: 3px solid var(--tip-card-accent); border-radius: .25rem; color: var(--tip-text); font-weight: 600; margin-bottom: .6rem; }
+.tip-prog-count { font-size: .75rem; font-weight: 600; color: var(--tip-text-muted); background: var(--tip-surface); border: 1px solid var(--tip-border); border-radius: 10rem; padding: 0 .5rem; }
+.tip-prog-item { display: flex; align-items: flex-start; gap: .75rem; background: var(--tip-surface); color: var(--tip-text); border: 1px solid var(--tip-border); border-radius: .25rem; padding: .6rem .75rem; margin-bottom: .5rem; cursor: grab; }
+.tip-prog-item.is-dragging { opacity: .45; }
+.tip-prog-item.is-over { outline: 2px dashed var(--tip-card-accent); outline-offset: -3px; }
+.tip-prog-rank { flex: 0 0 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--tip-surface-2); border: 1px solid var(--tip-border); color: var(--tip-text-muted); font-size: .78rem; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.tip-prog-time { flex: 0 0 7.5rem; font-variant-numeric: tabular-nums; color: var(--tip-text-muted); font-size: .88rem; padding-top: .1rem; }
+.tip-prog-main { flex: 1 1 auto; min-width: 0; }
+.tip-prog-title { font-weight: 500; word-break: break-word; }
+.tip-prog-meta { font-size: .8rem; color: var(--tip-text-muted); margin-top: .15rem; display: flex; flex-wrap: wrap; gap: .1rem .9rem; }
+.tip-prog-actions { flex: 0 0 auto; white-space: nowrap; }
+.tip-prog-actions button { background: none; border: 0; color: var(--tip-text-muted); padding: 0 .3rem; cursor: pointer; }
+.tip-prog-actions button:hover:not(:disabled) { color: var(--tip-link); }
+.tip-prog-actions button:disabled { opacity: .3; cursor: default; }
+.tip-prog-form { background: var(--tip-surface); border: 1px solid var(--tip-border); border-radius: .25rem; padding: .75rem; margin-bottom: .5rem; }
+.tip-prog-form .form-row > div { margin-bottom: .5rem; }
+.tip-prog-add { width: 100%; text-align: left; background: none; border: 1px dashed var(--tip-border); color: var(--tip-text-muted); border-radius: .25rem; padding: .4rem .6rem; }
+.tip-prog-add:hover { color: var(--tip-link); border-color: var(--tip-link); }
+@media (max-width: 575px) { .tip-prog-item { flex-wrap: wrap; } .tip-prog-time { flex-basis: 100%; } }

@@ -11,7 +11,7 @@
 ```mermaid
 flowchart TB
     subgraph client [Navigateur]
-        FE[React 19 Frontend]
+        FE[React 19 Frontend — AdminLTE 3.2]
     end
 
     subgraph gateway [API Gateway]
@@ -34,7 +34,6 @@ flowchart TB
         PG[(PostgreSQL 16)]
         REDIS[(Redis 7)]
         MINIO[(MinIO)]
-        OO[ONLYOFFICE]
     end
 
     GOOGLE[Google Identity]
@@ -42,7 +41,6 @@ flowchart TB
     FE --> NGINX
     NGINX -->|/api/v1/*| ID & EV & CA & DG & AN
     NGINX -->|/*| FE
-    NGINX --> OO
     FE -->|id_token| GOOGLE
     ID -->|vérifie id_token| GOOGLE
     ID & EV & CA & DG --> PG
@@ -59,26 +57,27 @@ flowchart TB
 
 ## Écosystème Traumatec
 
-**Guides procédures (GuideHub)** = application **Next.js séparée** (`guidehub.hopto.org`). Intégration avec TIP via **pont ticket Redis / handoff** — pas via un microservice Python embarqué.
+**Guides procédures (GuideHub)** = application **Next.js séparée**, **sans aucune intégration avec TIP** (pont d'authentification, proxy Nginx `/gh/` et port 3101 supprimés). TIP peut seulement afficher un lien externe « Documentation » (`VITE_DOCS_URL`, masqué si vide).
+
+## Services retirés
+
+Clerk (remplacé par Google + identifiant/mot de passe), OnlyOffice (édition en ligne retirée ; alternative à choisir, **Collabora** en piste principale), GuideHub (autonome), monitoring Prometheus / Grafana / cAdvisor, pages Référentiels et Stockage du frontend. Stockage consultable via la console MinIO. Un démarrage léger est fourni (`docker-compose.lite.yml`, sans `analytics` ni `nginx`).
 
 ```mermaid
 flowchart LR
     TIP[TIP React + FastAPI] --> GOOGLE[Google Identity]
-    TIP -.->|handoff ticket| GUIDES[GuideHub Next.js]
 ```
 
-> **Point d'attention :** GuideHub utilise encore sa propre authentification ; il doit migrer vers Google ou accepter le jeton de session TIP (voir [EVOLUTIONS_V3.md §2.5](EVOLUTIONS_V3.md)). Non réalisé à ce jour.
-
-Détails : [ecosystem.md](ecosystem.md) · [ADR-009](decisions/009-external-apps-nextjs-guides.md) · [ADR-011](decisions/011-google-auth-session-jwt.md)
+Détails : [ecosystem.md](ecosystem.md) · [ADR-009](decisions/009-external-apps-nextjs-guides.md) (abandonné) · [ADR-011](decisions/011-google-auth-session-jwt.md)
 
 ## Isolation des données (schémas PostgreSQL)
 
 | Schéma | Service | Tables principales |
 |--------|---------|-------------------|
-| `identity` | identity | utilisateurs, user_roles, audit_logs, notifications |
-| `events` | events | annual_imports, events, participants, teachers, national_contacts |
-| `catalog` | catalog | package_templates, package_bundles, package_activity_categories, certificate_* |
-| `docgen` | docgen | generation_jobs, package_workflow_steps, package_file_reviews |
+| `identity` | identity | utilisateurs, user_roles, audit_logs, audit_export_*, notifications |
+| `events` | events | annual_imports, events, participants (badge_code, anti-doublons), attendance, event_tasks, event_presentations, event_attachments, teachers, national_contacts |
+| `catalog` | catalog | package_templates, package_bundles, package_activity_categories, package_type_definitions, event_profiles, certificate_template_sets/steps |
+| `docgen` | docgen | generation_jobs, package_workflow_steps, package_file_reviews, certificate_generations, issued_certificates (QR + code unique) |
 
 Les clés étrangères cross-schéma restent valides dans une instance PostgreSQL unique (ADR-008).
 
@@ -86,10 +85,10 @@ Les clés étrangères cross-schéma restent valides dans une instance PostgreSQ
 
 | Préfixe URL | Service |
 |-------------|---------|
-| `/api/v1/auth`, `/users`, `/audit`, `/guides`, `/notifications` | identity |
-| `/api/v1/events`, `/imports`, `/participants`, `/teachers`, `/assistant` | events |
+| `/api/v1/auth` (login, google, forgot/reset-password, accept-invitation), `/users`, `/audit`, `/notifications` | identity |
+| `/api/v1/events` (dont `/participants`, `/attendance`, `/badges`, `/tasks`, `/presentations`), `/participants` (stats, parcours, photo), `/public` (inscription), `/imports`, `/teachers`, `/national-contacts`, `/assistant` | events |
 | `/api/v1/templates`, `/certificate-sets`, `/packages`, `/profiles` | catalog |
-| `/api/v1/generations`, `/workflow`, `/certificates` | docgen |
+| `/api/v1/generations` (dont `/events/{id}/programme`), `/workflow`, `/certificates` (dont `/verify/{code}`, public), `/preview/pdf` (aperçu fidèle docx -> PDF via LibreOffice headless, présent dans l'image docgen) | docgen |
 | `/api/v1/analytics` | analytics |
 
 Le frontend n'appelle **jamais** les ports 8001–8005 en production : tout passe par Nginx.
@@ -122,7 +121,7 @@ sequenceDiagram
     DG->>Q: enqueue run_docgen_job
     DG-->>U: job_id
     Q->>W: run_docgen_job
-    W->>W: pipeline 2 étapes certificats + ZIP
+    W->>W: pipeline 2 étapes certificats + programme .docx + ZIP
     U->>GW: GET /generations/{id}/download
     GW->>DG: forward
 ```
@@ -145,6 +144,6 @@ Voir [REFACTOR_RBAC_WORKFLOW.md](REFACTOR_RBAC_WORKFLOW.md) et [CAHIER_DE_CONCEP
 | Besoin | Approche |
 |--------|----------|
 | Nouvelle brique **backend TIP** (Python) | `services/_template/` → [services/README.md](../services/README.md) |
-| Nouveau **produit Traumatec** (ex. Guides) | **Autre dépôt**, stack libre (Next.js) → [ecosystem.md](ecosystem.md) |
+| Nouveau **produit Traumatec** (ex. un autre produit) | **Autre dépôt**, stack libre (Next.js) → [ecosystem.md](ecosystem.md) |
 
 Ne pas greffer Next.js dans le `docker-compose.yml` TIP.

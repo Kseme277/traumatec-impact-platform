@@ -326,6 +326,29 @@ def render_package_document(
         logger.warning("Format %s : copie sans fusion automatique", ext)
         return template_bytes
 
+    if document_role == "programme":
+        # Programme : infos de l'événement écrites directement à leur emplacement (titre, lieu, dates, ville,
+        # pays, responsable), sans dépendre des présentations ni des champs de remplacement stockés (scanner).
+        from app.services.docgen.programme_event_fill import fill_programme_event_info
+        from app.services.docgen.programme_table_fill import fill_programme_docx
+
+        rendered = fill_programme_event_info(template_bytes, context)
+        rendered = fill_programme_docx(
+            rendered,
+            context.get("presentations") or [],
+            context.get("programme_start_iso"),
+            context.get("programme_end_iso"),
+        )
+        if context.get("responsible_photo_bytes"):
+            from app.services.docgen.docx_photo_replace import apply_responsible_photo_docx
+
+            rendered = apply_responsible_photo_docx(
+                rendered,
+                context.get("responsible_photo_bytes"),
+                document_role=document_role,
+            )
+        return rendered
+
     if is_programme_like:
         # Les programmes AO utilisent les zones surlignées, pas des variables Jinja partout.
         rendered = template_bytes
@@ -368,14 +391,6 @@ def render_package_document(
     }:
         rendered = apply_exhaustive_pairs_docx(rendered, exhaustive)
     if document_role in strict_roles or is_programme_like:
-        if document_role == "programme" and context.get("responsible_photo_bytes"):
-            from app.services.docgen.docx_photo_replace import apply_responsible_photo_docx
-
-            rendered = apply_responsible_photo_docx(
-                rendered,
-                context.get("responsible_photo_bytes"),
-                document_role=document_role,
-            )
         return rendered
     return apply_exhaustive_pairs_docx(rendered, exhaustive)
 

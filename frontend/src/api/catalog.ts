@@ -8,7 +8,6 @@ import type {
   Parcours,
   PackageTemplate,
   PackageActivityCategoryRecord,
-  TemplateEditorConfig,
   TemplateUploadResult,
 } from "../features/documents/types";
 import type { useAuth } from "../context/AuthContext";
@@ -105,6 +104,18 @@ export function createPackageTypeDefinition(
   );
 }
 
+export function updatePackageTypeDefinition(
+  token: string | null,
+  code: string,
+  payload: Partial<Omit<import("../features/documents/types").PackageTypeDefinitionPayload, "code">>,
+) {
+  return fetchJson<import("../features/documents/types").PackageTypeDefinitionRecord>(
+    `/v1/packages/types/${encodeURIComponent(code)}`,
+    token,
+    { method: "PUT", body: JSON.stringify(payload) },
+  );
+}
+
 export async function deletePackageTypeDefinition(token: string | null, code: string): Promise<void> {
   const headers = new Headers();
   headers.set("Content-Type", "application/json");
@@ -133,7 +144,7 @@ export function fetchTemplates(
   if (options?.packageType) params.set("package_type", options.packageType);
   if (options?.bundleId) params.set("bundle_id", options.bundleId);
   const q = params.toString() ? `?${params}` : "";
-  return fetchJson<PackageTemplate[]>(`/v1/templates${q}`, token);
+  return fetchJson<PackageTemplate[]>(`/v1/templates/${q}`, token);
 }
 
 export function fetchTemplateVariablesGuide(token: string | null, locale = "fr") {
@@ -142,15 +153,6 @@ export function fetchTemplateVariablesGuide(token: string | null, locale = "fr")
     `/v1/templates/variables-guide${q}`,
     token,
   );
-}
-
-export function fetchTemplateEditorConfig(
-  token: string | null,
-  templateId: string,
-  mode: "view" | "edit" = "view",
-) {
-  const q = `?mode=${mode}`;
-  return fetchJson<TemplateEditorConfig>(`/v1/templates/${templateId}/editor-config${q}`, token);
 }
 
 export function fetchPackageBundles(token: string | null, packageType?: string) {

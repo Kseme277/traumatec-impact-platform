@@ -1,6 +1,14 @@
 import Swal from "sweetalert2";
 
-const brandColor = "#465fff";
+const bs = {
+  confirmButton: "btn btn-tip mx-1",
+  cancelButton: "btn btn-default mx-1",
+  denyButton: "btn btn-outline-danger mx-1",
+};
+const swalBase = Swal.mixin({
+  buttonsStyling: false,
+  customClass: { ...bs, popup: "tip-swal-popup", title: "tip-swal-title", actions: "tip-swal-actions" },
+});
 
 export async function confirmAction(options: {
   title: string;
@@ -9,13 +17,11 @@ export async function confirmAction(options: {
   cancelText?: string;
   icon?: "warning" | "question" | "info";
 }) {
-  return Swal.fire({
+  return swalBase.fire({
     title: options.title,
     text: options.text,
     icon: options.icon ?? "question",
     showCancelButton: true,
-    confirmButtonColor: brandColor,
-    cancelButtonColor: "#667085",
     confirmButtonText: options.confirmText ?? "Confirmer",
     cancelButtonText: options.cancelText ?? "Annuler",
     reverseButtons: true,
@@ -31,15 +37,13 @@ export async function promptComment(options: {
   cancelText?: string;
   required?: boolean;
 }) {
-  const result = await Swal.fire({
+  const result = await swalBase.fire({
     title: options.title,
     text: options.text,
     input: "textarea",
     inputPlaceholder: options.placeholder ?? "",
     inputAttributes: { "aria-label": options.placeholder ?? "" },
     showCancelButton: true,
-    confirmButtonColor: brandColor,
-    cancelButtonColor: "#667085",
     confirmButtonText: options.confirmText ?? "Confirmer",
     cancelButtonText: options.cancelText ?? "Annuler",
     reverseButtons: true,
@@ -60,31 +64,42 @@ export async function promptComment(options: {
 }
 
 export function showSuccess(title: string, text?: string) {
-  return Swal.fire({
+  return swalBase.fire({
     title,
     text,
     icon: "success",
-    confirmButtonColor: brandColor,
     confirmButtonText: "OK",
   });
 }
 
+/** Court message non bloquant (toast) en haut à droite. */
+export function showToast(title: string, icon: "info" | "success" | "warning" = "info") {
+  return swalBase.fire({
+    toast: true,
+    position: "top-end",
+    customClass: { popup: `tip-swal-toast tip-swal-toast-${icon}` },
+    icon,
+    title,
+    showConfirmButton: false,
+    timer: 3000,
+    timerProgressBar: true,
+  });
+}
+
 export function showWarning(title: string, text?: string) {
-  return Swal.fire({
+  return swalBase.fire({
     title,
     text,
     icon: "warning",
-    confirmButtonColor: brandColor,
     confirmButtonText: "OK",
   });
 }
 
 export function showError(title: string, text?: string) {
-  return Swal.fire({
+  return swalBase.fire({
     title,
     text,
     icon: "error",
-    confirmButtonColor: brandColor,
     confirmButtonText: "Fermer",
   });
 }
@@ -108,16 +123,14 @@ export function showMissingInfo(options: {
   const list = options.items
     .map((item) => `<li style="margin:4px 0">${escapeHtml(item)}</li>`)
     .join("");
-  return Swal.fire({
+  return swalBase.fire({
     title: options.title,
     icon: "warning",
     html:
       (options.description
-        ? `<p style="margin:0 0 12px;color:#667085">${escapeHtml(options.description)}</p>`
+        ? `<p style="margin:0 0 12px;color:var(--tip-text-muted)">${escapeHtml(options.description)}</p>`
         : "") + `<ul style="text-align:left;margin:0 auto;max-width:420px;padding-left:20px;list-style:disc">${list}</ul>`,
     showCancelButton: true,
-    confirmButtonColor: brandColor,
-    cancelButtonColor: "#667085",
     confirmButtonText: options.confirmText,
     cancelButtonText: options.cancelText,
     reverseButtons: true,

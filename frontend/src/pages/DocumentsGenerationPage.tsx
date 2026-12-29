@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
-import ComponentCard from "../components/common/ComponentCard";
+import Card from "../components/adminlte/Card";
 import PageMeta from "../components/common/PageMeta";
 import SpinnerLoader from "../components/common/SpinnerLoader";
-import Label from "../components/form/Label";
 import Input from "../components/form/input/InputField";
 import Select from "../components/form/Select";
 import GenerationEventsTable from "../features/documents/GenerationEventsTable";
@@ -101,38 +100,40 @@ export default function DocumentsGenerationPage() {
         ]}
       />
 
-      <PackageDueEventsPanel events={packageDueEvents} className="mb-6" />
-
-      <ComponentCard className="mb-6" desc={t("documents.generationListDesc")}>
+      <Card className="mb-3">
         <GenerationProcessGuide hasEvent={false} eventReady={false} hasCompletedJob={false} workflowStatus={null} />
-      </ComponentCard>
+      </Card>
 
-      <ComponentCard title={t("documents.chooseEvent")} desc={t("documents.launchGenerationDesc")}>
-        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <Label>{t("documents.searchEvent")}</Label>
-            <Input
-              value={eventSearchQuery}
-              onChange={(e) => setEventSearchQuery(e.target.value)}
-              placeholder={t("documents.searchEventPlaceholder")}
+      <div className="row">
+        <div className="col-lg-8">
+          <Card title={t("documents.chooseEvent")}>
+            <div className="row mb-3">
+              <div className="col-md-7 mb-2">
+                <Input
+                  value={eventSearchQuery}
+                  onChange={(e) => setEventSearchQuery(e.target.value)}
+                  placeholder={t("documents.searchEventPlaceholder")}
+                />
+              </div>
+              <div className="col-md-5 mb-2">
+                <Select
+                  placeholder={t("documents.allEventTypes")}
+                  options={eventTypeOptions}
+                  value={eventTypeFilter}
+                  onChange={setEventTypeFilter}
+                />
+              </div>
+            </div>
+            <GenerationEventsTable
+              events={filteredEvents}
+              onOpen={(eventId) => navigate(`/documents/generation/${eventId}`)}
             />
-          </div>
-          <div>
-            <Label>{t("documents.filterEventType")}</Label>
-            <Select
-              placeholder={t("documents.allEventTypes")}
-              options={eventTypeOptions}
-              value={eventTypeFilter}
-              onChange={setEventTypeFilter}
-            />
-          </div>
+          </Card>
         </div>
-
-        <GenerationEventsTable
-          events={filteredEvents}
-          onOpen={(eventId) => navigate(`/documents/generation/${eventId}`)}
-        />
-      </ComponentCard>
+        <div className="col-lg-4">
+          <PackageDueEventsPanel events={packageDueEvents} />
+        </div>
+      </div>
     </>
   );
 }

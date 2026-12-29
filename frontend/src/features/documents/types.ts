@@ -70,11 +70,6 @@ export interface TemplateUploadResult {
   message: string;
 }
 
-export interface TemplateEditorConfig {
-  document_server_url: string;
-  config: Record<string, unknown>;
-}
-
 export interface Parcours {
   code: string;
   name: string;

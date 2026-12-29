@@ -42,7 +42,7 @@ Ajouter `http://<LAN_HOST>:5173` si l'application est consultée depuis le rése
 5. identity émet le **jeton de session TIP** : JWT HS256, émetteur `tip-identity`, `sub` = id utilisateur, signé avec `SESSION_JWT_SECRET`, durée `SESSION_TTL_MINUTES` (défaut 720 = 12 h).
 6. Le frontend stocke le jeton en `sessionStorage` et l'envoie aux services. events, catalog, docgen et analytics le valident avec le même `SESSION_JWT_SECRET` (`SessionTokenVerifier` de `tip-common`).
 
-Il n'y a ni mot de passe, ni réinitialisation, ni inscription : seuls les utilisateurs créés par un administrateur peuvent se connecter.
+Deux modes de connexion : **identifiant (e-mail ou nom d'utilisateur) + mot de passe**, ou **Google**. La case « Rester connecté » prolonge la session à `SESSION_REMEMBER_DAYS` jours (30 par défaut). Le lien « Mot de passe oublié ? » envoie un lien de réinitialisation par e-mail (valable 60 min). Seuls les utilisateurs créés par un administrateur peuvent se connecter ; les participants s'inscrivent aux événements via la page publique `/inscription/<id>`, sans compte.
 
 ---
 
@@ -75,7 +75,7 @@ BOOTSTRAP_ADMIN_PRENOM=Dominique
 
 # --- Frontend (passé au conteneur frontend) ---
 VITE_API_BASE_URL=/api
-VITE_GUIDES_URL=http://localhost:3000
+VITE_DOCS_URL=
 
 # --- Gateway ---
 NGINX_PORT=8080
@@ -126,7 +126,7 @@ SMTP_PASSWORD=mot_de_passe_d_application
 
 Pour recevoir les e-mails dans Mailpit, mettre `SMTP_ENABLED=true` (valeur par défaut : `false`, avec `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_USE_TLS=false`).
 
-**Couleurs** : les templates HTML reprennent la palette TailAdmin du site (`brand-500`, `brand-950`, gris…) définie dans `frontend/src/index.css` et dupliquée côté backend dans `services/identity/app/services/brand_tokens.py`. Si vous changez le thème du site, mettez à jour ce fichier.
+**Couleurs** : les templates HTML reprennent la palette de marque du site (`brand-500`, `brand-950`, gris…), reprise côté frontend dans le thème AdminLTE (`frontend/src/components/adminlte/tipExtras.css`) et dupliquée côté backend dans `services/identity/app/services/brand_tokens.py`. Si vous changez le thème du site, mettez à jour ce fichier.
 
 ### 3.2 Parcours d'invitation
 
@@ -151,7 +151,7 @@ cp frontend/.env.example frontend/.env
 VITE_GOOGLE_CLIENT_ID=123456789-xxxx.apps.googleusercontent.com
 VITE_API_BASE_URL=/api
 VITE_API_PROXY_TARGET=http://localhost:8080
-VITE_GUIDES_URL=http://localhost:3000
+VITE_DOCS_URL=
 ```
 
 ---
@@ -166,25 +166,13 @@ docker compose up --build
 |-----|--------|
 | http://localhost:8080 | Gateway (recommandé) |
 | http://localhost:5173 | Frontend Vite direct |
-| http://localhost:8080/signin | **Page de connexion TIP** (template TailAdmin + bouton Google) |
+| http://localhost:8080/signin | **Page de connexion TIP** (design AdminLTE : identifiant + mot de passe, bouton Google) |
 | http://localhost:8025 | **Mailpit** — e-mails dev (invitations) |
 | http://localhost:9001 | **MinIO Console** — documents (templates, générations, uploads) |
-| http://localhost:9090 | **Prometheus** — collecte métriques |
-| http://localhost:3001 | **Grafana** — dashboard TIP (login = `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`) |
 
 > **Google en dev** : l'origine de la page doit figurer dans les **origines JavaScript autorisées** (`http://localhost:5173`, `http://localhost:8080`). Évitez **`https://localhost:5173`** : Vite n'a pas de certificat TLS sur ce port. Nginx route `/api/auth/` vers identity et sa CSP autorise `accounts.google.com/gsi`.
 
-### Observabilité (Prometheus + Grafana)
-
-- Chaque microservice FastAPI expose `/metrics` (débit, latence, erreurs HTTP).
-- **Prometheus** scrape aussi PostgreSQL, Redis, MinIO et les conteneurs Docker (cAdvisor).
-- **Grafana** charge automatiquement le dashboard *Traumatec Impact Platform — Vue d'ensemble* (dossier **Traumatec TIP**).
-
-| Port | Usage |
-|------|--------|
-| `9090` | Prometheus UI |
-| `3001` | Grafana (évite le conflit avec Guides sur `3000`) |
-| `8089` | cAdvisor (métriques conteneurs) |
+> **Monitoring** : il n'y a plus de Prometheus / Grafana / cAdvisor ; l'espace de stockage se consulte via la console MinIO (`:9001`) ; la page admin *Stockage* n'existe plus. Pas d'OnlyOffice : l'édition en ligne est retirée (alternative Collabora à l'étude).
 
 ### MinIO (stockage documents)
 
@@ -209,18 +197,18 @@ Variables `.env` : `STORAGE_BACKEND=minio` (défaut) ou `local` pour revenir au 
 
 ### Connexion (`/signin`)
 
-Page TailAdmin avec le **bouton Google** (compte Google dont l'e-mail correspond à un utilisateur créé par l'admin). Pas de mot de passe, pas de réinitialisation, pas d'inscription publique. Les invités activent leur compte via le lien reçu par e-mail → `/accept-invitation`.
+Page AdminLTE avec identifiant + mot de passe, « Rester connecté », « Mot de passe oublié ? » et le **bouton Google** (e-mail correspondant à un utilisateur créé par l'admin). Les invités activent leur compte via le lien reçu par e-mail → `/accept-invitation` (choix d'un mot de passe ou Google).
 
 ### Tableaux de bord (selon rôle)
 
 | Rôle | Dashboard | Menu extra |
 |------|-----------|------------|
-| **preparateur** | Métriques événements, actions rapides | Événements, Guides |
+| **preparateur** | Métriques événements, actions rapides | Événements |
 | **administrateur** | Métriques admin + lien utilisateurs | + Administration |
 
 Les **deux rôles** voient :
 
-- Lien **Guides procédures** (sidebar + carte dashboard) → `VITE_GUIDES_URL`
+- Lien externe **Documentation** (menu profil + carte dashboard, nouvel onglet) → `VITE_DOCS_URL` (vide = lien masqué)
 - Menu profil / déconnexion
 
 ### Créer d'autres utilisateurs
@@ -247,9 +235,25 @@ Voir aussi [`Packages/README.md`](../Packages/README.md) et [`docs/import-templa
 
 ---
 
-## 8. Pont avec Guides (Next.js)
+## 7bis. Démarrage léger, données réelles et de démonstration
 
-Le pont GuideHub (ticket Redis, handoff) est conservé côté TIP. **Point d'attention** : GuideHub (application externe Next.js) utilise encore sa propre authentification ; il doit migrer vers Google ou accepter le jeton de session TIP (voir [EVOLUTIONS_V3.md §2.5](EVOLUTIONS_V3.md)). Ce travail n'est pas réalisé à ce jour.
+```bash
+docker compose -f docker-compose.yml -f docker-compose.lite.yml up -d --build \
+  postgres redis minio identity events catalog docgen docgen-worker
+cd frontend && npm run dev
+python3 scripts/import_packages.py          # vrais paquets du dossier Packages/
+python3 scripts/seed_demo.py --apply        # données de démo ; --purge pour les retirer
+```
+
+Le mode léger exclut `analytics` et `nginx` (environ 300 Mo à télécharger).
+
+**Dépendance LibreOffice (aperçu fidèle des .docx)** : l'image `docgen` installe `libreoffice-writer` seul (`--no-install-recommends`, sans Java ni aide) et les polices Carlito, Caladea, Liberation et DejaVu, dans une couche `apt` dédiée en tête du `Dockerfile` (mise en cache). Coût : environ 400 Mo de plus sur l'image et quelques centaines de Mo à télécharger au premier build. Le service `docgen-worker` n'en a pas besoin. Les conversions utilisent un profil temporaire par appel (`-env:UserInstallation`), aucune configuration requise ; cache PDF dans `PREVIEW_CACHE_DIR` (défaut `/tmp/tip_pdf_preview_cache`).
+
+---
+
+## 8. Documentation / guides
+
+La documentation et les guides procédures sont hébergés dans l'application GuideHub, **sans intégration avec TIP** (le pont d'authentification, le proxy Nginx `/gh/` et le port 3101 ont été supprimés). TIP peut seulement afficher un lien externe « Documentation » si `VITE_DOCS_URL` est renseigné.
 
 ---
 
@@ -264,10 +268,11 @@ Le pont GuideHub (ticket Redis, handoff) est conservé côté TIP. **Point d'att
 | « Cette invitation est destinée à … » | Le compte Google utilisé n'a pas l'e-mail invité : se reconnecter avec le bon compte Google |
 | « Invitation expirée » | Jeton dépassé (`INVITATION_TTL_HOURS`) ou remplacé : l'admin utilise **Renvoyer** |
 | « Compte désactivé » | Toggle admin ou `est_actif = false` |
-| Bootstrap admin absent | Vérifier les logs `identity` et `BOOTSTRAP_ADMIN_EMAIL` ; le lien d'activation y est affiché |
+| Bootstrap admin absent | Vérifier les logs `identity`, `BOOTSTRAP_ADMIN_EMAIL` et `BOOTSTRAP_ADMIN_PASSWORD` |
+| Mot de passe oublié | Page `/forgot-password` : lien de réinitialisation envoyé par e-mail (SMTP requis) |
 | Invitation non reçue | Vérifier Mailpit http://localhost:8025 ; logs `identity` ; `SMTP_ENABLED=true` ; en Gmail, mot de passe d'application ; sinon copier le lien affiché |
 | Session expirée | Jeton de session échu (`SESSION_TTL_MINUTES`) : se reconnecter |
-| Guides ne s'ouvre pas | Définir `VITE_GUIDES_URL` et rebuild frontend |
+| Lien Documentation absent | Définir `VITE_DOCS_URL` et rebuild frontend |
 
 ---
 
@@ -280,8 +285,13 @@ Le pont GuideHub (ticket Redis, handoff) est conservé côté TIP. **Point d'att
 | `SESSION_JWT_SECRET` | tous les services | Secret HS256 du jeton de session (requis, `openssl rand -hex 48`) |
 | `SESSION_TTL_MINUTES` | identity | Durée du jeton de session (défaut 720) |
 | `INVITATION_TTL_HOURS` | identity | Validité du lien d'invitation (défaut 168) |
-| `BOOTSTRAP_ADMIN_EMAIL` / `_NOM` / `_PRENOM` | identity | Admin initial (sans mot de passe) |
-| `VITE_GUIDES_URL` | frontend | Lien module Guides |
+| `SESSION_REMEMBER_DAYS` | identity | Durée de session avec « Rester connecté » (défaut 30 jours) |
+| `BOOTSTRAP_ADMIN_EMAIL` / `_NOM` / `_PRENOM` | identity | Admin par défaut créé au premier démarrage |
+| `BOOTSTRAP_ADMIN_PASSWORD` | identity | Mot de passe initial de l'admin (min. 8 caractères, lettres + chiffres) ; connexion Google possible aussi |
+| `PACKAGE_BOOTSTRAP_DISABLED` | catalog | `true` : catalogue vide au démarrage ; importer ensuite les vrais paquets (`scripts/import_packages.py`) |
+| `MISTRAL_API_KEY`, `MISTRAL_MODEL` | events, catalog | Assistant en langage naturel |
+| `LITE_POSTGRES_PORT`, `LITE_REDIS_PORT`, `LITE_MINIO_API_PORT`, `LITE_MINIO_CONSOLE_PORT` | docker | Ports hôte du démarrage léger |
+| `VITE_DOCS_URL` | frontend | Lien externe « Documentation » (vide = masqué) |
 | `VITE_API_BASE_URL` | frontend | Préfixe API (`/api`) |
 | `APP_PUBLIC_URL` | identity | URL publique TIP (liens invitation) |
 | `SMTP_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USE_TLS` | identity | Relais e-mail (Mailpit en dev, Gmail en prod) |
@@ -290,9 +300,5 @@ Le pont GuideHub (ticket Redis, handoff) est conservé côté TIP. **Point d'att
 | `STORAGE_BACKEND` | catalog, events, docgen | `minio` ou `local` |
 | `MINIO_*` | catalog, events, docgen | Connexion bucket documents |
 | `MINIO_CONSOLE_PORT` | docker | Console MinIO (9001) |
-| `PROMETHEUS_PORT` | docker | UI Prometheus (9090) |
-| `GRAFANA_PORT` | docker | UI Grafana (3001) |
-| `GRAFANA_ADMIN_*` | grafana | Identifiants admin Grafana |
-| `CADVISOR_PORT` | docker | Métriques conteneurs (8089) |
 
-Variables supprimées : `CLERK_*`, `VITE_CLERK_*`, `BOOTSTRAP_ADMIN_CLERK_ID`, `CLERK_WEBHOOK_SECRET`, `INVITATION_SMTP_FALLBACK`.
+Variables supprimées (monitoring, OnlyOffice, Clerk, GuideHub) : `GUIDES_*`, `VITE_GUIDES_*`, `INFRA_BASIC_AUTH_*`, `PROMETHEUS_PORT`, `GRAFANA_*`, `CADVISOR_PORT`, `CLERK_*`, `VITE_CLERK_*`, `BOOTSTRAP_ADMIN_CLERK_ID`, `CLERK_WEBHOOK_SECRET`, `INVITATION_SMTP_FALLBACK`.

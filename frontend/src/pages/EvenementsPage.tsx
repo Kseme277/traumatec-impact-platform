@@ -1,26 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
-import HelpTipAlert from "../components/common/HelpTipAlert";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
-import ComponentCard from "../components/common/ComponentCard";
+import Card from "../components/adminlte/Card";
 import PageMeta from "../components/common/PageMeta";
-import Button from "../components/ui/button/Button";
 import Input from "../components/form/input/InputField";
 import Select from "../components/form/Select";
-import {
-  CalenderIcon,
-  CheckCircleIcon,
-  CloseIcon,
-  ListIcon,
-} from "../icons";
-import EventStatCard from "../features/events/EventStatCard";
 import EvenementsTable from "../features/events/EvenementsTable";
 import EventsDashboardCalendar from "../features/events/EventsDashboardCalendar";
 import EventsImportModal from "../features/events/EventsImportModal";
-import PackageGenerationLegend from "../features/events/PackageGenerationLegend";
-import ProjectStatusLegend from "../features/events/ProjectStatusLegend";
-import { needsPackageGenerationHighlight } from "../features/events/packageGenerationUrgency";
 import { useEvents } from "../features/events/useEvents";
 import { useModal } from "../hooks/useModal";
 import type { EvenementFilters } from "../features/events/types";
@@ -33,7 +20,7 @@ import {
   sortOptionValue,
   type EventSortField,
 } from "../features/events/eventSort";
-import { isEventOpen, normalizeProjectStatus, getProjectStatusFilterOptions } from "../features/events/projectStatus";
+import { getProjectStatusFilterOptions } from "../features/events/projectStatus";
 import { useTipAuth } from "../context/TipAuthContext";
 import { useTranslation } from "../i18n/useTranslation";
 import DataTablePagination from "../components/common/DataTablePagination";
@@ -41,6 +28,7 @@ import TableLoader from "../components/common/TableLoader";
 import { showSuccess } from "../lib/swal";
 
 const EVENTS_PAGE_SIZE = 10;
+const VIEW_KEY = "tip.events.view";
 
 export default function EvenementsPage() {
   const { t, localeTag } = useTranslation();
@@ -54,11 +42,23 @@ export default function EvenementsPage() {
   const [sortBy, setSortBy] = useState<EventSortField>(DEFAULT_EVENT_SORT);
   const [sortDir, setSortDir] = useState(DEFAULT_EVENT_SORT_DIR);
   const [page, setPage] = useState(1);
+  const [view, setView] = useState<"calendar" | "table">(() =>
+    typeof window !== "undefined" && window.localStorage.getItem(VIEW_KEY) === "table" ? "table" : "calendar",
+  );
+  const changeView = (next: "calendar" | "table") => {
+    setView(next);
+    try {
+      window.localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      /* stockage indisponible */
+    }
+  };
 
   useEffect(() => {
     const statusFromUrl = searchParams.get("status");
     if (statusFromUrl) {
       setProjectStatus(statusFromUrl);
+      setView("table");
     }
   }, [searchParams]);
 
@@ -119,15 +119,6 @@ export default function EvenementsPage() {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 
-  const openCount = stats?.open_count ?? events.filter((event) => isEventOpen(event.project_status)).length;
-  const closedCount = stats?.closed_count ?? events.filter(
-    (event) => normalizeProjectStatus(event.project_status) === "Closed",
-  ).length;
-  const cancelledCount = stats?.cancelled_count ?? events.filter(
-    (event) => normalizeProjectStatus(event.project_status) === "Cancelled",
-  ).length;
-  const packageDueCount = events.filter((event) => needsPackageGenerationHighlight(event)).length;
-
   const handleImport = async (file: File) => {
     const result = await importExcel(file);
     importModal.closeModal();
@@ -155,136 +146,105 @@ export default function EvenementsPage() {
       />
       <AdminBreadcrumb pageTitle={t("events.title")} crumbs={[{ label: t("nav.home"), to: "/" }]} />
 
-      {scopesEventsToOrganizer ? (
-        <div className="mb-6">
-          <HelpTipAlert
-            variant="info"
-            title={t("ux.supportScopeTitle")}
-            message={t("ux.supportScopeDesc")}
-          />
+      <div className="d-flex flex-wrap align-items-center justify-content-between mb-4" style={{ gap: ".75rem" }}>
+        <div className="d-flex flex-wrap" style={{ gap: ".5rem" }}>
+          {!scopesEventsToOrganizer && (
+            <Link to="/evenements/nouveau" className="btn btn-success">
+              {t("events.addEvent")}
+            </Link>
+          )}
+          {isAdmin && (
+            <button type="button" className="btn btn-default" onClick={importModal.openModal}>
+              <i className="fas fa-file-import mr-1" />
+              {t("events.importExcel")}
+            </button>
+          )}
         </div>
-      ) : null}
-
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 md:gap-6">
-        <EventStatCard
-          label={t("events.totalEvents")}
-          value={isStatsLoading ? "—" : (stats?.total ?? total)}
-          icon={<ListIcon className="size-6 text-brand-500 dark:text-brand-400" />}
-          iconBgClassName="bg-brand-50 dark:bg-brand-500/15"
-          to="/evenements"
-        />
-        <EventStatCard
-          label={t("events.open")}
-          value={isStatsLoading ? "—" : openCount}
-          icon={<CalenderIcon className="size-6 text-warning-600 dark:text-warning-500" />}
-          iconBgClassName="bg-warning-50 dark:bg-warning-500/15"
-          to="/evenements?status=Open"
-        />
-        <EventStatCard
-          label={t("events.closed")}
-          value={isStatsLoading ? "—" : closedCount}
-          icon={<CheckCircleIcon className="size-6 text-success-600 dark:text-success-500" />}
-          iconBgClassName="bg-success-50 dark:bg-success-500/15"
-          to="/evenements?status=Closed"
-        />
-        <EventStatCard
-          label={t("events.cancelled")}
-          value={isStatsLoading ? "—" : cancelledCount}
-          icon={<CloseIcon className="size-6 text-error-600 dark:text-error-500" />}
-          iconBgClassName="bg-error-50 dark:bg-error-500/15"
-          to="/evenements?status=Cancelled"
-        />
+        <div className="btn-group" role="group">
+          <button
+            type="button"
+            className={`btn ${view === "calendar" ? "btn-secondary" : "btn-default"}`}
+            onClick={() => changeView("calendar")}
+          >
+            <i className="far fa-calendar-alt mr-1" />
+            {t("events.viewCalendar")}
+          </button>
+          <button
+            type="button"
+            className={`btn ${view === "table" ? "btn-secondary" : "btn-default"}`}
+            onClick={() => changeView("table")}
+          >
+            <i className="fas fa-list mr-1" />
+            {t("events.viewTable")}
+          </button>
+        </div>
       </div>
 
-      <div className="mb-6">
+      {view === "calendar" ? (
         <EventsDashboardCalendar
           calendar={stats?.calendar ?? []}
           calendarYear={stats?.calendar_year}
           isLoading={isStatsLoading}
         />
-      </div>
-
-      <ComponentCard title={t("events.list")} desc={t("events.listDesc")}>
-        <ProjectStatusLegend />
-        <PackageGenerationLegend />
-
-        <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 flex-1">
-            <div className="relative sm:col-span-2 lg:col-span-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+      ) : (
+        <Card collapsible title={t("nav.allEvents")}>
+          <div className="row mb-3">
+            <div className="col-md-5 mb-2">
               <Input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder={t("events.searchPlaceholder")}
-                className="pl-10"
               />
             </div>
-            <Select
-              options={statusFilterOptions}
-              value={projectStatus}
-              onChange={setProjectStatus}
-            />
-            <Input
-              value={country}
-              onChange={(e) => setCountry(e.target.value)}
-              placeholder={t("events.filterCountry")}
-            />
-            <Select
-              options={sortOptions}
-              value={sortOptionValue(sortBy, sortDir)}
-              onChange={handleSortSelect}
-            />
+            <div className="col-md-2 mb-2">
+              <Input
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                placeholder={t("events.filterCountry")}
+              />
+            </div>
+            <div className="col-md-2 mb-2">
+              <Select options={statusFilterOptions} value={projectStatus} onChange={setProjectStatus} />
+            </div>
+            <div className="col-md-3 mb-2">
+              <Select
+                options={sortOptions}
+                value={sortOptionValue(sortBy, sortDir)}
+                onChange={handleSortSelect}
+              />
+            </div>
           </div>
-          <div className="flex flex-wrap gap-3">
-            {isAdmin && (
-              <Button size="sm" variant="outline" onClick={importModal.openModal}>
-                {t("events.importExcel")}
-              </Button>
-            )}
-            {!scopesEventsToOrganizer && (
-              <Link to="/evenements/nouveau">
-                <Button size="sm">{t("events.addEvent")}</Button>
-              </Link>
-            )}
-          </div>
-        </div>
 
-        {isLoading ? (
-          <TableLoader message={t("events.loadingList")} />
-        ) : (
-          <>
-            <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
-              {total} {t("events.resultsCount")}
-              {search ? ` · ${t("events.searchActive")}` : ""}
-              {packageDueCount > 0 && (
-                <span className="text-error-600 dark:text-error-400">
-                  {" "}
-                  · {packageDueCount} {t("events.packageDueCount")}
-                </span>
-              )}
-            </p>
-            <EvenementsTable
-              events={events}
-              sortBy={sortBy}
-              sortDir={sortDir}
-              onSort={handleSort}
-              onClose={handleClose}
-              onDelete={handleDelete}
-              showAdminActions={isAdmin}
-              onImportClick={importModal.openModal}
-              showCreateAction={!scopesEventsToOrganizer}
-            />
-            <DataTablePagination
-              page={page}
-              totalPages={totalPages}
-              totalItems={total}
-              rangeStart={rangeStart}
-              rangeEnd={rangeEnd}
-              onPageChange={setPage}
-            />
-          </>
-        )}
-      </ComponentCard>
+          {isLoading ? (
+            <TableLoader message={t("events.loadingList")} />
+          ) : (
+            <>
+              <p className="mb-2 small text-muted">
+                {total} {t("events.resultsCount")}
+              </p>
+              <EvenementsTable
+                events={events}
+                sortBy={sortBy}
+                sortDir={sortDir}
+                onSort={handleSort}
+                onClose={handleClose}
+                onDelete={handleDelete}
+                showAdminActions={isAdmin}
+                onImportClick={importModal.openModal}
+                showCreateAction={!scopesEventsToOrganizer}
+              />
+              <DataTablePagination
+                page={page}
+                totalPages={totalPages}
+                totalItems={total}
+                rangeStart={rangeStart}
+                rangeEnd={rangeEnd}
+                onPageChange={setPage}
+              />
+            </>
+          )}
+        </Card>
+      )}
 
       {isAdmin && (
         <EventsImportModal

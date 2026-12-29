@@ -39,6 +39,8 @@ class UtilisateurResponse(BaseModel):
     nom: str
     prenom: str
     phone: str | None = None
+    job_title: str | None = None
+    organisation: str | None = None
     role: str
     roles: list[str] = Field(default_factory=list)
     est_actif: bool
@@ -56,12 +58,17 @@ class UtilisateurCreateResponse(UtilisateurResponse):
 
 
 class UtilisateurMeResponse(UtilisateurResponse):
-    pass
+    has_password: bool = False
+    has_google: bool = False
 
 
 class UtilisateurMeUpdate(BaseModel):
     nom: str = Field(min_length=1, max_length=128)
     prenom: str = Field(min_length=1, max_length=128)
+    username: str | None = Field(default=None, max_length=64)
+    phone: str | None = Field(default=None, max_length=32)
+    job_title: str | None = Field(default=None, max_length=128)
+    organisation: str | None = Field(default=None, max_length=160)
 
 
 class UtilisateurRolesUpdate(BaseModel):

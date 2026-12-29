@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import Button from "../ui/button/Button";
 import { useSidebar } from "../../context/SidebarContext";
 import { useTutorial } from "../../context/TutorialContext";
 import { useTranslation } from "../../i18n/useTranslation";
@@ -16,7 +15,7 @@ const PADDING = 8;
 
 export default function AppTutorial() {
   const { isActive, currentStep, stepIndex, steps, nextStep, prevStep, stopTutorial } = useTutorial();
-  const { isExpanded, isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
+  const { isCollapsed, isMobileOpen, toggleSidebar } = useSidebar();
   const { t } = useTranslation();
   const [rect, setRect] = useState<SpotlightRect | null>(null);
 
@@ -42,13 +41,13 @@ export default function AppTutorial() {
 
   useEffect(() => {
     if (!isActive) return;
-    if (window.innerWidth >= 1024 && !isExpanded) {
+    if (window.innerWidth >= 992 && isCollapsed) {
       toggleSidebar();
     }
-    if (window.innerWidth < 1024 && !isMobileOpen) {
-      toggleMobileSidebar();
+    if (window.innerWidth < 992 && !isMobileOpen) {
+      toggleSidebar();
     }
-  }, [isActive, isExpanded, isMobileOpen, toggleMobileSidebar, toggleSidebar]);
+  }, [isActive, isCollapsed, isMobileOpen, toggleSidebar]);
 
   useEffect(() => {
     if (!isActive || !currentStep) return;
@@ -85,64 +84,72 @@ export default function AppTutorial() {
     .replace("{current}", String(stepIndex + 1))
     .replace("{total}", String(steps.length));
 
-  const tooltip = (
-    <div
-      className={`fixed z-100001 w-[min(420px,calc(100vw-2rem))] rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xl dark:border-gray-700 dark:bg-gray-900 ${
-        currentStep.center || !rect
-          ? "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
-          : rect.top + rect.height + 16 + 200 > window.innerHeight
-            ? ""
-            : ""
-      }`}
-      style={
-        !currentStep.center && rect
-          ? {
-              top: Math.min(rect.top + rect.height + 16, window.innerHeight - 220),
-              left: Math.min(Math.max(16, rect.left), window.innerWidth - 436),
-            }
-          : undefined
+  const placed = !currentStep.center && rect;
+  const popoverStyle: CSSProperties = placed
+    ? {
+        position: "fixed",
+        top: Math.min(rect.top + rect.height + 16, window.innerHeight - 220),
+        left: Math.min(Math.max(16, rect.left), window.innerWidth - 436),
+        width: 420,
+        maxWidth: "calc(100vw - 2rem)",
+        zIndex: 1080,
       }
-    >
-      <p className="mb-1 text-xs font-medium uppercase tracking-wide text-brand-500">{stepLabel}</p>
-      <h3 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h3>
-      <p className="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-300">{body}</p>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={stopTutorial}
-          className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-        >
-          {t("tutorial.skip")}
-        </button>
-        <div className="flex gap-2">
-          {!isFirst && (
-            <Button size="sm" variant="outline" onClick={prevStep}>
-              {t("tutorial.prev")}
-            </Button>
-          )}
-          <Button size="sm" onClick={isLast ? stopTutorial : nextStep}>
-            {isLast ? t("tutorial.finish") : t("tutorial.next")}
-          </Button>
+    : {
+        position: "fixed",
+        top: "50%",
+        left: "50%",
+        transform: "translate(-50%, -50%)",
+        width: 420,
+        maxWidth: "calc(100vw - 2rem)",
+        zIndex: 1080,
+      };
+
+  const tooltip = (
+    <div className="popover bs-popover-bottom show" style={{ ...popoverStyle, display: "block" }}>
+      <h3 className="popover-header">
+        <small className="d-block text-uppercase text-muted">{stepLabel}</small>
+        {title}
+      </h3>
+      <div className="popover-body">
+        <p>{body}</p>
+        <div className="d-flex align-items-center justify-content-between">
+          <button type="button" onClick={stopTutorial} className="btn btn-link btn-sm text-muted p-0">
+            {t("tutorial.skip")}
+          </button>
+          <div>
+            {!isFirst && (
+              <button type="button" className="btn btn-default btn-sm mr-2" onClick={prevStep}>
+                {t("tutorial.prev")}
+              </button>
+            )}
+            <button type="button" className="btn btn-tip btn-sm" onClick={isLast ? stopTutorial : nextStep}>
+              {isLast ? t("tutorial.finish") : t("tutorial.next")}
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-100000" role="dialog" aria-modal="true" aria-label={t("tutorial.dialogLabel")}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 1070 }} role="dialog" aria-modal="true" aria-label={t("tutorial.dialogLabel")}>
       {rect && !currentStep.center ? (
         <div
-          className="pointer-events-none fixed rounded-xl ring-4 ring-brand-400/80 transition-all duration-300"
+          className="border border-info"
           style={{
+            position: "fixed",
+            pointerEvents: "none",
             top: rect.top,
             left: rect.left,
             width: rect.width,
             height: rect.height,
+            borderWidth: 3,
+            transition: "all .3s",
             boxShadow: "0 0 0 9999px rgba(15, 23, 42, 0.62)",
           }}
         />
       ) : (
-        <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-[1px]" />
+        <div className="tip-tour-backdrop" />
       )}
       {tooltip}
     </div>,

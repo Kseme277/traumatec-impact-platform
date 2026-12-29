@@ -12,7 +12,7 @@ from app.schemas.correlation import CorrelationDatasetResponse
 from app.schemas.predict import PredictEventRequest, PredictEventResponse
 from app.services.correlation import build_correlation_dataset
 from tip_common.redis_cache import cached_call
-from tip_common.security import AuthenticatedUser, get_current_user
+from tip_common.security import AuthenticatedUser, require_admin
 
 router = APIRouter()
 
@@ -100,7 +100,7 @@ async def _build_correlation_dataset(db: AsyncSession, cap: int) -> CorrelationD
 
 @router.get("/correlation-dataset", response_model=CorrelationDatasetResponse)
 async def correlation_dataset(
-    _: AuthenticatedUser = Depends(get_current_user),
+    _: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
     limit: int = 80,
 ) -> CorrelationDatasetResponse:
@@ -156,7 +156,7 @@ async def _predict_event_impl(
 @router.post("/predict-event", response_model=PredictEventResponse)
 async def predict_event(
     payload: PredictEventRequest,
-    _: AuthenticatedUser = Depends(get_current_user),
+    _: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> PredictEventResponse:
     settings = get_settings()

@@ -1,19 +1,10 @@
-import {
-  Award,
-  BadgeCheck,
-  FileText,
-  LayoutGrid,
-  List,
-  Shield,
-  UserRound,
-} from "lucide-react";
 import type { NavItemDef } from "../config/navByRole";
 
 export function buildNavItemDefs(t: (key: string) => string): NavItemDef[] {
   return [
     {
       id: "dashboard",
-      icon: <LayoutGrid className="size-6" strokeWidth={1.75} />,
+      icon: <i className="nav-icon fas fa-home" />,
       name: t("nav.dashboard"),
       path: "/dashboard",
       tourId: "nav-dashboard",
@@ -21,15 +12,30 @@ export function buildNavItemDefs(t: (key: string) => string): NavItemDef[] {
     },
     {
       id: "events",
-      icon: <List className="size-6" strokeWidth={1.75} />,
+      icon: <i className="nav-icon fas fa-calendar-alt" />,
       name: t("nav.events"),
-      path: "/evenements",
       tourId: "nav-events",
       roles: ["administrateur", "support_administratif"],
+      subItems: [
+        { name: t("nav.allEvents"), path: "/evenements", roles: ["administrateur", "support_administratif"] },
+        { name: t("nav.createEvent"), path: "/evenements/nouveau", roles: ["administrateur", "support_administratif"] },
+      ],
+    },
+    {
+      id: "participants",
+      icon: <i className="nav-icon fas fa-users" />,
+      name: t("nav.participants"),
+      tourId: "nav-participants",
+      roles: ["administrateur", "support_administratif"],
+      subItems: [
+        { name: t("nav.allParticipants"), path: "/participants", roles: ["administrateur", "support_administratif"] },
+        { name: t("nav.addParticipant"), path: "/participants/nouveau", roles: ["administrateur", "support_administratif"] },
+        { name: t("nav.participantsStats"), path: "/participants/statistiques", roles: ["administrateur", "support_administratif"] },
+      ],
     },
     {
       id: "certificates",
-      icon: <Award className="size-6" strokeWidth={1.75} />,
+      icon: <i className="nav-icon fas fa-award" />,
       name: t("nav.certificates"),
       path: "/certificats",
       tourId: "nav-certificates",
@@ -37,7 +43,7 @@ export function buildNavItemDefs(t: (key: string) => string): NavItemDef[] {
     },
     {
       id: "documents",
-      icon: <FileText className="size-6" strokeWidth={1.75} />,
+      icon: <i className="nav-icon far fa-file-alt" />,
       name: t("nav.documents"),
       tourId: "nav-documents",
       roles: ["administrateur", "support_administratif"],
@@ -57,46 +63,52 @@ export function buildNavItemDefs(t: (key: string) => string): NavItemDef[] {
     },
     {
       id: "workflow-controle",
-      icon: <Shield className="size-6" strokeWidth={1.75} />,
+      icon: <i className="nav-icon fas fa-clipboard-check" />,
       name: t("nav.workflowControle"),
       path: "/workflow/controle",
       roles: ["administrateur", "controle_procedure"],
     },
     {
       id: "workflow-validation",
-      icon: <BadgeCheck className="size-6" strokeWidth={1.75} />,
+      icon: <i className="nav-icon fas fa-check-double" />,
       name: t("nav.workflowValidation"),
       path: "/workflow/validation",
       roles: ["administrateur", "validateur"],
     },
     {
       id: "users-readonly",
-      icon: <UserRound className="size-6" strokeWidth={1.75} />,
+      icon: <i className="nav-icon fas fa-users" />,
       name: t("nav.users"),
       path: "/utilisateurs",
       roles: ["support_administratif"],
     },
     {
       id: "profile",
-      icon: <UserRound className="size-6" strokeWidth={1.75} />,
+      icon: <i className="nav-icon fas fa-user" />,
       name: t("nav.profile"),
       path: "/profil",
       tourId: "nav-profile",
       roles: ["administrateur", "support_administratif", "controle_procedure", "validateur"],
     },
     {
+      id: "docs",
+      icon: <i className="nav-icon fas fa-book" />,
+      name: t("nav.docs"),
+      tourId: "nav-docs",
+      roles: [],
+      alwaysVisible: true,
+      docs: true,
+    },
+    {
       id: "admin",
-      icon: <Shield className="size-6" strokeWidth={1.75} />,
+      icon: <i className="nav-icon fas fa-cogs" />,
       name: t("nav.admin"),
       tourId: "nav-admin",
       roles: ["administrateur"],
       subItems: [
         { name: t("nav.users"), path: "/admin/utilisateurs", roles: ["administrateur"] },
-        { name: t("nav.referentiels"), path: "/admin/referentiels", roles: ["administrateur"] },
         { name: t("nav.packageCatalog"), path: "/admin/referentiels/types-paquets", roles: ["administrateur"] },
         { name: t("nav.audit"), path: "/admin/audit", roles: ["administrateur"] },
-        { name: t("nav.storage"), path: "/admin/stockage", roles: ["administrateur"] },
-        { name: t("nav.guideHub"), path: "/admin/guidehub", roles: ["administrateur"] },
       ],
     },
   ];

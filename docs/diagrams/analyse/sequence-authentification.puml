@@ -4,9 +4,16 @@ actor Utilisateur
 participant "Système TIP" as SYS
 
 Utilisateur -> SYS : Ouvrir l'application
-SYS --> Utilisateur : Afficher page de connexion
-Utilisateur -> SYS : Saisir identifiants
-SYS -> SYS : Vérifier identité et charger profil + rôles
+SYS --> Utilisateur : Afficher la page de connexion
+alt Identifiant + mot de passe
+  Utilisateur -> SYS : Saisir identifiant, mot de passe (+ « rester connecté »)
+else Compte Google
+  Utilisateur -> SYS : Choisir son compte Google
+else Mot de passe oublié
+  Utilisateur -> SYS : Demander un lien de réinitialisation (e-mail)
+  SYS --> Utilisateur : Envoyer le lien (jeton à usage unique)
+end
+SYS -> SYS : Vérifier l'identité, charger profil et rôle, émettre le jeton de session
 alt Authentification réussie
   SYS --> Utilisateur : Accéder au tableau de bord (selon rôle)
 else Échec authentification

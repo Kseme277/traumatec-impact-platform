@@ -1,38 +1,17 @@
 import React from "react";
-import TipAnimatedLogo from "../../components/brand/TipAnimatedLogo";
-import { Link } from "react-router";
-import ThemeTogglerTwo from "../../components/common/ThemeTogglerTwo";
 
-export default function AuthLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+/** Écran de connexion AdminLTE : carte centrée avec logo. */
+export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative p-6 bg-white z-1 dark:bg-gray-900 sm:p-0">
-      <div className="relative flex flex-col justify-center w-full h-screen lg:flex-row dark:bg-gray-900 sm:p-0">
-        {children}
-        <div className="items-center hidden w-full h-full lg:w-1/2 bg-brand-950 dark:bg-white/5 lg:grid">
-          <div className="relative flex items-center justify-center h-full overflow-hidden">
-            <div className="tip-splash__blob tip-splash__blob--left" aria-hidden />
-            <div className="tip-splash__blob tip-splash__blob--right" aria-hidden />
-            <div className="relative z-10 flex flex-col items-center max-w-xs">
-              <Link to="/" className="mb-4 block">
-                <TipAnimatedLogo
-                  size="lg"
-                  variant="onDark"
-                  layout="stack"
-                  showWordmark
-                  showPlatformName
-                  showSlogan
-                  animate
-                />
-              </Link>
-            </div>
+    <div className="login-page" style={{ background: "var(--tip-content-bg, #ecf0f5)" }}>
+      <div className="login-box" style={{ width: 400, maxWidth: "92vw" }}>
+        <div className="card card-outline" style={{ borderTopColor: "var(--tip-card-accent, #487a91)" }}>
+          <div className="card-header text-center">
+            <span className="tip-logo-circle">
+              <img src="/images/logo/tip-logo.svg" alt="TIP" />
+            </span>
           </div>
-        </div>
-        <div className="fixed z-50 hidden bottom-6 right-6 sm:block">
-          <ThemeTogglerTwo />
+          <div className="card-body">{children}</div>
         </div>
       </div>
     </div>

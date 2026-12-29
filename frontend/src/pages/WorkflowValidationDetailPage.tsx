@@ -1,14 +1,11 @@
 import { useAuth } from "../context/AuthContext";
 import { Link, Navigate, useParams } from "react-router";
-import { ArrowLeft } from "lucide-react";
 import PageMeta from "../components/common/PageMeta";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
 import SpinnerLoader from "../components/common/SpinnerLoader";
-import Button from "../components/ui/button/Button";
 import WorkflowValidationDetailPanel from "../features/workflow/WorkflowValidationDetailPanel";
 import {
   approveValidator,
-  fetchDeliveryMailto,
   fetchWorkflowState,
   rejectValidator,
 } from "../api/workflow";
@@ -48,14 +45,14 @@ export default function WorkflowValidationDetailPage() {
   }
 
   if (loading) {
-    return <SpinnerLoader message={t("common.loading")} className="min-h-[50vh]" />;
+    return <SpinnerLoader message={t("common.loading")} />;
   }
 
   if (notFound || !state) {
     return (
-      <div className="py-16 text-center">
-        <p className="text-sm text-gray-500">{t("workflow.packageNotFound")}</p>
-        <Link to="/workflow/validation" className="mt-4 inline-block text-sm text-brand-500 hover:underline">
+      <div className="py-5 text-center">
+        <p className="text-muted">{t("workflow.packageNotFound")}</p>
+        <Link to="/workflow/validation" className="btn btn-default mt-3">
           {t("workflow.backToQueue")}
         </Link>
       </div>
@@ -100,26 +97,6 @@ export default function WorkflowValidationDetailPage() {
     }
   }
 
-  async function handleMailto() {
-    const confirmed = await confirmAction({
-      title: t("confirm.sendMailtoTitle"),
-      text: t("confirm.sendMailtoText"),
-      confirmText: t("confirm.proceed"),
-      cancelText: t("common.cancel"),
-    });
-    if (!confirmed.isConfirmed) return;
-    try {
-      const token = await getApiToken(getToken);
-      const { mailto_url } = await fetchDeliveryMailto(token, jobId!);
-      window.location.href = mailto_url;
-    } catch (err) {
-      showError(
-        t("workflow.mailtoErrorTitle"),
-        err instanceof ApiError ? err.message : t("common.error"),
-      );
-    }
-  }
-
   const packageTitle = formatWorkflowPackageTitle(state.project_number, state.event_title);
 
   return (
@@ -133,11 +110,10 @@ export default function WorkflowValidationDetailPage() {
         crumbs={[{ label: t("nav.workflowValidation"), to: "/workflow/validation" }]}
       />
 
-      <div className="mb-6">
-        <Link to="/workflow/validation">
-          <Button size="sm" variant="outline" startIcon={<ArrowLeft className="size-4" />}>
-            {t("workflow.backToQueue")}
-          </Button>
+      <div className="mb-3">
+        <Link to="/workflow/validation" className="btn btn-sm btn-default">
+          <i className="fas fa-arrow-left mr-1" />
+          {t("workflow.backToQueue")}
         </Link>
       </div>
 
@@ -145,7 +121,6 @@ export default function WorkflowValidationDetailPage() {
         state={state}
         onApprove={() => void handleApprove()}
         onReject={() => void handleReject()}
-        onMailto={() => void handleMailto()}
         onUpdated={patchState}
         t={t}
       />

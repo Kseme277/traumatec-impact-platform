@@ -88,6 +88,40 @@ async def generation_history(
     return list(result.scalars().all())
 
 
+@router.get("/events/{event_id}/programme")
+async def download_programme(
+    event_id: UUID,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Fichier programme du paquet (nom et format du modèle), rempli avec les présentations ordonnées."""
+    from urllib.parse import quote
+
+    from app.services.docgen.pipeline import render_event_programme
+
+    owner = await db.scalar(
+        text("SELECT organizer_responsible_user_id FROM events.events WHERE id = :id"), {"id": str(event_id)}
+    )
+    exists = await db.scalar(text("SELECT 1 FROM events.events WHERE id = :id"), {"id": str(event_id)})
+    if not exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Événement introuvable")
+    assert_event_access(user, owner)
+    try:
+        name, data, ext = await render_event_programme(db, event_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    media = (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        if ext.lower() == ".docx"
+        else "application/msword"
+    )
+    return Response(
+        content=data,
+        media_type=media,
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"},
+    )
+
+
 @router.post("/events/{event_id}", response_model=GenerationStartResponse)
 async def start_generation(
     event_id: UUID,

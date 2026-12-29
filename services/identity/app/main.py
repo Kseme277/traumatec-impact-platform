@@ -3,13 +3,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.admin import users as admin_users
 from app.api.users import profile as users_profile
 from app.api.v1 import audit as audit_v1
 from app.api.v1 import auth as auth_v1
-from app.api.v1 import guides as guides_v1
 from app.api.v1 import notifications as notifications_v1
 from app.api.v1 import users as users_v1
 from app.core.config import get_settings
@@ -59,7 +57,6 @@ app.include_router(users_profile.router, prefix="/api/users", tags=["users"])
 app.include_router(notifications_v1.router, prefix="/api/v1/notifications", tags=["notifications"])
 app.include_router(users_v1.router, prefix="/api/v1/users", tags=["users-v1"])
 app.include_router(audit_v1.router, prefix="/api/v1/audit", tags=["audit"])
-app.include_router(guides_v1.router, prefix="/api/v1/guides", tags=["guides"])
 app.include_router(auth_v1.router, prefix="/api/auth", tags=["auth"])
 
 
@@ -67,10 +64,3 @@ app.include_router(auth_v1.router, prefix="/api/auth", tags=["auth"])
 async def health_check() -> dict[str, str]:
     return {"status": "ok", "service": settings.service_name}
 
-
-Instrumentator(
-    should_group_status_codes=True,
-    should_ignore_untemplated=True,
-    should_instrument_requests_inprogress=True,
-    excluded_handlers=["/metrics"],
-).instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)

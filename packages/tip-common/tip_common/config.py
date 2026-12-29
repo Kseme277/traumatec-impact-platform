@@ -60,6 +60,8 @@ class BaseServiceSettings(BaseSettings):
     # Jeton de session TIP (émis par identity, vérifié par tous les services)
     session_jwt_secret: str = ""
     session_ttl_minutes: int = 720
+    # Durée de session quand « Rester connecté » est coché (jours)
+    session_remember_days: int = 30
 
     storage_root: Path = Path("/app/storage")
 

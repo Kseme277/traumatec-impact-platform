@@ -72,10 +72,10 @@ export function calendarChipToneForProjectStatus(
 /** @deprecated Use calendarChipToneForProjectStatus + eventContent renderer */
 export function calendarClassForProjectStatus(projectStatus: string | null | undefined): string {
   const normalized = normalizeProjectStatus(projectStatus);
-  if (normalized === "Closed") return "!bg-success-500 !border-success-500";
-  if (normalized === "Cancelled") return "!bg-gray-400 !border-gray-400 line-through";
-  if (normalized === "Open") return "!bg-brand-500 !border-brand-500";
-  return "!bg-blue-light-500 !border-blue-light-500";
+  if (normalized === "Closed") return "fc-bg-success";
+  if (normalized === "Cancelled") return "fc-bg-danger";
+  if (normalized === "Open") return "fc-bg-primary";
+  return "fc-bg-warning";
 }
 
 export function getProjectStatusFilterOptions(t: (key: string) => string) {

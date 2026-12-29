@@ -21,12 +21,6 @@ class CertificateGenerationListResponse(BaseModel):
     total: int
 
 
-class CertificateEditorConfigResponse(BaseModel):
-    document_server_url: str
-    config: dict
-    file_revision: int | None = None
-
-
 class CertificateTitleSuggestionResponse(BaseModel):
     source_event_title: str | None = None
     title_suggested: str

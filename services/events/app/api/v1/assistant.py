@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.schemas.assistant import AssistantChatRequest, AssistantChatResponse, AssistantContextSummary
+from app.schemas.assistant import AssistantChatRequest, AssistantData, AssistantChatResponse, AssistantContextSummary
 from app.services.assistant_service import run_assistant_chat
 from tip_common.security import AuthenticatedUser, get_current_user
 
@@ -26,5 +26,6 @@ async def assistant_chat(
         reply=result["reply"],
         source=result["source"],
         model=result.get("model"),
+        data=AssistantData.model_validate(result["data"]) if result.get("data") else None,
         context_summary=AssistantContextSummary.model_validate(summary) if summary else None,
     )

@@ -35,6 +35,16 @@ export interface Participant {
   email: string | null;
   statut: string | null;
   certificate_role: "participant" | "enseignant" | string;
+  phone?: string | null;
+  profession?: string | null;
+  gender?: string | null;
+  institution?: string | null;
+  role?: string | null;
+  payment_status?: string | null;
+  registration_source?: string | null;
+  badge_code?: string | null;
+  badge_sent_at?: string | null;
+  photo_key?: string | null;
   identity_key: string | null;
   row_number: number | null;
   imported_at: string;
@@ -114,11 +124,6 @@ export interface CertificateGenerationListResponse {
   total: number;
 }
 
-export interface CertificateEditorConfig {
-  document_server_url: string;
-  config: Record<string, unknown>;
-}
-
 export interface FetchParticipantsOptions {
   page?: number;
   page_size?: number;
@@ -137,6 +142,54 @@ export function fetchParticipants(
   const query = params.toString();
   const path = `/v1/participants/events/${eventId}${query ? `?${query}` : ""}`;
   return apiFetch<ParticipantListResponse>(path, token);
+}
+
+export interface ParticipantSearchItem {
+  id: string;
+  event_id: string;
+  full_name: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  phone: string | null;
+  profession: string | null;
+  gender?: string | null;
+  institution: string | null;
+  has_photo?: boolean;
+  role: string;
+  payment_status: string;
+  badge_code: string | null;
+  badge_sent_at?: string | null;
+  event_title: string;
+  event_country: string | null;
+  event_start_date: string | null;
+  event_end_date: string | null;
+}
+
+export interface ParticipantSearchResponse {
+  items: ParticipantSearchItem[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface ParticipantSearchParams {
+  q?: string;
+  role?: string;
+  event_id?: string;
+  country?: string;
+  year?: string;
+  payment_status?: string;
+  page?: number;
+  page_size?: number;
+}
+
+export function searchParticipants(token: string | null, params: ParticipantSearchParams) {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== "" && v !== null) qs.set(k, String(v).trim());
+  });
+  return apiFetch<ParticipantSearchResponse>(`/v1/participants/search?${qs.toString()}`, token);
 }
 
 export function fetchParticipantDetail(token: string | null, participantId: string) {
@@ -175,13 +228,6 @@ export async function importParticipants(
 export function fetchCertificateGenerations(token: string | null, eventId: string) {
   return apiFetch<CertificateGenerationListResponse>(
     `/v1/certificates/events/${eventId}/generations`,
-    token,
-  );
-}
-
-export function fetchCertificateEditorConfig(token: string | null, generationId: string) {
-  return apiFetch<CertificateEditorConfig>(
-    `/v1/certificates/generations/${generationId}/editor-config`,
     token,
   );
 }

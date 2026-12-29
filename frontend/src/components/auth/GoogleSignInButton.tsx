@@ -6,12 +6,12 @@ const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() ?? "";
 
 let scriptPromise: Promise<void> | null = null;
 
-function loadGoogleScript(): Promise<void> {
+function loadGoogleScript(locale: string): Promise<void> {
   if (window.google?.accounts?.id) return Promise.resolve();
   if (!scriptPromise) {
     scriptPromise = new Promise<void>((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = GIS_SRC;
+      script.src = `${GIS_SRC}?hl=${locale}`;
       script.async = true;
       script.defer = true;
       script.onload = () => resolve();
@@ -45,11 +45,11 @@ export default function GoogleSignInButton({
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID) {
-      setError(t("auth.googleNotConfigured"));
+      console.warn("[TIP] VITE_GOOGLE_CLIENT_ID manquant : bouton Google désactivé.");
       return;
     }
     let cancelled = false;
-    loadGoogleScript()
+    loadGoogleScript(locale)
       .then(() => {
         const container = containerRef.current;
         if (cancelled || !container || !window.google) return;
@@ -78,15 +78,31 @@ export default function GoogleSignInButton({
     };
   }, [t, text, locale]);
 
+  if (!GOOGLE_CLIENT_ID) {
+    // Client ID absent : bouton visible mais inactif (à configurer dans .env).
+    return (
+      <button
+        type="button"
+        className="btn btn-outline-secondary btn-block"
+        disabled
+        title="VITE_GOOGLE_CLIENT_ID manquant dans .env"
+      >
+        <i className="fab fa-google mr-2" />
+        {text === "continue_with" ? "Continuer avec Google" : "Se connecter avec Google"}
+      </button>
+    );
+  }
+
   return (
     <div>
       <div
         ref={containerRef}
-        className={`flex min-h-[44px] w-full justify-center ${disabled ? "pointer-events-none opacity-60" : ""}`}
+        className="d-flex justify-content-center w-100"
+        style={{ minHeight: 44, ...(disabled ? { pointerEvents: "none", opacity: 0.6 } : {}) }}
         aria-busy={disabled}
       />
       {error ? (
-        <p role="alert" className="mt-3 text-center text-sm text-error-600 dark:text-error-400">
+        <p role="alert" className="mt-3 text-center small text-danger">
           {error}
         </p>
       ) : null}

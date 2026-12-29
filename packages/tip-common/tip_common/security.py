@@ -39,11 +39,17 @@ class SessionTokenError(Exception):
     pass
 
 
-def create_session_token(settings: BaseServiceSettings, *, user_id: int, email: str) -> tuple[str, int]:
+def create_session_token(
+    settings: BaseServiceSettings, *, user_id: int, email: str, remember: bool = False
+) -> tuple[str, int]:
     """Émet le jeton de session TIP. Retourne (jeton, durée de validité en secondes)."""
     if not settings.session_jwt_secret:
         raise ValueError("SESSION_JWT_SECRET est requis")
-    ttl = max(1, settings.session_ttl_minutes) * 60
+    ttl = (
+        max(1, settings.session_remember_days) * 86400
+        if remember
+        else max(1, settings.session_ttl_minutes) * 60
+    )
     now = int(time.time())
     payload = {
         "iss": SESSION_ISSUER,

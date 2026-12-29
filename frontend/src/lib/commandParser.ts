@@ -145,7 +145,8 @@ export function parseCommand(input: string): CommandIntent {
   if (createUser) return createUser;
 
   if (
-    /(?:liste|list|affiche|show|montre|display)\s+.*(?:événements|evenements|events)/i.test(text) ||
+    (/(?:liste|list|affiche|show|montre|display)\s+.*(?:événements|evenements|events)/i.test(text) &&
+      !/enseignant|teacher|participant|apprenant|attendee/i.test(text)) ||
     /^(?:list|liste)\s+upcoming\s+events$/i.test(text)
   ) {
     return { type: "list_events" };

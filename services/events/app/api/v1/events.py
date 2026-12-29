@@ -14,6 +14,7 @@ from app.services.project_status import (
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.models.event import Event
+from app.services.event_task_service import compute_progress, percent, sync_event_tasks
 from app.models.teacher import EventTeacher, Teacher
 from app.schemas.event import (
     DashboardFinancialStats,
@@ -21,6 +22,7 @@ from app.schemas.event import (
     DashboardStatsResponse,
     EventCreate,
     EventListResponse,
+    EventRegistrationUpdate,
     EventResponse,
     EventUpdate,
     InferredEventPackage,
@@ -29,7 +31,7 @@ from app.schemas.teacher import TeacherResponse
 from tip_common.audit import record_audit_event
 from tip_common.package_types import describe_inferred_event_package
 from tip_common.redis_cache import cached_call, invalidate_prefix
-from tip_common.security import AuthenticatedUser, get_current_user, require_admin
+from tip_common.security import AuthenticatedUser, get_current_user, require_admin, require_support_or_admin
 from tip_common.event_rules import (
     assert_event_dates_editable,
     filter_update_payload_for_role,
@@ -71,6 +73,13 @@ def _apply_latest_package_meta(updates: dict, latest_package: dict | None) -> No
     updates["latest_package_zip_filename"] = latest_package["zip_filename"]
 
 
+def _apply_progress(updates: dict, progress: tuple[int, int] | None) -> None:
+    if progress is None:
+        return
+    total, done = progress
+    updates.update(tasks_total=total, tasks_done=done, progress_percent=percent(total, done))
+
+
 def _slim_list_metadata(metadata: dict | None) -> dict | None:
     """Retire le snapshot Excel (très volumineux) des réponses liste."""
     if not metadata:
@@ -97,6 +106,7 @@ def _event_to_response(
     teachers: list[Teacher] | None = None,
     *,
     latest_package: dict | None = None,
+    progress: tuple[int, int] | None = None,
     slim_metadata: bool = False,
     slim_inferred: bool = False,
 ) -> EventResponse:
@@ -109,6 +119,7 @@ def _event_to_response(
         inferred = _slim_inferred_for_list(inferred)
     updates: dict = {"teachers": teacher_items}
     _apply_latest_package_meta(updates, latest_package)
+    _apply_progress(updates, progress)
     if inferred:
         updates["inferred_package"] = InferredEventPackage.model_validate(inferred)
         return response.model_copy(update=updates)
@@ -143,11 +154,21 @@ async def _event_to_response_async(event: Event, db: AsyncSession) -> EventRespo
 
     teachers = await _load_event_teachers(db, event.id)
     package_meta = await _load_latest_package_meta(db, [event.id])
+    progress = await compute_progress(db, [event.id])
     response = EventResponse.model_validate(event)
     teacher_items = [TeacherResponse.model_validate(t) for t in teachers]
     inferred = await classify_event_package(_event_payload_for_classify(event))
     updates: dict = {"teachers": teacher_items}
+    _apply_progress(updates, progress.get(str(event.id)))
     _apply_latest_package_meta(updates, package_meta.get(str(event.id)))
+    updates["online_registrations_count"] = int(
+        (
+            await db.execute(
+                text("SELECT count(*) FROM events.participants WHERE event_id = :e AND registration_source = 'public'"),
+                {"e": event.id},
+            )
+        ).scalar_one()
+    )
     if inferred:
         updates["inferred_package"] = InferredEventPackage.model_validate(inferred)
     return response.model_copy(update=updates)
@@ -182,6 +203,9 @@ def _top_region_counts(by_region: dict[str, int], limit: int = 12) -> dict[str, 
 def _apply_update(event: Event, payload: EventUpdate) -> None:
     data = payload.model_dump(exclude_unset=True)
     data.pop("teacher_ids", None)
+    for non_null_key in ("registration_open", "registration_paid", "registration_currency"):
+        if non_null_key in data and data[non_null_key] is None:
+            data.pop(non_null_key)
     contact_patch: dict[str, str] = {}
     for contact_key in ("responsible_email", "responsible_phone"):
         if contact_key in data:
@@ -385,11 +409,13 @@ async def _list_events_impl(
     result = await db.execute(query.offset(offset).limit(page_size))
     items = result.scalars().all()
     package_meta = await _load_latest_package_meta(db, [event.id for event in items])
+    progress_by_event = await compute_progress(db, [event.id for event in items])
     return EventListResponse(
         items=[
             _event_to_response(
                 event,
                 latest_package=package_meta.get(str(event.id)),
+                progress=progress_by_event.get(str(event.id)),
                 slim_metadata=True,
                 slim_inferred=True,
             )
@@ -443,7 +469,7 @@ async def list_events(
         "page": page,
         "page_size": page_size,
         "organizer": organizer_scope,
-        "v": 3,
+        "v": 4,
     }
     return await cached_call(
         redis_url=settings.redis_url,
@@ -641,7 +667,7 @@ async def dashboard_stats(
 @router.post("/", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
 async def create_event(
     payload: EventCreate,
-    user: AuthenticatedUser = Depends(get_current_user),
+    user: AuthenticatedUser = Depends(require_support_or_admin),
     db: AsyncSession = Depends(get_db),
 ) -> Event:
     data = payload.model_dump()
@@ -666,6 +692,7 @@ async def create_event(
     event = Event(**data)
     db.add(event)
     await db.flush()
+    await sync_event_tasks(db, event)  # tâches de base du nouvel événement
     await record_audit_event(
         db,
         actor_id=user.id,
@@ -697,7 +724,7 @@ async def get_event(
 async def update_event(
     event_id: UUID,
     payload: EventUpdate,
-    user: AuthenticatedUser = Depends(get_current_user),
+    user: AuthenticatedUser = Depends(require_support_or_admin),
     db: AsyncSession = Depends(get_db),
 ) -> EventResponse:
     event = await db.get(Event, event_id)
@@ -735,10 +762,45 @@ async def update_event(
     return await _event_to_response_async(event, db)
 
 
+@router.patch("/{event_id}/registration", response_model=EventResponse)
+async def update_event_registration(
+    event_id: UUID,
+    payload: EventRegistrationUpdate,
+    user: AuthenticatedUser = Depends(require_support_or_admin),
+    db: AsyncSession = Depends(get_db),
+) -> EventResponse:
+    """Ouvre/ferme les inscriptions en ligne et règle le tarif (non bloqué par le verrou de workflow)."""
+    event = await db.get(Event, event_id)
+    if event is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Événement introuvable")
+    assert_event_access(user, event.organizer_responsible_user_id)
+    data = payload.model_dump(exclude_unset=True)
+    if data.get("registration_open") is not None:
+        event.registration_open = bool(data["registration_open"])
+    if data.get("registration_paid") is not None:
+        event.registration_paid = bool(data["registration_paid"])
+    if "registration_fee" in data:
+        if data["registration_fee"] is not None and data["registration_fee"] < 0:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Montant invalide")
+        event.registration_fee = data["registration_fee"]
+    if data.get("registration_currency"):
+        event.registration_currency = str(data["registration_currency"]).strip().upper()[:8]
+    event.updated_at = datetime.now(timezone.utc)
+    await record_audit_event(
+        db, actor_id=user.id, action="event.registration", entity_type="event", entity_id=str(event.id),
+        payload={"registration_open": event.registration_open, "registration_paid": event.registration_paid},
+    )
+    await sync_event_tasks(db, event)
+    await db.commit()
+    await db.refresh(event)
+    await _invalidate_events_cache()
+    return await _event_to_response_async(event, db)
+
+
 @router.post("/{event_id}/close", response_model=EventResponse)
 async def close_event(
     event_id: UUID,
-    user: AuthenticatedUser = Depends(get_current_user),
+    user: AuthenticatedUser = Depends(require_support_or_admin),
     db: AsyncSession = Depends(get_db),
 ) -> Event:
     event = await db.get(Event, event_id)

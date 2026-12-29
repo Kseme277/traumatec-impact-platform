@@ -18,6 +18,14 @@ class ParticipantResponse(BaseModel):
     certificate_role: str
     identity_key: str | None = None
     row_number: int | None = None
+    phone: str | None = None
+    profession: str | None = None
+    gender: str | None = None
+    photo_key: str | None = None
+    badge_code: str | None = None
+    badge_sent_at: datetime | None = None
+    registration_source: str = "import"
+    payment_status: str = "not_required"
     imported_at: datetime
     created_at: datetime
 
@@ -69,3 +77,32 @@ class ParticipantDetailResponse(BaseModel):
     participant: ParticipantResponse
     events_participated_count: int
     events: list[ParticipantEventHistoryItem]
+
+
+class ParticipantSearchItem(BaseModel):
+    id: UUID
+    event_id: UUID
+    full_name: str
+    first_name: str | None = None
+    last_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    profession: str | None = None
+    gender: str | None = None
+    institution: str | None = None
+    has_photo: bool = False
+    role: str
+    payment_status: str
+    badge_code: str | None = None
+    badge_sent_at: datetime | None = None
+    event_title: str
+    event_country: str | None = None
+    event_start_date: date | None = None
+    event_end_date: date | None = None
+
+
+class ParticipantSearchResponse(BaseModel):
+    items: list[ParticipantSearchItem]
+    total: int
+    page: int = 1
+    page_size: int = 25

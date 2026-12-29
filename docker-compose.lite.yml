@@ -1,0 +1,21 @@
+# Démarrage léger (faible connexion) : ~300 Mo à télécharger au lieu de 3-4 Go.
+#   docker compose -f docker-compose.yml -f docker-compose.lite.yml up -d --build \
+#     postgres redis minio identity events catalog docgen docgen-worker
+# Exclus : analytics, nginx.
+# Le frontend tourne hors Docker (cd frontend && npm run dev) et proxifie /api vers les ports 800x.
+# Ports hôte décalés pour ne pas entrer en conflit avec un Postgres/Redis/MinIO déjà installés
+# (modifiables via LITE_POSTGRES_PORT, LITE_REDIS_PORT, LITE_MINIO_API_PORT, LITE_MINIO_CONSOLE_PORT).
+services:
+  postgres:
+    ports: !override
+      - "${LITE_POSTGRES_PORT:-5433}:5432"
+  redis:
+    ports: !override
+      - "${LITE_REDIS_PORT:-6380}:6379"
+  minio:
+    # Image déjà présente localement (évite le build golang).
+    build: !reset null
+    image: minio/minio:latest
+    ports: !override
+      - "${LITE_MINIO_API_PORT:-9100}:9000"
+      - "${LITE_MINIO_CONSOLE_PORT:-9101}:9001"

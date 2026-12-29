@@ -1,25 +1,12 @@
 import { useMemo } from "react";
 import Chart from "react-apexcharts";
 import { ApexOptions } from "apexcharts";
-import ComponentCard from "../../components/common/ComponentCard";
+import Card from "../../components/adminlte/Card";
 import TableLoader from "../../components/common/TableLoader";
 import { useTranslation } from "../../i18n/useTranslation";
-import { useTheme } from "../../context/ThemeContext";
-import { apexThemeOptions, chartMutedTextColor, chartPrimaryTextColor } from "../../lib/chartTheme";
 import { chartEntries } from "./chartLabels";
 
-const TYPE_COLORS = [
-  "#465fff",
-  "#7592ff",
-  "#9cb9ff",
-  "#c2d6ff",
-  "#7a5af8",
-  "#9b8afb",
-  "#12b76a",
-  "#f59e0b",
-  "#f04438",
-  "#98a2b3",
-];
+const TYPE_COLORS = ["#00a65a", "#f39c12", "#dd4b39", "#00c0ef", "#605ca8", "#487a91", "#39cccc", "#d81b60", "#3c8dbc", "#999999"];
 
 interface EventsTypeChartProps {
   byType: Record<string, number>;
@@ -33,21 +20,18 @@ function truncateCenterLabel(label: string, max = 26): string {
 
 export default function EventsTypeChart({ byType, isLoading = false }: EventsTypeChartProps) {
   const { t, localeTag } = useTranslation();
-  const { theme } = useTheme();
-  const isDark = theme === "dark";
   const { categories, values } = chartEntries(byType, t("common.notProvided"));
   const total = values.reduce((sum, value) => sum + value, 0);
   const colors = categories.map((_, index) => TYPE_COLORS[index % TYPE_COLORS.length]);
 
   const options: ApexOptions = useMemo(
     () => ({
-      ...apexThemeOptions(isDark),
       colors,
       chart: {
-        fontFamily: "Outfit, sans-serif",
+        fontFamily: "Source Sans Pro, sans-serif",
         type: "donut",
         height: 300,
-        foreColor: chartMutedTextColor(isDark),
+        foreColor: "#6c757d",
       },
       labels: categories,
       legend: { show: false },
@@ -64,14 +48,14 @@ export default function EventsTypeChart({ byType, isLoading = false }: EventsTyp
                 show: true,
                 fontSize: "13px",
                 offsetY: -4,
-                color: chartMutedTextColor(isDark),
+                color: "#6c757d",
                 formatter: (label) => truncateCenterLabel(String(label)),
               },
               value: {
                 show: true,
                 fontSize: "22px",
                 fontWeight: 600,
-                color: chartPrimaryTextColor(isDark),
+                color: "#212529",
                 formatter: (value) => Number(value).toLocaleString(localeTag),
               },
               total: {
@@ -79,7 +63,7 @@ export default function EventsTypeChart({ byType, isLoading = false }: EventsTyp
                 showAlways: true,
                 label: t("charts.total"),
                 fontSize: "12px",
-                color: chartMutedTextColor(isDark),
+                color: "#6c757d",
                 formatter: (w) =>
                   w.globals.seriesTotals
                     .reduce((sum: number, value: number) => sum + value, 0)
@@ -94,7 +78,6 @@ export default function EventsTypeChart({ byType, isLoading = false }: EventsTyp
         active: { filter: { type: "none" } },
       },
       tooltip: {
-        ...apexThemeOptions(isDark).tooltip,
         y: {
           formatter: (value) => {
             const count = Number(value);
@@ -104,30 +87,33 @@ export default function EventsTypeChart({ byType, isLoading = false }: EventsTyp
         },
       },
     }),
-    [categories, colors, isDark, localeTag, t, total],
+    [categories, colors, localeTag, t, total],
   );
 
   if (isLoading) {
     return (
-      <ComponentCard title={t("charts.eventTypes")} desc={t("charts.eventTypesDesc")}>
+      <Card title={t("charts.eventTypes")}>
+        <p className="text-muted small">{t("charts.eventTypesDesc")}</p>
         <TableLoader message={t("common.loading")} />
-      </ComponentCard>
+      </Card>
     );
   }
 
   if (categories.length === 0) {
     return (
-      <ComponentCard title={t("charts.eventTypes")} desc={t("charts.eventTypesDesc")}>
-        <p className="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+      <Card title={t("charts.eventTypes")}>
+        <p className="text-muted small">{t("charts.eventTypesDesc")}</p>
+        <p className="py-5 text-center text-muted mb-0">
           {t("charts.noData")}
         </p>
-      </ComponentCard>
+      </Card>
     );
   }
 
   return (
-    <ComponentCard title={t("charts.eventTypes")} desc={t("charts.eventTypesDesc")}>
-      <Chart key={theme} options={options} series={values} type="donut" height={300} />
-    </ComponentCard>
+    <Card title={t("charts.eventTypes")}>
+        <p className="text-muted small">{t("charts.eventTypesDesc")}</p>
+      <Chart options={options} series={values} type="donut" height={300} />
+    </Card>
   );
 }

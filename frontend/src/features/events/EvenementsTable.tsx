@@ -1,18 +1,6 @@
 import { Link } from "react-router";
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, Eye, Check, Trash2, FileArchive, Download } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import Button from "../../components/ui/button/Button";
-import GuidedEmptyState from "../../components/common/GuidedEmptyState";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "../../components/ui/table";
-import TableIconButton from "../../components/common/TableIconButton";
 import { useTranslation } from "../../i18n/useTranslation";
-import { useTipAuth } from "../../context/TipAuthContext";
 import type { Evenement } from "./types";
 import { themeLabel } from "./types";
 import type { EventSortDir, EventSortField } from "./eventSort";
@@ -20,12 +8,42 @@ import { formatDateRangeFr } from "./eventDates";
 import ProjectStatusBadge from "./ProjectStatusBadge";
 import Badge from "../../components/ui/badge/Badge";
 import { getPackageGenerationUrgency, needsPackageGenerationHighlight } from "./packageGenerationUrgency";
-import { hasGeneratedPackage, isEventPackageApproved, isEventPackageRejected } from "../documents/eventWorkflowUi";
-import { workflowStatusLabel, type WorkflowStatus } from "../auth/types";
-import { workflowStatusBadgeColor } from "../documents/workflowStatusVisual";
+import { isEventPackageApproved, isEventPackageRejected } from "../documents/eventWorkflowUi";
 import { isEventOpen } from "./projectStatus";
 import { downloadGenerationZip } from "../../api/docgen";
 import { getApiToken } from "../../lib/apiToken";
+import EventProgressBar from "./EventProgressBar";
+import { showToast } from "../../lib/swal";
+import "./eventsWidgets.css";
+
+async function copyRegistrationLink(eventId: string) {
+  const link = `${window.location.origin}/inscription/${eventId}`;
+  try {
+    await navigator.clipboard.writeText(link);
+    showToast("Lien copié", "success");
+  } catch {
+    window.prompt("Lien d'inscription", link);
+  }
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("");
+}
+
+function TeamAvatar({ name, role, alt = false }: { name: string; role: string; alt?: boolean }) {
+  return (
+    <li>
+      <span className={`tip-avatar img-circle${alt ? " tip-avatar-alt" : ""}`} title={`${role} : ${name}`}>
+        {initials(name)}
+      </span>
+    </li>
+  );
+}
 
 interface EvenementsTableProps {
   events: Evenement[];
@@ -54,13 +72,9 @@ function SortIcon({
   sortDir: EventSortDir;
 }) {
   if (sortBy !== field) {
-    return <ArrowUpDown className="size-3.5 opacity-40" aria-hidden />;
+    return <i className="fas fa-sort ml-1 text-white-50" aria-hidden />;
   }
-  return sortDir === "asc" ? (
-    <ArrowUp className="size-3.5 text-brand-500" aria-hidden />
-  ) : (
-    <ArrowDown className="size-3.5 text-brand-500" aria-hidden />
-  );
+  return <i className={`fas ${sortDir === "asc" ? "fa-sort-up" : "fa-sort-down"} ml-1`} aria-hidden />;
 }
 
 export default function EvenementsTable({
@@ -71,12 +85,9 @@ export default function EvenementsTable({
   onClose,
   onDelete,
   showAdminActions = false,
-  showCreateAction = true,
-  onImportClick,
 }: EvenementsTableProps) {
-  const { t } = useTranslation();
+  const { t, localeTag } = useTranslation();
   const { getToken } = useAuth();
-  const { scopesEventsToOrganizer } = useTipAuth();
 
   const handleDownloadPackage = async (event: Evenement) => {
     if (!event.latest_package_job_id) return;
@@ -93,108 +104,74 @@ export default function EvenementsTable({
   };
 
   const sortableColumns: SortableColumn[] = [
-    { key: "project_number", label: t("events.tableProject") },
-    { key: "title", label: t("events.tableEvent") },
-    { key: "project_status", label: t("common.status") },
-    { key: "responsible_person", label: t("events.tableResponsible") },
-    { key: "start_date", label: t("events.dates") },
+    { key: "project_number", label: t("widgets.tableNumber") },
+    { key: "title", label: t("widgets.tableEvent") },
   ];
 
   if (events.length === 0) {
     return (
-      <GuidedEmptyState
-        icon={CalendarDays}
-        title={t("ux.noEventsTitle")}
-        message={scopesEventsToOrganizer ? t("ux.supportScopeDesc") : t("ux.noEventsDesc")}
-      >
-        {showCreateAction ? (
-          <Link to="/evenements/nouveau">
-            <Button size="sm">{t("events.addEvent")}</Button>
-          </Link>
-        ) : null}
-        {showAdminActions && onImportClick ? (
-          <Button size="sm" variant="outline" onClick={onImportClick}>
-            {t("events.importExcel")}
-          </Button>
-        ) : null}
-      </GuidedEmptyState>
+<p className="text-muted text-center py-5 mb-0">{t("events.noResults")}</p>
     );
   }
 
   return (
-    <div className="-mx-4 overflow-hidden sm:-mx-6">
-      <div className="overflow-x-auto px-4 sm:px-6">
-        <Table className="min-w-[920px] table-fixed w-full">
-          <colgroup>
-            <col className="w-[120px]" />
-            <col className="w-[240px]" />
-            <col className="w-[110px]" />
-            <col className="w-[140px]" />
-            <col className="w-[150px]" />
-            <col className="w-[120px]" />
-          </colgroup>
-          <TableHeader className="border-b border-gray-100 dark:border-white/[0.05]">
-            <TableRow>
-              {sortableColumns.map((column) => (
-                <TableCell
-                  key={column.key}
-                  isHeader
-                  className="px-4 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
+    <div className="table-responsive">
+      <table className="table table-hover projects mb-0" style={{ minWidth: 980 }}>
+        <thead style={{ background: "var(--tip-card-accent)", color: "#fff" }}>
+          <tr>
+            {sortableColumns.map((column) => (
+              <th key={column.key} className="border-0">
+                <button
+                  type="button"
+                  onClick={() => onSort(column.key)}
+                  className="btn btn-link p-0 text-white font-weight-bold text-decoration-none"
+                  aria-label={`${t("events.sortBy")} ${column.label}`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onSort(column.key)}
-                    className="inline-flex items-center gap-1.5 transition hover:text-brand-500 dark:hover:text-brand-400"
-                    aria-label={`${t("events.sortBy")} ${column.label}`}
-                  >
-                    <span>{column.label}</span>
-                    <SortIcon field={column.key} sortBy={sortBy} sortDir={sortDir} />
-                  </button>
-                </TableCell>
-              ))}
-              <TableCell
-                isHeader
-                className="px-4 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400"
+                  <span>{column.label}</span>
+                  <SortIcon field={column.key} sortBy={sortBy} sortDir={sortDir} />
+                </button>
+              </th>
+            ))}
+            <th className="border-0">{t("widgets.tableTeam")}</th>
+            <th className="border-0" style={{ width: 170 }}>{t("widgets.tableProgress")}</th>
+            <th className="border-0 text-center">
+              <button
+                type="button"
+                onClick={() => onSort("project_status")}
+                className="btn btn-link p-0 text-white font-weight-bold text-decoration-none"
+                aria-label={`${t("events.sortBy")} ${t("widgets.tableStatus")}`}
               >
-                {t("common.actions")}
-              </TableCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody className="divide-y divide-gray-100 dark:divide-white/[0.05]">
-            {events.map((event) => {
-              const packageUrgent = needsPackageGenerationHighlight(event);
-              const urgency = getPackageGenerationUrgency(event);
-              const validated = isEventPackageApproved(event);
-              const rejected = isEventPackageRejected(event);
-              const packageGenerated = hasGeneratedPackage(event);
-              const workflowStatus = event.latest_package_workflow as WorkflowStatus | undefined;
-              const canDownloadApproved =
-                validated &&
-                event.latest_package_job_id &&
-                event.latest_package_zip_available !== false;
-              return (
-              <TableRow
+                <span>{t("widgets.tableStatus")}</span>
+                <SortIcon field="project_status" sortBy={sortBy} sortDir={sortDir} />
+              </button>
+            </th>
+            <th className="border-0 text-right">{t("common.actions")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {events.map((event) => {
+            const packageUrgent = needsPackageGenerationHighlight(event);
+            const urgency = getPackageGenerationUrgency(event);
+            const validated = isEventPackageApproved(event);
+            const rejected = isEventPackageRejected(event);
+            const canDownloadApproved =
+              validated &&
+              event.latest_package_job_id &&
+              event.latest_package_zip_available !== false;
+            return (
+              <tr
                 key={event.id}
-                className={
-                  validated
-                    ? "bg-gray-100/70 opacity-60 hover:bg-gray-100/80 dark:bg-gray-900/30"
-                    : packageUrgent
-                    ? "bg-amber-50/35 hover:bg-amber-50/55 dark:bg-amber-500/[0.05] dark:hover:bg-amber-500/[0.08]"
-                    : "hover:bg-gray-50 dark:hover:bg-white/[0.02]"
-                }
+                className={validated ? "text-muted" : packageUrgent ? "tip-row-due" : ""}
+                style={validated ? { opacity: 0.65 } : undefined}
               >
-                <TableCell className="px-4 py-4 text-start font-mono text-theme-sm text-gray-700 dark:text-gray-300">
-                  <span className="block truncate" title={event.project_number}>
+                <td className="text-monospace small">
+                  <span className="d-block text-truncate" style={{ maxWidth: 120 }} title={event.project_number}>
                     {event.project_number}
                   </span>
-                </TableCell>
-                <TableCell className="px-4 py-4 text-start">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      to={`/evenements/${event.id}`}
-                      className="block truncate font-medium text-gray-800 transition hover:text-brand-500 dark:text-white/90 dark:hover:text-brand-400"
-                      title={event.title}
-                    >
+                </td>
+                <td>
+                  <div className="d-flex flex-wrap align-items-center" style={{ gap: ".5rem" }}>
+                    <Link to={`/evenements/${event.id}`} className="font-weight-bold" title={event.title}>
                       {event.title}
                     </Link>
                     {packageUrgent && (
@@ -202,29 +179,14 @@ export default function EvenementsTable({
                         {urgency === "overdue" ? t("events.packageOverdueBadge") : t("events.packageDueBadge")}
                       </Badge>
                     )}
-                    {packageGenerated && workflowStatus && !packageUrgent && (
-                      <Badge
-                        color={workflowStatusBadgeColor(workflowStatus)}
-                        size="sm"
-                        startIcon={<FileArchive className="size-3" aria-hidden />}
-                      >
-                        {workflowStatusLabel(workflowStatus, t)}
-                      </Badge>
-                    )}
                   </div>
                   {packageUrgent && (
-                    <Link
-                      to={`/documents/generation?event=${event.id}`}
-                      className="mt-1 inline-block text-theme-xs text-brand-600/90 hover:text-brand-600 hover:underline dark:text-brand-400"
-                    >
+                    <Link to={`/documents/generation?event=${event.id}`} className="small d-block">
                       {t("events.packageDueLink")}
                     </Link>
                   )}
                   {!packageUrgent && rejected && (
-                    <Link
-                      to={`/documents/generation?event=${event.id}`}
-                      className="mt-1 inline-block text-theme-xs text-brand-600/90 hover:text-brand-600 hover:underline dark:text-brand-400"
-                    >
+                    <Link to={`/documents/generation?event=${event.id}`} className="small d-block">
                       {t("events.packageRegenerateLink")}
                     </Link>
                   )}
@@ -232,78 +194,93 @@ export default function EvenementsTable({
                     <button
                       type="button"
                       onClick={() => void handleDownloadPackage(event)}
-                      className="mt-1 inline-flex items-center gap-1 text-theme-xs text-brand-600/90 hover:text-brand-600 hover:underline dark:text-brand-400"
+                      className="btn btn-link btn-sm p-0 d-block"
                     >
-                      <Download className="size-3" aria-hidden />
+                      <i className="fas fa-download mr-1" aria-hidden />
                       {t("documents.downloadValidatedPackage")}
                     </button>
                   )}
-                  {!packageUrgent && validated && event.latest_package_zip_available === false && (
-                    <span className="mt-1 block text-theme-xs text-gray-400 dark:text-gray-500">
-                      {t("documents.zipExpiredShort")}
-                    </span>
-                  )}
-                  {packageGenerated && !packageUrgent && !rejected && !validated && (
-                    <Link
-                      to={`/evenements/${event.id}`}
-                      className="mt-1 inline-flex items-center gap-1 text-theme-xs text-gray-600 hover:text-brand-600 hover:underline dark:text-gray-400 dark:hover:text-brand-400"
-                    >
-                      <FileArchive className="size-3" aria-hidden />
-                      {t("events.packageGeneratedLink")}
-                    </Link>
-                  )}
-                  {(event.city || event.country || event.preparation_theme) && (
-                    <span className="mt-1 block truncate text-theme-xs text-gray-500 dark:text-gray-400">
-                      {[event.city, event.country].filter(Boolean).join(", ")}
-                      {event.preparation_theme ? ` · ${themeLabel(event.preparation_theme)}` : ""}
-                    </span>
-                  )}
-                </TableCell>
-                <TableCell className="px-4 py-4 text-start">
+                  <small className="d-block text-muted">
+                    {[
+                      `${t("widgets.created")} ${new Date(event.created_at).toLocaleDateString(localeTag)}`,
+                      [event.city, event.country].filter(Boolean).join(", "),
+                      formatDateRangeFr(event.start_date, event.end_date),
+                      event.preparation_theme ? themeLabel(event.preparation_theme) : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                </td>
+                <td>
+                  <ul className="tip-avatar-list">
+                    {event.responsible_person ? (
+                      <TeamAvatar name={event.responsible_person} role={t("widgets.supportManager")} />
+                    ) : null}
+                    {event.national_responsible_name ? (
+                      <TeamAvatar name={event.national_responsible_name} role={t("widgets.nationalManager")} alt />
+                    ) : null}
+                    {!event.responsible_person && !event.national_responsible_name ? (
+                      <li className="text-muted small">{t("widgets.noTeam")}</li>
+                    ) : null}
+                  </ul>
+                </td>
+                <td>
+                  <EventProgressBar event={event} to={`/evenements/${event.id}?tab=tasks`} />
+                </td>
+                <td className="text-center">
                   <ProjectStatusBadge projectStatus={event.project_status} />
-                </TableCell>
-                <TableCell className="px-4 py-4 text-start text-theme-sm text-gray-600 dark:text-gray-300">
-                  <span className="block truncate" title={event.responsible_person ?? undefined}>
-                    {event.responsible_person ?? "—"}
-                  </span>
-                </TableCell>
-                <TableCell className="px-4 py-4 text-start text-theme-sm text-gray-600 dark:text-gray-300 whitespace-nowrap">
-                  {formatDateRangeFr(event.start_date, event.end_date)}
-                </TableCell>
-                <TableCell className="px-4 py-4 text-start">
-                  <div className="flex items-center gap-1">
-                    <TableIconButton
-                      label={t("events.viewDetails")}
-                      href={`/evenements/${event.id}`}
-                    >
-                      <Eye className="size-5" strokeWidth={1.75} aria-hidden />
-                    </TableIconButton>
-                    {isEventOpen(event.project_status) && (
-                      <TableIconButton
-                        label={t("events.closeEvent")}
-                        variant="success"
+                </td>
+                <td className="text-right text-nowrap">
+                  {event.registration_open && (
+                    <>
+                      <span className="badge badge-success mr-1" title={t("registration.openedBadge")}>
+                        <i className="fas fa-user-plus" aria-hidden /> {t("registration.openedBadge")}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-outline-success btn-sm mr-1"
+                        title={t("registration.copyLink")}
+                        aria-label={t("registration.copyLink")}
+                        onClick={() => void copyRegistrationLink(event.id)}
+                      >
+                        <i className="fas fa-link" aria-hidden />
+                      </button>
+                    </>
+                  )}
+                  <Link className="btn btn-outline-secondary btn-sm" to={`/evenements/${event.id}`}>
+                    <i className="fas fa-folder" aria-hidden /> {t("widgets.view")}
+                  </Link>{" "}
+                  <Link className="btn btn-outline-secondary btn-sm" to={`/evenements/${event.id}/modifier`}>
+                    <i className="fas fa-pencil-alt" aria-hidden /> {t("widgets.edit")}
+                  </Link>
+                  {isEventOpen(event.project_status) && (
+                    <>
+                      {" "}
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary btn-sm"
+                        title={t("events.closeEvent")}
+                        aria-label={t("events.closeEvent")}
                         onClick={() => onClose(event)}
                       >
-                        <Check className="size-5" strokeWidth={1.75} aria-hidden />
-                      </TableIconButton>
-                    )}
-                    {showAdminActions && (
-                      <TableIconButton
-                        label={t("events.deleteEvent")}
-                        variant="danger"
-                        onClick={() => onDelete(event)}
-                      >
-                        <Trash2 className="size-5" strokeWidth={1.75} aria-hidden />
-                      </TableIconButton>
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
+                        <i className="fas fa-check" aria-hidden />
+                      </button>
+                    </>
+                  )}
+                  {showAdminActions && (
+                    <>
+                      {" "}
+                      <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => onDelete(event)}>
+                        <i className="fas fa-trash" aria-hidden /> {t("widgets.delete")}
+                      </button>
+                    </>
+                  )}
+                </td>
+              </tr>
             );
-            })}
-          </TableBody>
-        </Table>
-      </div>
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

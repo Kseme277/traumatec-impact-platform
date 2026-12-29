@@ -60,6 +60,10 @@ export interface WorkflowQueueItem {
   phase_due_at?: string | null;
   is_overdue?: boolean;
   organizer_responsible_user_id?: number | null;
+  event_start_date?: string | null;
+  event_end_date?: string | null;
+  event_city?: string | null;
+  event_country?: string | null;
 }
 
 export interface WorkflowStats {
@@ -165,28 +169,51 @@ export function rejectValidator(token: string | null, jobId: string, comment: st
   });
 }
 
+export interface DeliverySentItem {
+  id: string;
+  to: string;
+  cc: string | null;
+  subject: string;
+  sent_at: string;
+  actor_name: string | null;
+}
+
+export interface DeliveryDraft {
+  recipient_email: string;
+  cc: string;
+  subject: string;
+  body: string;
+  mailto_url: string;
+  attachment_filename: string | null;
+  attachment_size_bytes: number | null;
+  smtp_enabled: boolean;
+  sent: DeliverySentItem[];
+}
+
+export interface SendDeliveryResult {
+  sent: boolean;
+  reason: string | null;
+  mailto_url: string | null;
+}
+
+export function fetchDeliveryDraft(token: string | null, jobId: string) {
+  return apiFetch<DeliveryDraft>(`/v1/generations/${jobId}/delivery-draft`, token);
+}
+
+export function sendDelivery(
+  token: string | null,
+  jobId: string,
+  payload: { to: string; cc: string | null; subject: string; body: string },
+) {
+  return apiFetch<SendDeliveryResult>(`/v1/generations/${jobId}/send-delivery`, token, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export function fetchDeliveryMailto(token: string | null, jobId: string) {
   return apiFetch<{ mailto_url: string; recipient_email: string; subject: string }>(
     `/v1/generations/${jobId}/delivery-mailto`,
-    token,
-  );
-}
-
-export interface PackageFileEditorConfig {
-  document_server_url: string;
-  config: Record<string, unknown>;
-  file_revision?: number;
-}
-
-export function fetchPackageFileEditorConfig(
-  token: string | null,
-  jobId: string,
-  templateCode: string,
-  mode: "view" | "edit" = "view",
-) {
-  const query = mode === "edit" ? "?mode=edit" : "";
-  return apiFetch<PackageFileEditorConfig>(
-    `/v1/generations/${jobId}/files/${encodeURIComponent(templateCode)}/editor-config${query}`,
     token,
   );
 }
@@ -199,24 +226,6 @@ export function fetchPackageFileRevision(
   return apiFetch<{ revision: number }>(
     `/v1/generations/${jobId}/files/${encodeURIComponent(templateCode)}/file-revision`,
     token,
-  );
-}
-
-export function forceSavePackageFile(
-  token: string | null,
-  jobId: string,
-  templateCode: string,
-) {
-  return apiFetch<{
-    error: number;
-    revision: number;
-    no_changes?: boolean;
-    saved?: boolean;
-    timeout?: boolean;
-  }>(
-    `/v1/generations/${jobId}/files/${encodeURIComponent(templateCode)}/onlyoffice-forcesave`,
-    token,
-    { method: "POST" },
   );
 }
 

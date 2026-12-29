@@ -1,11 +1,10 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import HelpTipAlert from "../../components/common/HelpTipAlert";
+import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import Label from "../../components/form/Label";
 import Input from "../../components/form/input/InputField";
 import Select from "../../components/form/Select";
 import MultiSelect from "../../components/form/MultiSelect";
 import GeoLocationSelect from "../../components/form/GeoLocationSelect";
-import Button from "../../components/ui/button/Button";
+import Card from "../../components/adminlte/Card";
 import { useTranslation } from "../../i18n/useTranslation";
 import { useTipAuth } from "../../context/TipAuthContext";
 import { fetchTeachers, teacherLabel } from "../../api/teachers";
@@ -27,6 +26,8 @@ interface EvenementFormProps {
   initial?: Evenement | null;
   isSubmitting?: boolean;
   submitLabel?: string;
+  /** Titre de la carte (ex. « Créer un événement »). */
+  title?: string;
   onSubmit: (payload: EvenementPayload) => Promise<void>;
   onCancel?: () => void;
 }
@@ -63,10 +64,43 @@ const emptyForm: EvenementPayload = {
   status: "imported",
 };
 
+interface FieldProps {
+  label: ReactNode;
+  required?: boolean;
+  hint?: ReactNode;
+  children: ReactNode;
+}
+
+/** Ligne de formulaire horizontale AID Impact : libellé à droite (col-sm-3), champ (col-sm-9). */
+function Field({ label, required = false, hint, children }: FieldProps) {
+  return (
+    <div className="form-group row">
+      <Label className="col-sm-3 col-form-label text-sm-right">
+        {label}
+        {required ? <span className="text-danger ml-1" aria-hidden="true">*</span> : null}
+      </Label>
+      <div className="col-sm-9">
+        {children}
+        {hint ? <small className="form-text text-muted">{hint}</small> : null}
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, last = false, children }: { title: string; last?: boolean; children: ReactNode }) {
+  return (
+    <section className={last ? "" : "mb-5"}>
+      <h5 className="mb-4 pb-2 border-bottom">{title}</h5>
+      <div className="col-lg-10 px-0">{children}</div>
+    </section>
+  );
+}
+
 export default function EvenementForm({
   initial = null,
   isSubmitting = false,
   submitLabel,
+  title,
   onSubmit,
   onCancel,
 }: EvenementFormProps) {
@@ -292,275 +326,169 @@ export default function EvenementForm({
 
   const resolvedSubmitLabel = submitLabel ?? t("common.save");
 
-  const readinessIssues = useMemo(() => {
-    const isNonop = themeChoice === "operatory-nonop";
-    const draft: EvenementPayload = {
-      ...form,
-      event_type: form.event_type || null,
-      responsible_person: form.responsible_person || form.national_responsible_name || null,
-      national_responsible_name: form.national_responsible_name || null,
-      national_responsible_email: form.national_responsible_email || null,
-      national_responsible_phone: form.national_responsible_phone || null,
-      organizer_responsible_user_id: form.organizer_responsible_user_id ?? null,
-      teacher_ids: form.teacher_ids ?? [],
-      project_status: form.project_status || "Open",
-      country: form.country || null,
-      city: form.city || null,
-      region: form.region || null,
-      start_date: form.start_date || null,
-      end_date: form.end_date || null,
-      preparation_theme: activityKind === "faculty"
-        ? null
-        : ((isNonop ? "operatory" : form.preparation_theme) as PreparationTheme | null) || null,
-      package_type_override: isNonop ? "NONOP_C" : null,
-      status: form.status as EventStatus,
-    };
-    return validateEventFormPayload(draft, t);
-  }, [activityKind, form, t, themeChoice]);
 
-  const showImportLockedHint = Boolean(initial) && !isAdmin;
+  const footer = (
+    <>
+      {onCancel && (
+        <button type="button" className="btn btn-default mr-2" onClick={onCancel} disabled={isSubmitting}>
+          {t("common.cancel")}
+        </button>
+      )}
+      <button type="submit" className="btn btn-success" disabled={isSubmitting}>
+        {isSubmitting ? t("common.saving") : resolvedSubmitLabel}
+      </button>
+    </>
+  );
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      {showImportLockedHint ? (
-        <HelpTipAlert
-          variant="info"
-          title={t("ux.importLockedTitle")}
-          message={t("ux.importLockedDesc")}
-        />
-      ) : null}
+    <form onSubmit={handleSubmit} className="form-horizontal">
+      <Card title={title} footer={footer}>
+        <Section title={t("events.sectionIdentity")}>
+          <Field label={t("events.project")} required>
+            <Input
+              value={form.project_number}
+              onChange={(e) => setForm({ ...form, project_number: e.target.value })}
+              placeholder="2026-001"
+              disabled={fieldLocked("project_number")}
+            />
+          </Field>
+          <Field label={t("events.eventTitle")} required>
+            <Input
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              placeholder={t("events.titlePlaceholder")}
+            />
+          </Field>
+          <Field label={t("events.activityType")}>
+            <Select
+              options={eventTypeOptions}
+              value={form.event_type ?? ""}
+              onChange={(value) => setForm({ ...form, event_type: value })}
+              disabled={fieldLocked("event_type")}
+              placeholder="— Choisir un type —"
+            />
+          </Field>
+          {activityKind === "faculty" ? null : (
+            <Field label={t("events.theme")}>
+              <Select
+                placeholder={t("events.chooseTheme")}
+                options={themeOptions}
+                value={themeChoice}
+                onChange={(value) => {
+                  setThemeChoice(value);
+                  if (value === "operatory-nonop") {
+                    setForm({ ...form, preparation_theme: "operatory" });
+                    return;
+                  }
+                  setForm({
+                    ...form,
+                    preparation_theme: (value || null) as PreparationTheme | null,
+                  });
+                }}
+              />
+            </Field>
+          )}
+          <Field label={t("events.status")}>
+            <Select
+              options={projectStatusOptions}
+              value={form.project_status ?? "Open"}
+              onChange={(value) => setForm({ ...form, project_status: value })}
+              disabled={fieldLocked("project_status")}
+            />
+          </Field>
+          <Field label={t("events.tipStatus")}>
+            <Select
+              options={statusOptions}
+              value={form.status ?? "imported"}
+              onChange={(value) => setForm({ ...form, status: value as EventStatus })}
+            />
+          </Field>
+        </Section>
 
-      {readinessIssues.length > 0 ? (
-        <HelpTipAlert
-          variant="warning"
-          title={t("ux.formIssuesTitle")}
-          message={readinessIssues.join(" · ")}
-        />
-      ) : initial?.id ? (
-        <HelpTipAlert
-          variant="success"
-          title={t("ux.formReadyTitle")}
-          message={t("ux.formReadyDesc")}
-          linkHref={`/documents/generation?event=${initial.id}`}
-          linkText={t("ux.goToGeneration")}
-        />
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        <div>
-          <Label>
-            {t("events.project")} <span className="text-error-500">*</span>
-          </Label>
-          <Input
-            value={form.project_number}
-            onChange={(e) => setForm({ ...form, project_number: e.target.value })}
-            placeholder="2026-001"
-            disabled={fieldLocked("project_number")}
+        <Section title={t("events.sectionDatesPlace")}>
+          <Field label={t("events.startDate")}>
+            <Input
+              type="date"
+              value={form.start_date ?? ""}
+              onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+              disabled={fieldLocked("start_date")}
+            />
+          </Field>
+          <Field label={t("events.endDate")}>
+            <Input
+              type="date"
+              value={form.end_date ?? ""}
+              onChange={(e) => setForm({ ...form, end_date: e.target.value })}
+              disabled={fieldLocked("end_date")}
+            />
+          </Field>
+          <GeoLocationSelect
+            country={form.country ?? ""}
+            region={form.region ?? ""}
+            city={form.city ?? ""}
+            disabled={fieldLocked("country")}
+            onChange={({ country, region, city }) => setForm({ ...form, country, region, city })}
           />
-        </div>
-        <div>
-          <Label>{t("events.activityType")}</Label>
-          <Select
-            options={eventTypeOptions}
-            value={form.event_type ?? ""}
-            onChange={(value) => setForm({ ...form, event_type: value })}
-            disabled={fieldLocked("event_type")}
-            placeholder="— Choisir un type —"
-          />
-        </div>
-      </div>
+        </Section>
 
-      <div>
-        <Label>
-          {t("events.eventTitle")} <span className="text-error-500">*</span>
-        </Label>
-        <Input
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
-          placeholder={t("events.titlePlaceholder")}
-        />
-      </div>
-
-      <div className="rounded-xl border border-gray-100 p-4 dark:border-gray-800">
-        <p className="mb-4 text-sm font-medium text-gray-700 dark:text-gray-300">
-          {t("events.nationalResponsibleSection")}
-        </p>
-        <div className="space-y-4">
-          <div>
-            <Label>
-              {t("events.nationalContactLabel")} <span className="text-error-500">*</span>
-            </Label>
+        <Section title={t("events.sectionResponsibles")} last>
+          <Field label={t("events.organizerResponsible")} required>
+            <Select
+              options={organizerOptions}
+              value={form.organizer_responsible_user_id ? String(form.organizer_responsible_user_id) : ""}
+              onChange={(value) =>
+                setForm({
+                  ...form,
+                  organizer_responsible_user_id: value ? Number(value) : null,
+                })
+              }
+              placeholder="— Choisir un utilisateur support —"
+            />
+          </Field>
+          <Field label={t("events.nationalContactLabel")} required>
             <Select
               options={nationalOptions}
               value={nationalContactId}
               onChange={applyNationalContact}
               placeholder="— Choisir dans le référentiel —"
             />
-            {nationalContacts.length === 0 ? (
-              <p className="mt-1 text-xs text-gray-500">
-                Aucun contact national en base — l&apos;admin peut en créer via l&apos;API.
-              </p>
-            ) : null}
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <Label>
-                {t("events.responsible")} <span className="text-error-500">*</span>
-              </Label>
-              <Input
-                value={form.national_responsible_name ?? ""}
-                onChange={(e) =>
-                  setForm({ ...form, national_responsible_name: e.target.value, responsible_person: e.target.value })
-                }
-                placeholder={t("events.responsiblePlaceholder")}
-              />
-            </div>
-            <div>
-              <Label>
-                {t("events.responsibleEmail")} <span className="text-error-500">*</span>
-              </Label>
-              <Input
-                type="email"
-                value={form.national_responsible_email ?? ""}
-                onChange={(e) => setForm({ ...form, national_responsible_email: e.target.value })}
-                placeholder="responsable@exemple.org"
-              />
-            </div>
-            <div>
-              <Label>
-                {t("events.responsiblePhone")} <span className="text-error-500">*</span>
-              </Label>
-              <Input
-                type="tel"
-                value={form.national_responsible_phone ?? ""}
-                onChange={(e) => setForm({ ...form, national_responsible_phone: e.target.value })}
-                placeholder="+221 77 000 00 00"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        <div>
-          <Label>
-            {t("events.organizerResponsible")} <span className="text-error-500">*</span>
-          </Label>
-          <Select
-            options={organizerOptions}
-            value={form.organizer_responsible_user_id ? String(form.organizer_responsible_user_id) : ""}
-            onChange={(value) =>
-              setForm({
-                ...form,
-                organizer_responsible_user_id: value ? Number(value) : null,
-              })
-            }
-            placeholder="— Choisir un utilisateur support —"
-          />
-        </div>
-        <div>
-          <Label>{t("events.status")}</Label>
-          <Select
-            options={projectStatusOptions}
-            value={form.project_status ?? "Open"}
-            onChange={(value) => setForm({ ...form, project_status: value })}
-            disabled={fieldLocked("project_status")}
-          />
-        </div>
-        {activityKind === "faculty" ? (
-          <div>
-            <Label>{t("events.theme")}</Label>
-            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t("events.facultyNoTheme")}</p>
-          </div>
-        ) : (
-          <div>
-            <Label>{t("events.theme")}</Label>
-            <Select
-              placeholder={t("events.chooseTheme")}
-              options={themeOptions}
-              value={themeChoice}
-              onChange={(value) => {
-                setThemeChoice(value);
-                if (value === "operatory-nonop") {
-                  setForm({ ...form, preparation_theme: "operatory" });
-                  return;
-                }
-                setForm({
-                  ...form,
-                  preparation_theme: (value || null) as PreparationTheme | null,
-                });
-              }}
+          </Field>
+          <Field label={t("events.responsible")} required>
+            <Input
+              value={form.national_responsible_name ?? ""}
+              onChange={(e) =>
+                setForm({ ...form, national_responsible_name: e.target.value, responsible_person: e.target.value })
+              }
+              placeholder={t("events.responsiblePlaceholder")}
+            />
+          </Field>
+          <Field label={t("events.responsibleEmail")} required>
+            <Input
+              type="email"
+              value={form.national_responsible_email ?? ""}
+              onChange={(e) => setForm({ ...form, national_responsible_email: e.target.value })}
+              placeholder="responsable@exemple.org"
+            />
+          </Field>
+          <Field label={t("events.responsiblePhone")} required>
+            <Input
+              type="tel"
+              value={form.national_responsible_phone ?? ""}
+              onChange={(e) => setForm({ ...form, national_responsible_phone: e.target.value })}
+              placeholder="+221 77 000 00 00"
+            />
+          </Field>
+          <div className="form-group">
+            <MultiSelect
+              label={t("events.teachersOptional")}
+              placeholder="— Sélectionner un ou plusieurs enseignants —"
+              options={teacherSelectOptions}
+              value={form.teacher_ids ?? []}
+              onChange={(ids) => setForm({ ...form, teacher_ids: ids })}
             />
           </div>
-        )}
-        <div>
-          <Label>{t("events.tipStatus")}</Label>
-          <Select
-            options={statusOptions}
-            value={form.status ?? "imported"}
-            onChange={(value) => setForm({ ...form, status: value as EventStatus })}
-          />
-        </div>
-      </div>
-
-      <GeoLocationSelect
-        country={form.country ?? ""}
-        region={form.region ?? ""}
-        city={form.city ?? ""}
-        disabled={fieldLocked("country")}
-        onChange={({ country, region, city }) => setForm({ ...form, country, region, city })}
-      />
-
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        <div>
-          <Label>{t("events.startDate")}</Label>
-          <Input
-            type="date"
-            value={form.start_date ?? ""}
-            onChange={(e) => setForm({ ...form, start_date: e.target.value })}
-            disabled={fieldLocked("start_date")}
-          />
-        </div>
-        <div>
-          <Label>{t("events.endDate")}</Label>
-          <Input
-            type="date"
-            value={form.end_date ?? ""}
-            onChange={(e) => setForm({ ...form, end_date: e.target.value })}
-            disabled={fieldLocked("end_date")}
-          />
-        </div>
-      </div>
-
-      <div>
-        <MultiSelect
-          label={t("events.teachersOptional")}
-          placeholder="— Sélectionner un ou plusieurs enseignants —"
-          options={teacherSelectOptions}
-          value={form.teacher_ids ?? []}
-          onChange={(ids) => setForm({ ...form, teacher_ids: ids })}
-        />
-        {teachers.length === 0 ? (
-          <p className="mt-1 text-xs text-gray-500">Référentiel enseignants vide — contactez un administrateur.</p>
-        ) : null}
-      </div>
-
-      {!isAdmin ? (
-        <p className="text-xs text-gray-500">
-          Les champs importés (projet, type, lieu, dates, statut projet) sont en lecture seule pour le support administratif.
-        </p>
-      ) : null}
-
-      <div className="flex flex-wrap justify-end gap-3 border-t border-gray-100 pt-6 dark:border-gray-800">
-        {onCancel && (
-          <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={isSubmitting}>
-            {t("common.cancel")}
-          </Button>
-        )}
-        <Button type="submit" size="sm" disabled={isSubmitting}>
-          {isSubmitting ? t("common.saving") : resolvedSubmitLabel}
-        </Button>
-      </div>
+        </Section>
+      </Card>
     </form>
   );
 }

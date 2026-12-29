@@ -24,11 +24,6 @@ class TemplateUploadResponse(BaseModel):
     message: str
 
 
-class TemplateEditorConfigResponse(BaseModel):
-    document_server_url: str
-    config: dict
-
-
 class TemplateVariableGuideItem(BaseModel):
     key: str
     placeholders: list[str]

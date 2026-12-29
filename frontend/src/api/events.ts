@@ -188,6 +188,22 @@ export function updateEvent(token: string | null, eventId: string, payload: Part
   });
 }
 
+export function updateEventRegistration(
+  token: string | null,
+  eventId: string,
+  payload: {
+    registration_open?: boolean;
+    registration_paid?: boolean;
+    registration_fee?: number | null;
+    registration_currency?: string;
+  },
+) {
+  return apiFetch<Evenement>(`/v1/events/${eventId}/registration`, token, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
 export function closeEvent(token: string | null, eventId: string) {
   return apiFetch<Evenement>(`/v1/events/${eventId}/close`, token, {
     method: "POST",

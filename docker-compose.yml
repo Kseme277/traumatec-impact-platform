@@ -46,79 +46,11 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-      MINIO_PROMETHEUS_AUTH_TYPE: public
     ports:
       - "${MINIO_API_PORT:-9000}:9000"
       - "${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - minio_data:/data
-
-  prometheus:
-    image: prom/prometheus:v2.55.1
-    command:
-      - --config.file=/etc/prometheus/prometheus.yml
-      - --storage.tsdb.path=/prometheus
-      - --web.enable-lifecycle
-    volumes:
-      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheus_data:/prometheus
-    ports:
-      - "${PROMETHEUS_PORT:-9090}:9090"
-    depends_on:
-      - postgres-exporter
-      - redis-exporter
-      - minio
-      - cadvisor
-
-  postgres-exporter:
-    image: prometheuscommunity/postgres-exporter:v0.15.0
-    environment:
-      DATA_SOURCE_NAME: postgresql://${POSTGRES_USER:-tip}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-tip}?sslmode=disable
-    depends_on:
-      postgres:
-        condition: service_healthy
-
-  redis-exporter:
-    image: oliver006/redis_exporter:v1.66.0
-    environment:
-      REDIS_ADDR: redis:6379
-    depends_on:
-      redis:
-        condition: service_healthy
-
-  cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.49.1
-    privileged: true
-    devices:
-      - /dev/kmsg:/dev/kmsg
-    volumes:
-      - /:/rootfs:ro
-      - /var/run:/var/run:ro
-      - /sys:/sys:ro
-      - /var/lib/docker/:/var/lib/docker:ro
-      - /dev/disk/:/dev/disk:ro
-    ports:
-      - "${CADVISOR_PORT:-8089}:8080"
-
-  grafana:
-    image: grafana/grafana:11.4.0
-    environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-tip_grafana}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-grafana}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_SERVER_ROOT_URL: http://localhost:${GRAFANA_PORT:-3001}
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/tip-overview.json
-      # Évite un crash-loop si le provisioning alerting échoue (fichier YAML invalide)
-      GF_UNIFIED_ALERTING_INITIALIZATION_TIMEOUT: 60s
-    volumes:
-      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - grafana_data:/var/lib/grafana
-    ports:
-      - "${GRAFANA_PORT:-3001}:3000"
-    depends_on:
-      - prometheus
-    restart: unless-stopped
 
   identity:
     build:
@@ -141,10 +73,12 @@ services:
       SERVICE_NAME: identity
       SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:?SESSION_JWT_SECRET requis (voir .env.example)}
       SESSION_TTL_MINUTES: ${SESSION_TTL_MINUTES:-720}
+      SESSION_REMEMBER_DAYS: ${SESSION_REMEMBER_DAYS:-30}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
       BOOTSTRAP_ADMIN_NOM: ${BOOTSTRAP_ADMIN_NOM:-}
       BOOTSTRAP_ADMIN_PRENOM: ${BOOTSTRAP_ADMIN_PRENOM:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
@@ -159,13 +93,6 @@ services:
       SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      GUIDES_BRIDGE_ENABLED: ${GUIDES_BRIDGE_ENABLED:-false}
-      GUIDES_API_URL: ${GUIDES_API_URL:-}
-      GUIDES_WEB_URL: ${GUIDES_WEB_URL:-}
-      GUIDES_PROXY_WEB_URL: ${GUIDES_PROXY_WEB_URL:-}
-      GUIDES_COMPANY_SLUG: ${GUIDES_COMPANY_SLUG:-}
-      GUIDES_BRIDGE_EMAIL: ${GUIDES_BRIDGE_EMAIL:-}
-      GUIDES_BRIDGE_PASSWORD: ${GUIDES_BRIDGE_PASSWORD:-}
       REDIS_URL: redis://redis:6379/0
       PYTHONPATH: /packages/tip-common
     volumes:
@@ -236,16 +163,6 @@ services:
       minio:
         condition: service_started
 
-  onlyoffice:
-    image: onlyoffice/documentserver:8.0.1
-    environment:
-      JWT_ENABLED: "false"
-      # Autorise catalog:8003 / minio (réseau Docker) — sinon « Échec du téléchargement »
-      ALLOW_PRIVATE_IP_ADDRESS: "true"
-      ALLOW_META_IP_ADDRESS: "true"
-    ports:
-      - "${ONLYOFFICE_PORT:-9980}:80"
-
   catalog:
     build:
       context: .
@@ -271,9 +188,6 @@ services:
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
       MINIO_BUCKET: ${MINIO_BUCKET:-tip-documents}
       SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:?SESSION_JWT_SECRET requis (voir .env.example)}
-      ONLYOFFICE_PUBLIC_URL: ${ONLYOFFICE_PUBLIC_URL:-http://localhost:9980}
-      CATALOG_INTERNAL_URL: http://catalog:8003
-      ONLYOFFICE_FILE_SECRET: ${ONLYOFFICE_FILE_SECRET:-change-me-onlyoffice-file-secret}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       NVIDIA_API_BASE_URL: ${NVIDIA_API_BASE_URL:-https://integrate.api.nvidia.com/v1}
       NVIDIA_CLASSIFIER_MODEL: ${NVIDIA_CLASSIFIER_MODEL:-meta/llama-3.3-70b-instruct}
@@ -300,8 +214,6 @@ services:
       redis:
         condition: service_healthy
       minio:
-        condition: service_started
-      onlyoffice:
         condition: service_started
 
   docgen:
@@ -343,9 +255,6 @@ services:
       NVIDIA_CLASSIFIER_MAX_TOKENS: ${NVIDIA_CLASSIFIER_MAX_TOKENS:-256}
       DOCGEN_INTERNAL_URL: http://docgen:8004
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
-      ONLYOFFICE_PUBLIC_URL: ${ONLYOFFICE_PUBLIC_URL:-http://localhost:9980}
-      ONLYOFFICE_INTERNAL_URL: http://onlyoffice
-      ONLYOFFICE_FILE_SECRET: ${ONLYOFFICE_FILE_SECRET:-change-me-onlyoffice-file-secret}
       PYTHONPATH: /packages/tip-common
     volumes:
       - ./services/docgen/app:/app/app
@@ -473,10 +382,7 @@ services:
       VITE_DOCKER_DEV: "true"
       VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       VITE_API_BASE_URL: /api
-      VITE_GUIDES_URL: ${VITE_GUIDES_URL:-http://192.168.1.45:3100}
-      VITE_GUIDES_API_URL: ${VITE_GUIDES_API_URL:-http://192.168.1.45:3080}
-      VITE_GUIDES_HANDOFF_URL: ${VITE_GUIDES_HANDOFF_URL:-}
-      VITE_ONLYOFFICE_URL: ${ONLYOFFICE_PUBLIC_URL:-http://localhost:9980}
+      VITE_DOCS_URL: ${VITE_DOCS_URL:-}
     volumes:
       - ./frontend:/app
       - /app/node_modules
@@ -488,10 +394,8 @@ services:
     image: nginx:1.27-alpine
     ports:
       - "${NGINX_PORT:-8080}:80"
-      - "${GUIDES_PROXY_PORT:-3101}:3101"
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./frontend/public/guidehub-handoff.html:/var/www/guidehub-handoff.html:ro
     depends_on:
       identity:
         condition: service_started
@@ -510,5 +414,3 @@ services:
 volumes:
   pgdata:
   minio_data:
-  prometheus_data:
-  grafana_data:

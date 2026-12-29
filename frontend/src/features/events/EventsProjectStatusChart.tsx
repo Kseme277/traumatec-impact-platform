@@ -1,14 +1,14 @@
 import Chart from "react-apexcharts";
 import { ApexOptions } from "apexcharts";
-import ComponentCard from "../../components/common/ComponentCard";
+import Card from "../../components/adminlte/Card";
 import TableLoader from "../../components/common/TableLoader";
 import { useTranslation } from "../../i18n/useTranslation";
 
 const STATUS_COLORS: Record<string, string> = {
-  Open: "#f59e0b",
-  Closed: "#12b76a",
-  Cancelled: "#f04438",
-  Unknown: "#98a2b3",
+  Open: "#00a65a",
+  Closed: "#f39c12",
+  Cancelled: "#dd4b39",
+  Unknown: "#999999",
 };
 
 interface EventsProjectStatusChartProps {
@@ -28,7 +28,7 @@ export default function EventsProjectStatusChart({
   const options: ApexOptions = {
     colors,
     chart: {
-      fontFamily: "Outfit, sans-serif",
+      fontFamily: "Source Sans Pro, sans-serif",
       type: "donut",
       height: 300,
     },
@@ -59,25 +59,28 @@ export default function EventsProjectStatusChart({
 
   if (isLoading) {
     return (
-      <ComponentCard title={t("charts.projectStatus")} desc={t("charts.projectStatusDesc")}>
+      <Card title={t("charts.projectStatus")}>
+        <p className="text-muted small">{t("charts.projectStatusDesc")}</p>
         <TableLoader message={t("charts.loadingStats")} />
-      </ComponentCard>
+      </Card>
     );
   }
 
   if (labels.length === 0) {
     return (
-      <ComponentCard title={t("charts.projectStatus")} desc={t("charts.projectStatusDesc")}>
-        <p className="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+      <Card title={t("charts.projectStatus")}>
+        <p className="text-muted small">{t("charts.projectStatusDesc")}</p>
+        <p className="py-5 text-center text-muted mb-0">
           {t("charts.noData")}
         </p>
-      </ComponentCard>
+      </Card>
     );
   }
 
   return (
-    <ComponentCard title={t("charts.projectStatus")} desc={t("charts.projectStatusBreakdown")}>
+    <Card title={t("charts.projectStatus")}>
+        <p className="text-muted small">{t("charts.projectStatusBreakdown")}</p>
       <Chart options={options} series={series} type="donut" height={300} />
-    </ComponentCard>
+    </Card>
   );
 }

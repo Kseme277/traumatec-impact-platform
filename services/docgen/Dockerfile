@@ -6,6 +6,18 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Aperçu fidèle des .docx (docx -> PDF via LibreOffice headless). Couche dédiée, placée en
+# tête pour rester en cache lors des modifications suivantes. Minimum : Writer seul, sans
+# paquets recommandés (pas de Java, d'aide ni des autres modules). Carlito/Caladea = polices
+# métriquement compatibles Calibri/Cambria.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libreoffice-writer \
+    fonts-crosextra-carlito \
+    fonts-crosextra-caladea \
+    fonts-liberation \
+    fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libpango-1.0-0 \

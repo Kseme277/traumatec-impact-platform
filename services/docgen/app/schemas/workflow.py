@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -68,6 +68,10 @@ class WorkflowQueueItem(BaseModel):
     phase_due_at: datetime | None = None
     is_overdue: bool = False
     organizer_responsible_user_id: int | None = None
+    event_start_date: date | None = None
+    event_end_date: date | None = None
+    event_city: str | None = None
+    event_country: str | None = None
 
 
 class WorkflowStatsResponse(BaseModel):
@@ -112,6 +116,40 @@ class DeliveryMailtoResponse(BaseModel):
     mailto_url: str
     recipient_email: str
     subject: str
+
+
+class DeliverySentItem(BaseModel):
+    id: str
+    to: str
+    cc: str | None = None
+    subject: str
+    sent_at: str
+    actor_name: str | None = None
+
+
+class DeliveryDraftResponse(BaseModel):
+    recipient_email: str
+    cc: str = ""
+    subject: str
+    body: str
+    mailto_url: str
+    attachment_filename: str | None = None
+    attachment_size_bytes: int | None = None
+    smtp_enabled: bool
+    sent: list[DeliverySentItem] = []
+
+
+class SendDeliveryPayload(BaseModel):
+    to: str = Field(min_length=3, max_length=1000)
+    cc: str | None = Field(default=None, max_length=1000)
+    subject: str = Field(min_length=1, max_length=300)
+    body: str = Field(min_length=1, max_length=20000)
+
+
+class SendDeliveryResponse(BaseModel):
+    sent: bool
+    reason: str | None = None
+    mailto_url: str | None = None
 
 
 class SubmitResponse(BaseModel):

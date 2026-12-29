@@ -14,6 +14,11 @@ logger = logging.getLogger(__name__)
 _MIGRATIONS = (
     """
     ALTER TABLE identity.utilisateurs
+        ADD COLUMN IF NOT EXISTS job_title VARCHAR(128),
+        ADD COLUMN IF NOT EXISTS organisation VARCHAR(160);
+    """,
+    """
+    ALTER TABLE identity.utilisateurs
         ADD COLUMN IF NOT EXISTS username VARCHAR(64),
         ADD COLUMN IF NOT EXISTS phone VARCHAR(32),
         ADD COLUMN IF NOT EXISTS activation_date TIMESTAMPTZ,
@@ -91,6 +96,17 @@ _MIGRATIONS = (
     """
     CREATE UNIQUE INDEX IF NOT EXISTS idx_identity_utilisateurs_invitation_token
         ON identity.utilisateurs (invitation_token_hash) WHERE invitation_token_hash IS NOT NULL;
+    """,
+    # Connexion par identifiant + mot de passe (en plus de Google)
+    """
+    ALTER TABLE identity.utilisateurs
+        ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255),
+        ADD COLUMN IF NOT EXISTS reset_token_hash VARCHAR(64),
+        ADD COLUMN IF NOT EXISTS reset_expires_at TIMESTAMPTZ;
+    """,
+    """
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_identity_utilisateurs_reset_token
+        ON identity.utilisateurs (reset_token_hash) WHERE reset_token_hash IS NOT NULL;
     """,
     "DROP INDEX IF EXISTS identity.idx_identity_utilisateurs_clerk_id;",
     "ALTER TABLE identity.utilisateurs DROP COLUMN IF EXISTS clerk_id;",

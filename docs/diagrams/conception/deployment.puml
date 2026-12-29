@@ -9,14 +9,13 @@ actor Utilisateur
 
 cloud "Environnement externe" as EXT {
   node "Google Identity" as GOOGLE
-  node "GuideHub" as GH
-  GOOGLE -[hidden]right- GH
+  node "SMTP / Gmail" as SMTP
 }
 
 node "Serveur de production" as SERVEUR {
 
   [Nginx] as NGX
-  [Frontend React] as FE
+  [Frontend React\n(AdminLTE 3.2)] as FE
   NGX -[hidden]right- FE
 
   together {
@@ -25,12 +24,10 @@ node "Serveur de production" as SERVEUR {
     [catalog-service] as CA
     [docgen-service] as DG
     [docgen-worker] as WORKER
-    [ONLYOFFICE] as OO
     ID -[hidden]right- EV
     EV -[hidden]right- CA
     CA -[hidden]right- DG
     DG -[hidden]right- WORKER
-    WORKER -[hidden]right- OO
   }
 
   together {
@@ -51,10 +48,9 @@ NGX --> ID
 NGX --> EV
 NGX --> CA
 NGX --> DG
-NGX --> OO
-NGX ..> GH
 
 ID --> GOOGLE
+ID ..> SMTP
 ID --> PG
 EV --> PG
 CA --> PG

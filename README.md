@@ -2,7 +2,7 @@
 
 Plateforme web d'automatisation des paquets documentaires AO Alliance / TRAUMATEC.
 
-**Stack :** Microservices FastAPI · PostgreSQL 16 · Redis/RQ · MinIO · React 19 · Nginx Gateway · Google Sign-In · Prometheus · Grafana · Docker Compose
+**Stack :** Microservices FastAPI · PostgreSQL 16 · Redis/RQ · MinIO · React 19 (design AdminLTE 3.2) · Nginx Gateway · Google Sign-In + identifiant/mot de passe · Docker Compose
 
 ## Structure du monorepo
 
@@ -10,18 +10,19 @@ Plateforme web d'automatisation des paquets documentaires AO Alliance / TRAUMATE
 traumatec-impact-platform/
 ├── packages/tip-common/       # Bibliothèque partagée (auth, config, storage S3, métriques)
 ├── services/
-│   ├── identity/              # Auth Google, jeton de session, users, audit, emails SMTP   (:8001)
-│   ├── events/                # Événements, imports, participants       (:8002)
-│   ├── catalog/               # Templates, certificats, profils         (:8003)
-│   ├── docgen/                # Génération + worker RQ                  (:8004)
+│   ├── identity/              # Auth (identifiant+mot de passe, Google), jeton de session, users, audit, e-mails SMTP (:8001)
+│   ├── events/                # Événements, participants, badges QR, présence, tâches, programme, stats, assistant (:8002)
+│   ├── catalog/               # Templates, paquets, certificats (jeux), profils            (:8003)
+│   ├── docgen/                # Génération (paquet, programme .docx, certificats QR) + worker RQ (:8004)
 │   └── _template/             # Squelette nouveau microservice
-├── frontend/                  # React 19 + TailAdmin + Google Identity Services
+├── frontend/                  # React 19 + AdminLTE 3.2 (CSS) + Google Identity Services
+├── scripts/                   # import_packages.py, seed_demo.py, migrations, déploiement
 ├── Template/                  # Sources AO Alliance (Word/Excel/PDF)
 ├── Packages/                  # Paquets syncés Template → OP_S, OP_C… (généré)
 ├── database/
 │   ├── schema.sql             # Init PostgreSQL
 │   └── migrations/            # Évolutions SQL idempotentes
-├── infra/                     # Nginx, Prometheus, Grafana
+├── infra/                     # Nginx, MinIO
 ├── docs/                      # Configuration, architecture, ADR
 └── docker-compose.yml
 ```
@@ -52,10 +53,38 @@ bash scripts/deploy_templates.sh
 | http://localhost:8080/signin | Connexion TIP |
 | http://localhost:8025 | Mailpit — emails dev |
 | http://localhost:9001 | MinIO Console — documents |
-| http://localhost:9090 | Prometheus |
-| http://localhost:3001 | Grafana — dashboard TIP |
 
 > Premier build Docker : ~3 Go. Les builds suivants utilisent le cache.
+
+## Démarrage léger (faible connexion)
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.lite.yml up -d --build \
+  postgres redis minio identity events catalog docgen docgen-worker
+cd frontend && npm run dev        # le frontend tourne hors Docker et proxifie /api vers les ports 800x
+```
+
+Exclus en mode léger : `analytics`, `nginx`. Ports hôte décalés (Postgres 5433, Redis 6380, MinIO 9100/9101).
+
+## Données réelles et de démonstration
+
+```bash
+python3 scripts/import_packages.py            # importe les vrais paquets du dossier Packages/ dans le catalogue
+python3 scripts/seed_demo.py --apply          # participants, présences, tâches, enseignants de démo (idempotent)
+python3 scripts/seed_demo.py --purge          # supprime tout ce que la démo a créé
+```
+
+Le compte administrateur par défaut est créé au premier démarrage d'`identity` à partir de
+`BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` (voir `.env.example`).
+
+## Fonctionnalités récentes
+
+- Interface AdminLTE 3.2 : mode sombre, plein écran, loader de démarrage, pages d'erreur et notifications (SweetAlert) au même style.
+- Connexion : identifiant + mot de passe, « Rester connecté », « Mot de passe oublié », Google Identity (photo de profil reprise).
+- Participants : inscription publique `/inscription/:eventId`, badges QR, présence par jour, import CSV/Excel, anti-doublons e-mail/téléphone, export, parcours `/participants/:id`, statistiques par année/pays (carte par villes), menu Participants > Statistiques (`/participants/statistiques`, tableau de bord type Power BI avec filtres croisés et export CSV/Excel), assistant en langage naturel (export PDF/CSV).
+- Certificats : QR code + code unique, vérification publique `/verify/:code` et saisie manuelle `/verify`.
+- Événements : vue calendrier/tableau, progression, Kanban de tâches (responsable choisi parmi les utilisateurs, priorités colorées, filtres), affiche d'inscription imprimable, programme et présentations ordonnées par jour (intervenants), programme `.docx` joint au paquet.
+- Retirés : Clerk, OnlyOffice (alternative d'édition en ligne à choisir, Collabora en piste principale), GuideHub, monitoring Prometheus/Grafana, pages Référentiels et Stockage.
 
 ## Templates documentaires
 

@@ -19,13 +19,27 @@ export interface TipAnimatedLogoProps {
 
 const SIZE_CONFIG: Record<
   TipLogoSize,
-  { icon: number; brand: string; slogan: string; gap: string }
+  { icon: number; brand: React.CSSProperties; slogan: React.CSSProperties; gap: number }
 > = {
-  xs: { icon: 28, brand: "text-sm font-semibold", slogan: "text-[11px]", gap: "gap-2" },
-  sm: { icon: 36, brand: "text-base font-semibold", slogan: "text-xs", gap: "gap-2.5" },
-  md: { icon: 48, brand: "text-lg font-semibold", slogan: "text-sm", gap: "gap-3" },
-  lg: { icon: 72, brand: "text-2xl font-bold tracking-tight", slogan: "text-sm", gap: "gap-4" },
+  xs: { icon: 28, brand: { fontSize: "0.875rem", fontWeight: 600 }, slogan: { fontSize: 11 }, gap: 8 },
+  sm: { icon: 36, brand: { fontSize: "1rem", fontWeight: 600 }, slogan: { fontSize: 12 }, gap: 10 },
+  md: { icon: 48, brand: { fontSize: "1.125rem", fontWeight: 600 }, slogan: { fontSize: "0.875rem" }, gap: 12 },
+  lg: { icon: 72, brand: { fontSize: "1.5rem", fontWeight: 700, letterSpacing: "-0.02em" }, slogan: { fontSize: "0.875rem" }, gap: 16 },
 };
+
+const LOGO_STYLES = `
+.tip-logo--default { color: #222d32; }
+.tip-logo--on-dark { color: #fff; }
+.tip-logo .tip-logo-bar--1 { fill: #487a91; }
+.tip-logo .tip-logo-bar--2 { fill: #5f93a9; }
+.tip-logo .tip-logo-bar--3 { fill: #8ab4c5; }
+.tip-logo--on-dark .tip-logo__slogan { color: rgba(255,255,255,.75); }
+.tip-logo--default .tip-logo__slogan { color: #6c757d; }
+.tip-logo .tip-logo-bar { animation: tip-logo-pulse 1.8s ease-in-out infinite; }
+.tip-logo .tip-logo-bar--2 { animation-delay: .2s; }
+.tip-logo .tip-logo-bar--3 { animation-delay: .4s; }
+@keyframes tip-logo-pulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+`;
 
 const LOGO_BARS = [
   { points: "20.39 18.24 20.39 8 11.52 2.89 11.52 7.55 16.37 10.32 16.35 15.91 20.39 18.24", tone: "tip-logo-bar--1" },
@@ -51,7 +65,8 @@ function LogoIcon({
       fill="none"
       role="img"
       aria-label={title}
-      className="tip-logo__svg shrink-0"
+      className="tip-logo__svg"
+      style={{ flexShrink: 0 }}
     >
       <title>{title}</title>
       {LOGO_BARS.map((bar, index) => (
@@ -85,23 +100,24 @@ export default function TipAnimatedLogo({
   const showBrand = !iconOnly && showWordmark;
   const showTagline = showBrand && showSlogan;
 
+  const isStack = resolvedLayout === "stack";
+
   return (
     <span
-      className={[
-        "tip-logo",
-        variantClass,
-        resolvedLayout === "stack" ? "flex flex-col items-center text-center" : `inline-flex items-center ${config.gap}`,
-        className,
-      ]
+      className={["tip-logo", variantClass, isStack ? "d-flex flex-column align-items-center text-center" : "d-inline-flex align-items-center", className]
         .filter(Boolean)
         .join(" ")}
+      style={isStack ? undefined : { gap: config.gap }}
     >
+      <style>{LOGO_STYLES}</style>
       <LogoIcon size={config.icon} animate={animate} title={label} />
       {showBrand ? (
-        <span className={resolvedLayout === "stack" ? "flex flex-col items-center gap-1" : "min-w-0"}>
-          <span className={`tip-logo__brand leading-tight ${config.brand}`}>{brandName}</span>
+        <span className={isStack ? "d-flex flex-column align-items-center mt-2" : ""} style={{ minWidth: 0 }}>
+          <span className="tip-logo__brand" style={{ lineHeight: 1.2, ...config.brand }}>
+            {brandName}
+          </span>
           {showTagline ? (
-            <span className={`tip-logo__slogan max-w-xs font-normal leading-snug ${config.slogan}`}>
+            <span className="tip-logo__slogan" style={{ maxWidth: 320, lineHeight: 1.35, ...config.slogan }}>
               {t("common.appSlogan")}
             </span>
           ) : null}

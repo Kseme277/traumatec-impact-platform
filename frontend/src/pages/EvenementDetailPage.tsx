@@ -1,31 +1,36 @@
-import { useMemo } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useMemo, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useAuth } from "../context/AuthContext";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
-import ComponentCard from "../components/common/ComponentCard";
+import Card from "../components/adminlte/Card";
 import PageMeta from "../components/common/PageMeta";
 import SpinnerLoader from "../components/common/SpinnerLoader";
-import Button from "../components/ui/button/Button";
 import Badge from "../components/ui/badge/Badge";
 import { useEvents } from "../features/events/useEvents";
 import type { PackageCandidate, PreparationTheme } from "../features/events/types";
 import { themeLabel } from "../features/events/types";
 import { packageTypeLabel } from "../features/events/themeOptions";
 import { formatDateRangeFr } from "../features/events/eventDates";
+import EventRegistrationCard from "../features/events/EventRegistrationCard";
+import EventKanban from "../features/events/EventKanban";
+import EventProgramme from "../features/events/EventProgramme";
+import type { EventTask } from "../api/eventTasks";
+import EventProgressBar from "../features/events/EventProgressBar";
 import ProjectStatusBadge from "../features/events/ProjectStatusBadge";
-import { isEventFinished, isEventOpen } from "../features/events/projectStatus";
+import { isEventOpen } from "../features/events/projectStatus";
 import { useTipAuth } from "../context/TipAuthContext";
 import { useTranslation } from "../i18n/useTranslation";
 import { fetchEvent } from "../api/events";
 import { fetchGenerationHistory, downloadGenerationZip } from "../api/docgen";
 import { getApiToken } from "../lib/apiToken";
+import GenerationTimeline from "../features/documents/GenerationTimeline";
 import GenerationHistoryPanel from "../features/documents/GenerationHistoryPanel";
 import { getApprovedGenerationJob } from "../features/documents/eventPackageLock";
 import { isEventPackageApproved } from "../features/documents/eventWorkflowUi";
 import type { GenerationJob } from "../features/documents/types";
 import { ApiError } from "../api/client";
 import { showError } from "../lib/swal";
-import { useTipSWR } from "../lib/swr";
+import { revalidateTipKeys, useTipSWR } from "../lib/swr";
 
 function DetailRow({
   label,
@@ -37,15 +42,9 @@ function DetailRow({
   multiline?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-2 border-b border-gray-100 py-4 last:border-0 dark:border-gray-800 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-      <span className="shrink-0 text-theme-sm font-medium text-gray-500 dark:text-gray-400">{label}</span>
-      <div
-        className={`min-w-0 text-theme-sm text-gray-800 dark:text-white/90 ${
-          multiline ? "break-words sm:max-w-[68%] sm:text-right" : "sm:text-right"
-        }`}
-      >
-        {children}
-      </div>
+    <div className="row border-bottom py-2 mx-0">
+      <span className="col-sm-4 text-muted font-weight-bold">{label}</span>
+      <div className={`col-sm-8 ${multiline ? "text-break" : ""}`}>{children}</div>
     </div>
   );
 }
@@ -57,10 +56,19 @@ export default function EvenementDetailPage() {
   const { isAdmin } = useTipAuth();
   const { t } = useTranslation();
   const { close, remove, update } = useEvents();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState<"info" | "participants" | "tasks" | "programme" | "documents" | "certificates">(
+    searchParams.get("tab") === "tasks" ? "tasks" : "info",
+  );
+  const [taskStats, setTaskStats] = useState<{ done: number; total: number } | null>(null);
+  const onTasksChange = (tasks: EventTask[]) =>
+    setTaskStats({ done: tasks.filter((x) => x.status === "done").length, total: tasks.length });
 
   const {
     data: event,
     isLoading,
+    error: eventError,
     mutate: mutateEvent,
   } = useTipSWR(id ? (["event", id] as const) : null, (token) => fetchEvent(token, id!));
 
@@ -95,14 +103,16 @@ export default function EvenementDetailPage() {
   );
 
   if (showLoading) {
-    return <SpinnerLoader message={t("events.loading")} className="min-h-[50vh]" />;
+    return <SpinnerLoader message={t("events.loading")} />;
   }
 
   if (!event) {
     return (
-      <div className="py-16 text-center">
-        <p className="text-sm text-gray-500">{t("events.notFound")}</p>
-        <Link to="/evenements" className="mt-4 inline-block text-sm text-brand-500 hover:underline">
+      <div className="py-5 text-center">
+        <p className="text-muted">
+          {eventError instanceof ApiError && eventError.status === 403 ? t("events.forbidden") : t("events.notFound")}
+        </p>
+        <Link to="/evenements" className="btn btn-default mt-3">
           {t("events.backToList")}
         </Link>
       </div>
@@ -134,8 +144,85 @@ export default function EvenementDetailPage() {
         crumbs={[{ label: t("nav.events"), to: "/evenements" }]}
       />
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <ComponentCard title={t("events.detail")} desc={t("events.detailDesc")} className="xl:col-span-2">
+      <div className="d-flex flex-wrap align-items-center justify-content-between mb-4" style={{ gap: ".75rem" }}>
+        <div className="d-flex align-items-center" style={{ gap: ".75rem" }}>
+          <ProjectStatusBadge projectStatus={event.project_status} />
+          <span className="text-muted">{formatDateRangeFr(event.start_date, event.end_date)}</span>
+        </div>
+        <div className="d-flex" style={{ gap: ".5rem" }}>
+          <Link to={`/evenements/${event.id}/modifier`} className="btn btn-success">
+            {t("events.edit")}
+          </Link>
+          <div className="btn-group">
+            <button type="button" className="btn btn-default dropdown-toggle" onClick={() => setMenuOpen((v) => !v)}>
+              {t("common.actions")}
+            </button>
+            <div className={`dropdown-menu dropdown-menu-right${menuOpen ? " show" : ""}`} onClick={() => setMenuOpen(false)}>
+              {canDownloadValidatedPackage && approvedJob ? (
+                <button type="button" className="dropdown-item" onClick={() => void handleDownloadJob(approvedJob)}>
+                  {t("documents.downloadValidatedPackage")}
+                </button>
+              ) : null}
+              {!packageApproved && (
+                <Link to={`/documents/generation?event=${event.id}`} className="dropdown-item">
+                  {t("nav.generation")}
+                </Link>
+              )}
+              {event.inferred_package && (
+                <Link to={`/documents/templates?type=${event.inferred_package.package_type}`} className="dropdown-item">
+                  {t("nav.templates")}
+                </Link>
+              )}
+              {isEventOpen(event.project_status) && (
+                <button type="button" className="dropdown-item" onClick={() => void handleClose()}>
+                  {t("events.close")}
+                </button>
+              )}
+              {isAdmin && (
+                <button type="button" className="dropdown-item text-danger" onClick={() => void handleDelete()}>
+                  {t("events.delete")}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mb-3">
+        <EventProgressBar event={event} compact onClick={() => setTab("tasks")} override={taskStats ?? undefined} />
+      </div>
+
+      <ul className="nav nav-tabs mb-3">
+        {(
+          [
+            ["info", t("events.detail")],
+            ["participants", t("nav.participants")],
+            ["tasks", taskStats && taskStats.total > 0 ? `Tâches (${taskStats.done}/${taskStats.total})` : "Tâches"],
+            ["programme", t("programme.tab")],
+            ["documents", t("nav.documents")],
+            ["certificates", t("nav.certificates")],
+          ] as const
+        ).map(([key, label]) => (
+          <li className="nav-item" key={key}>
+            <button type="button" className={`nav-link ${tab === key ? "active" : ""}`} onClick={() => setTab(key)}>
+              {label}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {tab === "info" && (
+        <EventRegistrationCard
+          event={event}
+          onUpdated={(updated) => {
+            setTaskStats(null);
+            void mutateEvent(updated, { revalidate: true });
+          }}
+        />
+      )}
+
+      {tab === "info" && (
+        <Card collapsible title={t("events.detail")}>
           <DetailRow label={t("events.project")}>{event.project_number}</DetailRow>
           <DetailRow label={t("events.eventTitle")} multiline>
             {event.title}
@@ -148,9 +235,6 @@ export default function EvenementDetailPage() {
           <DetailRow label={t("events.responsiblePhone")}>
             {(event.metadata_json?.responsible_phone as string | undefined) ?? "—"}
           </DetailRow>
-          <DetailRow label={t("events.status")}>
-            <ProjectStatusBadge projectStatus={event.project_status} />
-          </DetailRow>
           <DetailRow label={t("events.theme")}>
             {event.inferred_package?.activity_kind === "faculty"
               ? t("events.facultyNoTheme")
@@ -158,7 +242,7 @@ export default function EvenementDetailPage() {
           </DetailRow>
           {event.inferred_package && (
             <DetailRow label={t("events.inferredPackage")}>
-              <span className="inline-flex flex-wrap items-center gap-2">
+              <span className="d-inline-flex flex-wrap align-items-center" style={{ gap: ".5rem" }}>
                 <span>
                   {packageTypeLabel(event.inferred_package.package_type, t)}
                   {" ("}
@@ -179,14 +263,14 @@ export default function EvenementDetailPage() {
           {!event.preparation_theme
             && event.inferred_package?.activity_kind !== "faculty"
             && (event.inferred_package?.package_candidates?.length ?? 0) > 0 && (
-            <div className="rounded-lg border border-brand-100 bg-brand-50/50 p-4 dark:border-brand-500/20">
-              <p className="text-sm text-gray-700 dark:text-gray-300">{t("events.suggestThemePick")}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+            <div className="callout callout-info mt-3">
+              <p className="mb-2">{t("events.suggestThemePick")}</p>
+              <div className="d-flex flex-wrap" style={{ gap: ".5rem" }}>
                 {(event.inferred_package?.package_candidates ?? []).map((candidate: PackageCandidate) => (
-                  <Button
+                  <button
+                    type="button"
                     key={candidate.package_type}
-                    size="sm"
-                    variant={candidate.suggested ? "primary" : "outline"}
+                    className={`btn btn-sm ${candidate.suggested ? "btn-success" : "btn-default"}`}
                     onClick={() => {
                       const override =
                         candidate.package_type === "NONOP_C" ? "NONOP_C" : null;
@@ -200,7 +284,7 @@ export default function EvenementDetailPage() {
                   >
                     {packageTypeLabel(candidate.package_type, t)}
                     {candidate.suggested ? ` (${t("events.suggestedPackage")})` : ""}
-                  </Button>
+                  </button>
                 ))}
               </div>
             </div>
@@ -215,80 +299,75 @@ export default function EvenementDetailPage() {
           <DetailRow label={t("events.createdAt")}>
             {new Date(event.created_at).toLocaleString("fr-FR")}
           </DetailRow>
-        </ComponentCard>
+        </Card>
+      )}
 
-        <ComponentCard title={t("common.actions")} desc={t("events.actions")}>
-          <div className="flex flex-col gap-3">
-            <Link to={`/evenements/${event.id}/modifier`}>
-              <Button size="sm" className="w-full">
-                {t("events.edit")}
-              </Button>
+      {tab === "participants" && (
+        <Card collapsible title={t("nav.participants")}>
+          <div className="d-flex flex-wrap" style={{ gap: ".5rem" }}>
+            <Link to={`/participants?event=${event.id}`} className="btn btn-default">
+              {t("nav.participants")}
             </Link>
-            {canDownloadValidatedPackage && approvedJob ? (
-              <Button
-                size="sm"
-                className="w-full"
-                onClick={() => void handleDownloadJob(approvedJob)}
-              >
-                {t("documents.downloadValidatedPackage")}
-              </Button>
-            ) : null}
-            {!packageApproved && (
-              <Link to={`/documents/generation?event=${event.id}`}>
-                <Button size="sm" variant="outline" className="w-full">
-                  {t("nav.generation")}
-                </Button>
-              </Link>
-            )}
-            <Link to={`/certificats?event=${event.id}`}>
-              <Button size="sm" variant="outline" className="w-full">
-                {t("participants.generateFromEvent")}
-              </Button>
+            <Link to={`/evenements/${event.id}/presence`} className="btn btn-default">
+              {t("attendance.pageTitle")}
             </Link>
-            {event.inferred_package && (
-              <Link to={`/documents/templates?type=${event.inferred_package.package_type}`}>
-                <Button size="sm" variant="outline" className="w-full">
-                  {t("nav.templates")} ({event.inferred_package.package_label})
-                </Button>
-              </Link>
-            )}
-            {isEventOpen(event.project_status) && (
-              <Button size="sm" variant="outline" className="w-full" onClick={() => void handleClose()}>
-                {t("events.close")}
-              </Button>
-            )}
-            {!isEventOpen(event.project_status) && isEventFinished(event.project_status) && (
-              <p className="text-theme-xs text-gray-500 dark:text-gray-400">
-                {t("events.alreadyFinished")}
-              </p>
-            )}
-            {isAdmin && (
-              <Button size="sm" variant="outline" className="w-full" onClick={() => void handleDelete()}>
-                {t("events.delete")}
-              </Button>
-            )}
-            <Link
-              to="/evenements"
-              className="inline-flex h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
-            >
-              {t("events.backToList")}
+            <Link to={`/evenements/${event.id}/badges`} className="btn btn-default">
+              {t("badges.pageTitle")}
             </Link>
           </div>
-        </ComponentCard>
-      </div>
+        </Card>
+      )}
 
-      <ComponentCard
-        className="mt-6"
-        title={t("documents.history")}
-        desc={t("documents.historyEventDesc")}
-      >
-        <GenerationHistoryPanel
-          jobs={generationHistory}
-          loading={historyLoading}
-          eventId={event.id}
-          onDownload={(job) => void handleDownloadJob(job)}
-        />
-      </ComponentCard>
+      {tab === "tasks" && (
+        <Card collapsible title="Préparation de l'événement">
+          {taskStats && taskStats.total > 0 && (
+            <div className="mb-3" style={{ maxWidth: 360 }}>
+              <div className="progress" style={{ height: ".5rem" }}>
+                <div
+                  className="progress-bar"
+                  style={{ width: `${Math.round((taskStats.done / taskStats.total) * 100)}%`, background: "var(--tip-card-accent)" }}
+                />
+              </div>
+              <small className="text-muted">
+                {taskStats.done} / {taskStats.total} tâche(s) terminée(s)
+              </small>
+            </div>
+          )}
+          <EventKanban eventId={event.id} onOpenRegistration={() => setTab("info")} onTasksChange={onTasksChange} onChanged={() => void revalidateTipKeys("events", "event")} />
+        </Card>
+      )}
+
+      {tab === "programme" && (
+        <Card collapsible title={t("programme.title")}>
+          <EventProgramme eventId={event.id} startDate={event.start_date} endDate={event.end_date} />
+        </Card>
+      )}
+
+      {tab === "documents" && (
+        <>
+        {!historyLoading && generationHistory.length > 0 && (
+          <Card collapsible title={t("widgets.timelineGenerationTitle")}>
+            <GenerationTimeline jobs={generationHistory} />
+          </Card>
+        )}
+        <Card collapsible title={t("nav.documents")}>
+          <GenerationHistoryPanel
+            jobs={generationHistory}
+            loading={historyLoading}
+            eventId={event.id}
+            onDownload={(job) => void handleDownloadJob(job)}
+          />
+        </Card>
+        </>
+      )}
+
+      {tab === "certificates" && (
+        <Card collapsible title={t("nav.certificates")}>
+          <Link to={`/certificats?event=${event.id}`} className="btn btn-default">
+            {t("participants.generateFromEvent")}
+          </Link>
+        </Card>
+      )}
     </>
   );
 }

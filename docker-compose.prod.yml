@@ -1,7 +1,7 @@
 # Production overrides — utiliser :
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 #
-# Expose uniquement nginx (80 + 3101). Pas de reload, frontend build statique.
+# Expose uniquement nginx (80 + 443). Pas de reload, frontend build statique.
 
 services:
   postgres:
@@ -14,24 +14,6 @@ services:
     ports: !reset []
     environment:
       MINIO_BROWSER_REDIRECT_URL: ${MINIO_CONSOLE_PUBLIC_URL:-${APP_PUBLIC_URL}/infra/minio/}
-
-  prometheus:
-    ports: !reset []
-
-  grafana:
-    ports: !reset []
-    environment:
-      GF_SERVER_ROOT_URL: ${APP_PUBLIC_URL}/infra/grafana/
-      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
-
-  cadvisor:
-    ports: !reset []
-
-  postgres-exporter:
-    ports: !reset []
-
-  redis-exporter:
-    ports: !reset []
 
   identity:
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1"]
@@ -67,9 +49,6 @@ services:
   docgen-gc:
     volumes: []
 
-  onlyoffice:
-    ports: !reset []
-
   frontend:
     build:
       context: ./frontend
@@ -77,12 +56,8 @@ services:
       target: production
       args:
         VITE_API_BASE_URL: /api
+        VITE_DOCS_URL: ${VITE_DOCS_URL:-}
         VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
-        VITE_GUIDES_URL: ${VITE_GUIDES_URL}
-        VITE_GUIDES_API_URL: ${VITE_GUIDES_API_URL}
-        VITE_GUIDES_HANDOFF_URL: ${VITE_GUIDES_HANDOFF_URL:-}
-        VITE_GUIDES_COMPANY_SLUG: ${VITE_GUIDES_COMPANY_SLUG:-traumatec-cm}
-        VITE_ONLYOFFICE_URL: ${ONLYOFFICE_PUBLIC_URL}
     environment: {}
     volumes: []
     ports: !reset []
@@ -92,10 +67,8 @@ services:
     ports:
       - "${NGINX_PORT:-80}:80"
       - "443:443"
-      - "${GUIDES_PROXY_PORT:-3101}:3101"
     volumes:
       - ./infra/nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/snippets:/etc/nginx/snippets:ro
-      - ./frontend/public/guidehub-handoff.html:/var/www/guidehub-handoff.html:ro
       - ./certbot/www:/var/www/certbot:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro

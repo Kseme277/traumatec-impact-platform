@@ -1,6 +1,6 @@
 import { VectorMap } from "@react-jvectormap/core";
 import { worldMill } from "@react-jvectormap/world";
-import ComponentCard from "../../components/common/ComponentCard";
+import Card from "../../components/adminlte/Card";
 import TableLoader from "../../components/common/TableLoader";
 
 const COUNTRY_COORDS: Record<string, [number, number]> = {
@@ -21,11 +21,27 @@ const COUNTRY_COORDS: Record<string, [number, number]> = {
   "côte d'ivoire": [7.54, -5.55],
   congo: [-4.04, 21.76],
   gabon: [-0.8, 11.61],
+  ghana: [7.95, -1.02],
+  zimbabwe: [-19.02, 29.15],
+  mali: [17.57, -3.99],
+  nigeria: [9.08, 8.68],
+  kenya: [-0.02, 37.91],
+  tanzania: [-6.37, 34.89],
+  tanzanie: [-6.37, 34.89],
+  ethiopia: [9.15, 40.49],
+  rwanda: [-1.94, 29.87],
+  uganda: [1.37, 32.29],
+  zambia: [-13.13, 27.85],
+  togo: [8.62, 0.82],
+  benin: [9.31, 2.32],
+  bénin: [9.31, 2.32],
+  guinea: [9.95, -9.7],
+  guinée: [9.95, -9.7],
   chad: [15.45, 18.73],
   tchad: [15.45, 18.73],
 };
 
-function resolveCoords(country: string): [number, number] | null {
+export function resolveCoords(country: string): [number, number] | null {
   const key = country.trim().toLowerCase();
   return COUNTRY_COORDS[key] ?? null;
 }
@@ -43,21 +59,22 @@ export default function EventsCountryMap({ byCountry, isLoading = false }: Event
       return {
         latLng,
         name: `${country} (${count})`,
-        style: { fill: "#465FFF", borderWidth: 1, borderColor: "white" },
+        style: { fill: "#487a91", borderWidth: 1, borderColor: "white" },
       };
     })
     .filter(Boolean) as Array<{ latLng: [number, number]; name: string; style: object }>;
 
   return (
-    <ComponentCard title="Événements par pays" desc="Carte des implantations Traumatec">
+    <Card title="Événements par pays">
+      <p className="text-muted small">Carte des implantations Traumatec</p>
       {isLoading ? (
         <TableLoader message="Chargement de la carte…" />
       ) : markers.length === 0 ? (
-        <p className="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+        <p className="py-5 text-center text-muted mb-0">
           Aucun pays renseigné sur les événements.
         </p>
       ) : (
-        <div className="h-[320px] w-full">
+        <div style={{ height: 320, width: "100%" }}>
           <VectorMap
             map={worldMill}
             backgroundColor="transparent"
@@ -72,14 +89,14 @@ export default function EventsCountryMap({ byCountry, isLoading = false }: Event
                 fillOpacity: 1,
                 stroke: "none",
               },
-              hover: { fillOpacity: 0.8, fill: "#465fff" },
+              hover: { fillOpacity: 0.8, fill: "#487a91" },
             }}
             markerStyle={{
-              initial: { fill: "#465FFF", r: 5 } as Record<string, string | number>,
+              initial: { fill: "#487a91", r: 5 } as Record<string, string | number>,
             }}
           />
         </div>
       )}
-    </ComponentCard>
+    </Card>
   );
 }

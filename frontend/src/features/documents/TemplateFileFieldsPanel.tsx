@@ -1,11 +1,4 @@
 import Badge from "../../components/ui/badge/Badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "../../components/ui/table";
 import { useTranslation } from "../../i18n/useTranslation";
 import type { PackageTemplate } from "./types";
 
@@ -36,13 +29,13 @@ export default function TemplateFileFieldsPanel({ template }: TemplateFileFields
   if (!template) return null;
 
   return (
-    <div className="mt-4 rounded-lg border border-gray-100 bg-gray-50/60 p-3 dark:border-gray-800 dark:bg-gray-900/30">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-          {t("documents.fileFieldsTitle")}
-        </p>
+    <div className="border rounded p-3 mt-3 mb-0" style={{ background: "var(--tip-surface-2)" }}>
+      <div className="d-flex flex-wrap align-items-center" style={{ gap: 8 }}>
+        <strong>{t("documents.fileFieldsTitle")}</strong>
         {typeof classifier === "string" && (
-          <Badge color="light" size="sm">{String(classifier)}</Badge>
+          <Badge color="light" size="sm">
+            {String(classifier)}
+          </Badge>
         )}
         {typeof sectionCount === "number" && (
           <Badge color="info" size="sm">
@@ -50,36 +43,34 @@ export default function TemplateFileFieldsPanel({ template }: TemplateFileFields
           </Badge>
         )}
       </div>
-      <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("documents.fileFieldsDesc")}</p>
+      <p className="small text-muted mt-1 mb-0">{t("documents.fileFieldsDesc")}</p>
 
       {fields.length === 0 ? (
-        <p className="mt-2 text-xs text-gray-500">{t("documents.fileFieldsEmpty")}</p>
+        <p className="small text-muted mt-2 mb-0">{t("documents.fileFieldsEmpty")}</p>
       ) : (
-        <div className="mt-3 max-h-48 overflow-auto rounded-lg border border-gray-100 dark:border-gray-800">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableCell isHeader className="px-2 py-1.5 text-[11px]">{t("documents.fileFieldsSample")}</TableCell>
-                <TableCell isHeader className="px-2 py-1.5 text-[11px]">{t("documents.fileFieldsKey")}</TableCell>
-                <TableCell isHeader className="px-2 py-1.5 text-[11px]">{t("documents.fileFieldsStrategy")}</TableCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+        <div className="table-responsive mt-3" style={{ maxHeight: 192, overflow: "auto" }}>
+          <table className="table table-sm table-hover mb-0 small">
+            <thead className="tip-thead">
+              <tr>
+                <th>{t("documents.fileFieldsSample")}</th>
+                <th>{t("documents.fileFieldsKey")}</th>
+                <th>{t("documents.fileFieldsStrategy")}</th>
+              </tr>
+            </thead>
+            <tbody>
               {fields.slice(0, 24).map((field, index) => (
-                <TableRow key={`${field.sample}-${index}`}>
-                  <TableCell className="max-w-[180px] truncate px-2 py-1.5 text-xs" >
+                <tr key={`${field.sample}-${index}`}>
+                  <td className="text-truncate" style={{ maxWidth: 180 }}>
                     {field.sample ?? "—"}
-                  </TableCell>
-                  <TableCell className="px-2 py-1.5 text-xs font-medium text-brand-700 dark:text-brand-300">
-                    {field.context_key ?? "—"}
-                  </TableCell>
-                  <TableCell className="px-2 py-1.5 text-xs text-gray-500">
+                  </td>
+                  <td className="font-weight-bold text-primary">{field.context_key ?? "—"}</td>
+                  <td className="text-muted">
                     {field.strategy === "keep" ? t("documents.fileFieldsKeep") : t("documents.fileFieldsReplace")}
-                  </TableCell>
-                </TableRow>
+                  </td>
+                </tr>
               ))}
-            </TableBody>
-          </Table>
+            </tbody>
+          </table>
         </div>
       )}
     </div>

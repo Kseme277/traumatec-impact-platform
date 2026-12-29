@@ -106,8 +106,13 @@ async def replace_package_file_bytes(
     return trace
 
 
+def download_package_file_bytes(settings: Settings, storage_key: str) -> bytes:
+    storage = get_object_storage(settings)
+    return storage.download_bytes(storage_key)
+
+
 async def rebuild_job_zip_for_id(job_id: UUID) -> None:
-    """Reconstruction ZIP en tâche de fond (après enregistrement ONLYOFFICE)."""
+    """Reconstruction ZIP en tâche de fond (après remplacement d'un fichier)."""
     from app.core.database import AsyncSessionLocal
     from app.core.config import get_settings
     from app.services.package_workflow import _get_job_row

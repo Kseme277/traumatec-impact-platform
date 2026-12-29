@@ -1,0 +1,7 @@
+/* Compléments AdminLTE (en-tête de tableau bleu-gris, pagination, FAB assistant). Chargé par GlobalSearch. */
+.tip-thead th { background: #6f93a6; color: #fff; font-weight: 700; border-color: #6f93a6; }
+.tip-thead th a { color: #fff; }
+.tip-assistant-fab { position: fixed; right: 24px; bottom: 24px; width: 56px; height: 56px; border-radius: 50%; z-index: 1030; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3); }
+.tip-assistant-panel { position: fixed; right: 24px; bottom: 96px; width: 400px; max-width: calc(100vw - 32px); height: 560px; max-height: calc(100vh - 120px); z-index: 1031; display: flex; flex-direction: column; margin: 0; }
+.tip-assistant-panel .card-body { overflow-y: auto; }
+.tip-tour-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 1060; }

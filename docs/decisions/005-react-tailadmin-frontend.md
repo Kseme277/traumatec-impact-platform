@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted pour le socle React 19 / Vite ; **le design TailAdmin/Tailwind a été remplacé par AdminLTE 3.2** (voir [ADR-014](014-adminlte-frontend-et-retraits.md)). Les mentions de Firebase ci-dessous sont historiques.
 
 ## Date
 

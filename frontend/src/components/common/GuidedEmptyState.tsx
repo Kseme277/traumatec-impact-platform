@@ -18,16 +18,15 @@ export default function GuidedEmptyState({
 }: GuidedEmptyStateProps) {
   return (
     <div
-      className={`rounded-xl border border-dashed border-gray-200 bg-gray-50/50 px-6 py-10 text-center dark:border-gray-700 dark:bg-white/[0.02] ${className}`}
+      className={`text-center px-4 py-5 bg-light ${className}`.trim()}
+      style={{ border: "1px dashed #ced4da" }}
     >
-      <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-brand-50 dark:bg-brand-500/10">
-        <Icon className="size-7 text-brand-500" strokeWidth={1.5} />
-      </div>
-      <h3 className="mt-4 text-base font-medium text-gray-800 dark:text-white/90">{title}</h3>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-gray-500 dark:text-gray-400">
+      <Icon size={36} strokeWidth={1.5} className="mx-auto" style={{ color: "var(--tip-card-accent)" }} />
+      <h5 className="mt-3 mb-2">{title}</h5>
+      <p className="text-muted mx-auto mb-0" style={{ maxWidth: 440 }}>
         {message}
       </p>
-      {children ? <div className="mt-5 flex flex-wrap items-center justify-center gap-3">{children}</div> : null}
+      {children ? <div className="mt-3 d-flex flex-wrap align-items-center justify-content-center">{children}</div> : null}
     </div>
   );
 }

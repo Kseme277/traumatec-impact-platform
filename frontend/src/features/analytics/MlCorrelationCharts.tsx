@@ -1,18 +1,23 @@
 import Chart from "react-apexcharts";
 import type { ApexOptions } from "apexcharts";
 import { useMemo } from "react";
-import { Loader2 } from "lucide-react";
-import ComponentCard from "../../components/common/ComponentCard";
+import Card from "../../components/adminlte/Card";
 import { fetchCorrelationDataset } from "../../api/analytics";
 import { ApiError } from "../../api/client";
-import { useTheme } from "../../context/ThemeContext";
 import { useTranslation } from "../../i18n/useTranslation";
-import { apexThemeOptions, chartMutedTextColor, chartPrimaryTextColor } from "../../lib/chartTheme";
+import {
+  apexThemeOptions,
+  chartMutedTextColor,
+  chartGridColor,
+  chartPrimaryTextColor,
+} from "../../lib/chartTheme";
+import { useTheme } from "../../context/ThemeContext";
 import { useTipSWR } from "../../lib/swr";
 import { formatChfCompact } from "./chartFormat";
 import MlEventsTable from "./MlEventsTable";
 
-const SCATTER_COLORS = ["#465fff", "#7a5af8", "#12b76a", "#f59e0b", "#f04438"];
+// Palette AdminLTE : vert, violet, cyan, orange, rouge.
+const SCATTER_COLORS = ["#00a65a", "#605ca8", "#00c0ef", "#f39c12", "#dd4b39"];
 
 interface MlCorrelationChartsProps {
   highlightEventId?: string;
@@ -26,16 +31,19 @@ function formatR(value: number | null | undefined): string {
 }
 
 function rTone(value: number | null | undefined): string {
-  if (value === null || value === undefined) return "text-gray-500";
+  if (value === null || value === undefined) return "text-muted";
   const abs = Math.abs(value);
-  if (abs >= 0.6) return "text-brand-600 dark:text-brand-400";
-  if (abs >= 0.35) return "text-warning-600 dark:text-warning-400";
-  return "text-gray-600 dark:text-gray-400";
+  if (abs >= 0.6) return "text-success";
+  if (abs >= 0.35) return "text-warning";
+  return "text-secondary";
 }
 
 const SCATTER_HEIGHT = 380;
 
-export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }: MlCorrelationChartsProps) {
+export default function MlCorrelationCharts({
+  highlightEventId,
+  onSelectEvent,
+}: MlCorrelationChartsProps) {
   const { t, localeTag } = useTranslation();
   const { theme } = useTheme();
   const isDark = theme === "dark";
@@ -44,7 +52,9 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
     data: dataset,
     isLoading,
     error: swrError,
-  } = useTipSWR(["analytics-correlation"] as const, (token) => fetchCorrelationDataset(token));
+  } = useTipSWR(["analytics-correlation"] as const, (token) =>
+    fetchCorrelationDataset(token),
+  );
 
   const error = swrError
     ? swrError instanceof ApiError
@@ -58,11 +68,22 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
     () => ({
       ...apexThemeOptions(isDark),
       chart: {
-        fontFamily: "Outfit, sans-serif",
+        fontFamily: "Source Sans Pro, sans-serif",
         foreColor: chartMutedTextColor(isDark),
-        toolbar: { show: true, tools: { download: true, selection: false, zoom: true, zoomin: true, zoomout: true, pan: true, reset: true } },
+        toolbar: {
+          show: true,
+          tools: {
+            download: true,
+            selection: false,
+            zoom: true,
+            zoomin: true,
+            zoomout: true,
+            pan: true,
+            reset: true,
+          },
+        },
       },
-      grid: { borderColor: isDark ? "#344054" : "#e4e7ec", strokeDashArray: 4 },
+      grid: { borderColor: chartGridColor(isDark), strokeDashArray: 4 },
     }),
     [isDark],
   );
@@ -77,15 +98,34 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
       ...baseChart.chart,
       type: "scatter",
       zoom: { enabled: true },
-      toolbar: { show: true, tools: { download: true, selection: false, zoom: true, zoomin: true, zoomout: true, pan: true, reset: true } },
+      toolbar: {
+        show: true,
+        tools: {
+          download: true,
+          selection: false,
+          zoom: true,
+          zoomin: true,
+          zoomout: true,
+          pan: true,
+          reset: true,
+        },
+      },
     },
     colors: [SCATTER_COLORS[0], SCATTER_COLORS[4]],
     grid: {
       ...baseChart.grid,
-      padding: { left: 8, right: 16, top: 8, bottom: opts?.budgetXAxis ? 12 : 4 },
+      padding: {
+        left: 8,
+        right: 16,
+        top: 8,
+        bottom: opts?.budgetXAxis ? 12 : 4,
+      },
     },
     xaxis: {
-      title: { text: xLabel, style: { color: chartMutedTextColor(isDark), fontSize: "12px" } },
+      title: {
+        text: xLabel,
+        style: { color: chartMutedTextColor(isDark), fontSize: "12px" },
+      },
       tickAmount: opts?.budgetXAxis ? 5 : 6,
       labels: {
         rotate: opts?.budgetXAxis ? -35 : 0,
@@ -104,11 +144,15 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
       tooltip: { enabled: false },
     },
     yaxis: {
-      title: { text: yLabel, style: { color: chartMutedTextColor(isDark), fontSize: "12px" } },
+      title: {
+        text: yLabel,
+        style: { color: chartMutedTextColor(isDark), fontSize: "12px" },
+      },
       labels: {
         formatter: (v) => {
           const n = Number(v);
-          if (yLabel.includes("%") || yLabel.toLowerCase().includes("risque")) return `${Math.round(n)}%`;
+          if (yLabel.includes("%") || yLabel.toLowerCase().includes("risque"))
+            return `${Math.round(n)}%`;
           return n.toLocaleString(localeTag, { maximumFractionDigits: 0 });
         },
       },
@@ -131,15 +175,21 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
   const budgetRiskSeries = useMemo(() => {
     if (!dataset) return [];
     const normal = dataset.items.filter((i) => i.event_id !== highlightEventId);
-    const highlighted = dataset.items.filter((i) => i.event_id === highlightEventId);
+    const highlighted = dataset.items.filter(
+      (i) => i.event_id === highlightEventId,
+    );
     return [
       {
         name: t("analytics.correlationAllEvents"),
-        data: normal.map((i) => [i.amount_chf, i.risk_score] as [number, number]),
+        data: normal.map(
+          (i) => [i.amount_chf, i.risk_score] as [number, number],
+        ),
       },
       {
         name: t("analytics.correlationSelected"),
-        data: highlighted.map((i) => [i.amount_chf, i.risk_score] as [number, number]),
+        data: highlighted.map(
+          (i) => [i.amount_chf, i.risk_score] as [number, number],
+        ),
       },
     ];
   }, [dataset, highlightEventId, t]);
@@ -149,7 +199,9 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
     return [
       {
         name: t("analytics.predictedParticipants"),
-        data: dataset.items.map((i) => [i.amount_chf, i.predicted_participants] as [number, number]),
+        data: dataset.items.map(
+          (i) => [i.amount_chf, i.predicted_participants] as [number, number],
+        ),
       },
     ];
   }, [dataset, t]);
@@ -159,7 +211,9 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
     return [
       {
         name: t("analytics.correlationRiskVsAffluence"),
-        data: dataset.items.map((i) => [i.risk_score, i.predicted_participants] as [number, number]),
+        data: dataset.items.map(
+          (i) => [i.risk_score, i.predicted_participants] as [number, number],
+        ),
       },
     ];
   }, [dataset, t]);
@@ -169,7 +223,9 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
       ...baseChart,
       chart: { ...baseChart.chart, type: "bar", stacked: false },
       colors: [SCATTER_COLORS[0], SCATTER_COLORS[2]],
-      plotOptions: { bar: { horizontal: false, columnWidth: "55%", borderRadius: 4 } },
+      plotOptions: {
+        bar: { horizontal: false, columnWidth: "55%", borderRadius: 4 },
+      },
       xaxis: { categories: dataset?.by_theme.map((x) => x.theme) ?? [] },
       legend: { position: "top" },
     }),
@@ -180,7 +236,11 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
     () =>
       dataset
         ? [
-            { name: t("analytics.avgRisk"), type: "column", data: dataset.by_theme.map((x) => x.avg_risk) },
+            {
+              name: t("analytics.avgRisk"),
+              type: "column",
+              data: dataset.by_theme.map((x) => x.avg_risk),
+            },
             {
               name: t("analytics.avgParticipants"),
               type: "column",
@@ -196,10 +256,13 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
       ...baseChart,
       chart: { ...baseChart.chart, type: "bar" },
       colors: [SCATTER_COLORS[1]],
-      plotOptions: { bar: { horizontal: true, barHeight: "65%", borderRadius: 4 } },
+      plotOptions: {
+        bar: { horizontal: true, barHeight: "65%", borderRadius: 4 },
+      },
       xaxis: {
         labels: {
-          formatter: (v) => Number(v).toLocaleString(localeTag, { maximumFractionDigits: 0 }),
+          formatter: (v) =>
+            Number(v).toLocaleString(localeTag, { maximumFractionDigits: 0 }),
         },
       },
       yaxis: {
@@ -226,16 +289,32 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
       dataLabels: {
         enabled: true,
         style: { colors: [chartPrimaryTextColor(isDark)] },
-        formatter: (val: number | null | undefined) => (val === null || val === undefined ? "—" : Number(val).toFixed(2)),
+        formatter: (val: number | null | undefined) =>
+          val === null || val === undefined ? "—" : Number(val).toFixed(2),
       },
       plotOptions: {
         heatmap: {
           shadeIntensity: 0.5,
           colorScale: {
             ranges: [
-              { from: -1, to: -0.35, color: "#f04438", name: t("analytics.corrNegative") },
-              { from: -0.34, to: 0.34, color: "#98a2b3", name: t("analytics.corrWeak") },
-              { from: 0.35, to: 1, color: "#465fff", name: t("analytics.corrPositive") },
+              {
+                from: -1,
+                to: -0.35,
+                color: "#dd4b39",
+                name: t("analytics.corrNegative"),
+              },
+              {
+                from: -0.34,
+                to: 0.34,
+                color: "#adb5bd",
+                name: t("analytics.corrWeak"),
+              },
+              {
+                from: 0.35,
+                to: 1,
+                color: "#00a65a",
+                name: t("analytics.corrPositive"),
+              },
             ],
           },
         },
@@ -250,7 +329,12 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
     if (!dataset) return [];
     const c = dataset.coefficients;
     const vals = [
-      [1, c.budget_risk, c.budget_predicted_participants, c.budget_real_participants],
+      [
+        1,
+        c.budget_risk,
+        c.budget_predicted_participants,
+        c.budget_real_participants,
+      ],
       [c.budget_risk, 1, c.risk_predicted_participants, null],
       [c.budget_predicted_participants, c.risk_predicted_participants, 1, null],
       [c.budget_real_participants, null, null, 1],
@@ -270,7 +354,11 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
     }));
   }, [dataset, t]);
 
-  const emptyMonthSeries = { months: [] as number[], risk: [] as number[], parts: [] as number[] };
+  const emptyMonthSeries = {
+    months: [] as number[],
+    risk: [] as number[],
+    parts: [] as number[],
+  };
 
   const monthSeries = useMemo(() => {
     if (!dataset) return emptyMonthSeries;
@@ -287,7 +375,10 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
       months,
       risk: months.map((m) => {
         const b = byMonth.get(m)!;
-        return Math.round((b.risk.reduce((a, v) => a + v, 0) / b.risk.length) * 10) / 10;
+        return (
+          Math.round((b.risk.reduce((a, v) => a + v, 0) / b.risk.length) * 10) /
+          10
+        );
       }),
       parts: months.map((m) => {
         const b = byMonth.get(m)!;
@@ -304,7 +395,9 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
       stroke: { width: [3, 3], curve: "smooth" },
       xaxis: {
         categories: (monthSeries.months ?? []).map((m) =>
-          new Date(2026, m - 1, 1).toLocaleString(localeTag, { month: "short" }),
+          new Date(2026, m - 1, 1).toLocaleString(localeTag, {
+            month: "short",
+          }),
         ),
       },
       yaxis: [
@@ -317,8 +410,8 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
 
   if (showLoading) {
     return (
-      <div className="flex items-center justify-center gap-2 py-16 text-sm text-gray-500">
-        <Loader2 className="size-5 animate-spin text-brand-500" />
+      <div className="d-flex align-items-center justify-content-center py-5 text-muted">
+        <i className="fas fa-spinner fa-spin mr-2" />
         {t("analytics.correlationLoading")}
       </div>
     );
@@ -326,117 +419,199 @@ export default function MlCorrelationCharts({ highlightEventId, onSelectEvent }:
 
   if (error || !dataset || dataset.items.length === 0) {
     return (
-      <ComponentCard title={t("analytics.correlationTitle")} desc={t("analytics.correlationDesc")}>
-        <p className="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
+      <Card title={t("analytics.correlationTitle")} color="info">
+        <p className="text-muted">{t("analytics.correlationDesc")}</p>
+        <p className="py-4 text-center text-muted mb-0">
           {error ?? t("analytics.correlationNoData")}
         </p>
-      </ComponentCard>
+      </Card>
     );
   }
 
   const coeffs = [
-    { label: t("analytics.corrBudgetRisk"), value: dataset.coefficients.budget_risk },
-    { label: t("analytics.corrBudgetPredicted"), value: dataset.coefficients.budget_predicted_participants },
-    { label: t("analytics.corrRiskPredicted"), value: dataset.coefficients.risk_predicted_participants },
-    { label: t("analytics.corrBudgetReal"), value: dataset.coefficients.budget_real_participants },
+    {
+      label: t("analytics.corrBudgetRisk"),
+      value: dataset.coefficients.budget_risk,
+    },
+    {
+      label: t("analytics.corrBudgetPredicted"),
+      value: dataset.coefficients.budget_predicted_participants,
+    },
+    {
+      label: t("analytics.corrRiskPredicted"),
+      value: dataset.coefficients.risk_predicted_participants,
+    },
+    {
+      label: t("analytics.corrBudgetReal"),
+      value: dataset.coefficients.budget_real_participants,
+    },
   ];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">{t("analytics.correlationTitle")}</h2>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{t("analytics.correlationDesc")}</p>
+    <div>
+      <div className="mb-3">
+        <h2 className="h4 font-weight-bold mb-1">
+          {t("analytics.correlationTitle")}
+        </h2>
+        <p className="text-muted mb-0">{t("analytics.correlationDesc")}</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="row">
         {coeffs.map((c) => (
-          <div
-            key={c.label}
-            className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]"
-          >
-            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{c.label}</p>
-            <p className={`mt-1 text-2xl font-semibold ${rTone(c.value)}`}>{formatR(c.value)}</p>
-            <p className="mt-1 text-xs text-gray-400">{t("analytics.pearsonR")}</p>
+          <div key={c.label} className="col-sm-6 col-xl-3">
+            <div className="info-box">
+              <div className="info-box-content">
+                <span className="info-box-text">{c.label}</span>
+                <span
+                  className={`info-box-number ${rTone(c.value)}`}
+                  style={{ fontSize: "1.6rem" }}
+                >
+                  {formatR(c.value)}
+                </span>
+                <small className="text-muted">{t("analytics.pearsonR")}</small>
+              </div>
+            </div>
           </div>
         ))}
       </div>
 
       {onSelectEvent && (
-        <MlEventsTable items={dataset.items} selectedEventId={highlightEventId} onSelectEvent={onSelectEvent} />
+        <MlEventsTable
+          items={dataset.items}
+          selectedEventId={highlightEventId}
+          onSelectEvent={onSelectEvent}
+        />
       )}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <ComponentCard title={t("analytics.scatterBudgetRisk")} desc={t("analytics.scatterBudgetRiskDesc")}>
-          <div className="min-w-0 overflow-x-auto">
-            <Chart
-              options={scatterOptions(t("analytics.corrBudgetChf"), t("analytics.budgetRiskPct"), { budgetXAxis: true })}
-              series={budgetRiskSeries}
-              type="scatter"
-              height={SCATTER_HEIGHT}
-              width="100%"
-            />
-          </div>
-        </ComponentCard>
-        <ComponentCard title={t("analytics.scatterBudgetParticipants")} desc={t("analytics.scatterBudgetParticipantsDesc")}>
-          <div className="min-w-0 overflow-x-auto">
-            <Chart
-              options={scatterOptions(t("analytics.corrBudgetChf"), t("analytics.participantsCount"), { budgetXAxis: true })}
-              series={budgetParticipantsSeries}
-              type="scatter"
-              height={SCATTER_HEIGHT}
-              width="100%"
-            />
-          </div>
-        </ComponentCard>
-        <ComponentCard title={t("analytics.scatterRiskParticipants")} desc={t("analytics.scatterRiskParticipantsDesc")}>
-          <div className="min-w-0 overflow-x-auto">
-            <Chart
-              options={scatterOptions(t("analytics.budgetRiskPct"), t("analytics.participantsCount"), { percentXAxis: true })}
-              series={riskParticipantsSeries}
-              type="scatter"
-              height={SCATTER_HEIGHT}
-              width="100%"
-            />
-          </div>
-        </ComponentCard>
-        <ComponentCard title={t("analytics.heatmapTitle")} desc={t("analytics.heatmapDesc")}>
-          <div className="min-w-0 overflow-x-auto">
-            <Chart options={heatmapOptions} series={heatmapSeries} type="heatmap" height={SCATTER_HEIGHT} width="100%" />
-          </div>
-        </ComponentCard>
+      <div className="row">
+        <div className="col-xl-6">
+          <Card title={t("analytics.scatterBudgetRisk")}>
+            <p className="text-muted">{t("analytics.scatterBudgetRiskDesc")}</p>
+            <div style={{ minWidth: 0, overflowX: "auto" }}>
+              <Chart
+                options={scatterOptions(
+                  t("analytics.corrBudgetChf"),
+                  t("analytics.budgetRiskPct"),
+                  { budgetXAxis: true },
+                )}
+                series={budgetRiskSeries}
+                type="scatter"
+                height={SCATTER_HEIGHT}
+                width="100%"
+              />
+            </div>
+          </Card>
+        </div>
+        <div className="col-xl-6">
+          <Card title={t("analytics.scatterBudgetParticipants")}>
+            <p className="text-muted">
+              {t("analytics.scatterBudgetParticipantsDesc")}
+            </p>
+            <div style={{ minWidth: 0, overflowX: "auto" }}>
+              <Chart
+                options={scatterOptions(
+                  t("analytics.corrBudgetChf"),
+                  t("analytics.participantsCount"),
+                  { budgetXAxis: true },
+                )}
+                series={budgetParticipantsSeries}
+                type="scatter"
+                height={SCATTER_HEIGHT}
+                width="100%"
+              />
+            </div>
+          </Card>
+        </div>
+        <div className="col-xl-6">
+          <Card title={t("analytics.scatterRiskParticipants")}>
+            <p className="text-muted">
+              {t("analytics.scatterRiskParticipantsDesc")}
+            </p>
+            <div style={{ minWidth: 0, overflowX: "auto" }}>
+              <Chart
+                options={scatterOptions(
+                  t("analytics.budgetRiskPct"),
+                  t("analytics.participantsCount"),
+                  { percentXAxis: true },
+                )}
+                series={riskParticipantsSeries}
+                type="scatter"
+                height={SCATTER_HEIGHT}
+                width="100%"
+              />
+            </div>
+          </Card>
+        </div>
+        <div className="col-xl-6">
+          <Card title={t("analytics.heatmapTitle")}>
+            <p className="text-muted">{t("analytics.heatmapDesc")}</p>
+            <div style={{ minWidth: 0, overflowX: "auto" }}>
+              <Chart
+                options={heatmapOptions}
+                series={heatmapSeries}
+                type="heatmap"
+                height={SCATTER_HEIGHT}
+                width="100%"
+              />
+            </div>
+          </Card>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <ComponentCard title={t("analytics.byThemeTitle")} desc={t("analytics.byThemeDesc")}>
-          <Chart options={themeBarOptions} series={themeBarSeries} type="bar" height={320} />
-        </ComponentCard>
-        <ComponentCard title={t("analytics.byCityTitle")} desc={t("analytics.byCityDesc")}>
-          <Chart
-            options={cityBarOptions}
-            series={[
-              {
-                name: t("analytics.avgParticipants"),
-                data: dataset.by_city.map((x) => ({ x: x.city, y: x.avg_predicted_participants })),
-              },
-            ]}
-            type="bar"
-            height={320}
-          />
-        </ComponentCard>
+      <div className="row">
+        <div className="col-xl-6">
+          <Card title={t("analytics.byThemeTitle")}>
+            <p className="text-muted">{t("analytics.byThemeDesc")}</p>
+            <Chart
+              options={themeBarOptions}
+              series={themeBarSeries}
+              type="bar"
+              height={320}
+            />
+          </Card>
+        </div>
+        <div className="col-xl-6">
+          <Card title={t("analytics.byCityTitle")}>
+            <p className="text-muted">{t("analytics.byCityDesc")}</p>
+            <Chart
+              options={cityBarOptions}
+              series={[
+                {
+                  name: t("analytics.avgParticipants"),
+                  data: dataset.by_city.map((x) => ({
+                    x: x.city,
+                    y: x.avg_predicted_participants,
+                  })),
+                },
+              ]}
+              type="bar"
+              height={320}
+            />
+          </Card>
+        </div>
       </div>
 
       {monthSeries.months.length > 1 && (
-        <ComponentCard title={t("analytics.byMonthTitle")} desc={t("analytics.byMonthDesc")}>
+        <Card title={t("analytics.byMonthTitle")}>
+          <p className="text-muted">{t("analytics.byMonthDesc")}</p>
           <Chart
             options={monthOptions}
             series={[
-              { name: t("analytics.avgRisk"), type: "line", data: monthSeries.risk },
-              { name: t("analytics.avgParticipants"), type: "line", data: monthSeries.parts },
+              {
+                name: t("analytics.avgRisk"),
+                type: "line",
+                data: monthSeries.risk,
+              },
+              {
+                name: t("analytics.avgParticipants"),
+                type: "line",
+                data: monthSeries.parts,
+              },
             ]}
             type="line"
             height={300}
           />
-        </ComponentCard>
+        </Card>
       )}
     </div>
   );

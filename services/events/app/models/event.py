@@ -3,7 +3,7 @@ from datetime import date, datetime
 
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, Numeric, String, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -56,6 +56,10 @@ class Event(Base):
     balance_to_pay_chf: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    registration_open: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    registration_paid: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    registration_fee: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    registration_currency: Mapped[str] = mapped_column(String(8), nullable=False, default="XAF", server_default="XAF")
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="imported", index=True)
     metadata_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     budget_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)

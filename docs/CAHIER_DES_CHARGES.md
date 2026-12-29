@@ -39,7 +39,7 @@ AO Alliance, en partenariat avec TRAUMATEC / HOSPITEC Cameroun, coordonne ces é
 
 Le présent document est le **cahier des charges révisé** du projet **Traumatec Impact Platform (TIP)**. Il décrit le cadre métier du produit **tel qu'il est implémenté et déployé**, en distinguant clairement le périmètre livré de ce qui reste hors application ou en évolution.
 
-> **Note de version :** La première rédaction (mai–juin 2026) retenait un monolithe FastAPI, l'authentification Firebase et un circuit de contrôle/validation **entièrement manuel hors application**. L'implémentation actuelle diffère sur ces points majeurs : architecture **microservices modulaires**, authentification par **compte Google** (jeton de session TIP), workflow de contrôle et validation **intégré dans TIP**, pont SSO vers **GuideHub**, et édition documentaire via **ONLYOFFICE**. **Note (décembre 2026) :** l'authentification Clerk, retenue dans l'intervalle, a été remplacée par la connexion Google (voir ADR-011).
+> **Note de version :** La première rédaction (mai–juin 2026) retenait un monolithe FastAPI, l'authentification Firebase et un circuit de contrôle/validation **entièrement manuel hors application**. L'implémentation actuelle diffère sur ces points majeurs : architecture **microservices modulaires**, authentification par **compte Google** (jeton de session TIP), workflow de contrôle et validation **intégré dans TIP**, pont SSO vers **GuideHub**, et correction des documents par téléchargement puis re-téléversement (l'édition en ligne ONLYOFFICE a été retirée). **Note (décembre 2026) :** l'authentification Clerk, retenue dans l'intervalle, a été remplacée par la connexion Google (voir ADR-011).
 
 Ce document s'organise en dix parties. Les sections II et III présentent le projet et son contexte. La section IV formalise le problème et les besoins. La section V en déduit les objectifs. La section VI détaille la spécification fonctionnelle par module. La section VII décrit la solution technique, les choix technologiques et la planification. Les sections VIII à IX couvrent l'équipe et les ressources. La section X conclut.
 
@@ -76,9 +76,9 @@ Le produit repose sur trois piliers interconnectés, enrichis par un quatrième 
 
 | Pilier | Contenu implémenté |
 |--------|-------------------|
-| **Gestion et suivi des événements** | Import annuel du plan (`Projects.xlsx` / modèle TIP), fiche événement, participants, pièces jointes, tableau de bord par rôle, référentiels (responsables nationaux, enseignants) |
+| **Gestion et suivi des événements** | Import annuel du plan (`Projects.xlsx` / modèle TIP), fiche événement, participants, pièces jointes, tableau de bord par rôle, participants (inscription publique, badges QR, présence par jour, statistiques), Kanban de tâches, programme et présentations, responsables nationaux et enseignants |
 | **Automatisation documentaire (DocGen)** | Injection dynamique dans les modèles `.docx` et `.xlsx`, pipeline certificats en deux passes (données événement puis un certificat par participant), assemblage ZIP, stockage MinIO |
-| **Administration et traçabilité** | Templates de paquet (ZIP versionnés), catalogue catégories/types, utilisateurs multi-rôles, journal d'audit, paramétrage stockage, pont GuideHub |
+| **Administration et traçabilité** | Templates de paquet (ZIP versionnés), catalogue catégories/types (vrais paquets importés depuis `Packages/`), utilisateurs multi-rôles, journal d'audit |
 | **Workflow qualité (ajout post-cahier initial)** | Soumission, contrôle procédure fichier par fichier, validation finale, notifications in-app, remise au responsable national |
 
 ### 2.3 Positionnement dans l'écosystème Traumatec
@@ -90,9 +90,9 @@ TIP n'est pas un outil isolé. Elle complète l'écosystème Traumatec.
 | **TIP (ce projet)** | Produire les paquets documentaires, piloter le workflow qualité | Support administratif, contrôleur procédure, validateur, administrateur |
 | **Guides procédures (GuideHub)** | Consulter les procédures, administrer le contenu guide | Coordinateurs, responsables nationaux |
 
-**Intégration GuideHub (implémentée) :** un pont JWT sécurisé permet à un utilisateur authentifié sur TIP d'accéder à GuideHub sans ressaisir ses identifiants. Le mécanisme repose sur un ticket opaque à usage unique (Redis) consommé par `guidehub-handoff.html`, avec proxy Nginx dédié (port 3101). La configuration est accessible depuis **Administration → Liaison GuideHub**.
+**GuideHub :** application autonome qui héberge la documentation et les guides ; elle n'est plus intégrée à TIP (pont JWT, proxy Nginx 3101 et page de liaison supprimés). TIP peut afficher un simple lien externe « Documentation ».
 
-**Circuit qualité AO Alliance (implémenté dans TIP) :** après génération du ZIP, le support administratif **soumet** le paquet dans l'application. Un **contrôleur de procédure** réalise une revue fichier par fichier (avec prévisualisation ONLYOFFICE). Un **validateur** apporte la validation finale. Le validateur peut ensuite ouvrir un **mailto** prérempli vers le responsable national (acteur externe sans compte TIP). Ce circuit est désormais **tracé et notifié dans l'application**, et non plus exclusivement manuel par courriel.
+**Circuit qualité AO Alliance (implémenté dans TIP) :** après génération du ZIP, le support administratif **soumet** le paquet dans l'application. Un **contrôleur de procédure** réalise une revue fichier par fichier (par téléchargement de chaque fichier). Un **validateur** apporte la validation finale. Le validateur peut ensuite ouvrir un **mailto** prérempli vers le responsable national (acteur externe sans compte TIP). Ce circuit est désormais **tracé et notifié dans l'application**, et non plus exclusivement manuel par courriel.
 
 ### 2.4 Périmètre inclus et exclus
 
@@ -106,20 +106,25 @@ TIP n'est pas un outil isolé. Elle complète l'écosystème Traumatec.
 - Tableau de bord différencié par rôle
 - Fiche événement enrichie (géolocalisation, enseignants, responsable organisation)
 - Association des thèmes de préparation (Op, PBO, IEC) et types de paquet
-- Templates de paquet (bundles ZIP versionnés, activation, ONLYOFFICE)
+- Templates de paquet (bundles ZIP versionnés, activation)
 - Catalogue admin catégories + types de paquet personnalisés
 - Import participants, génération asynchrone du ZIP, historique des générations
 - Workflow contrôle procédure + validation finale in-app
-- Administration des modèles, utilisateurs, référentiels, audit, stockage
-- Pont SSO GuideHub (optionnel selon configuration)
+- Administration des modèles, types de paquets, utilisateurs, audit
+- Interface AdminLTE 3.2 : mode sombre, plein écran, loader de démarrage, pages d'erreur et notifications stylées
+- Connexion identifiant + mot de passe, « rester connecté », mot de passe oublié, Google Identity ; admin par défaut (`BOOTSTRAP_ADMIN_PASSWORD`)
+- Inscription publique par lien d'événement, badges QR, présence par jour, import CSV/Excel, anti-doublons, export, parcours, statistiques par année/pays
+- Certificats avec QR code et code unique, vérification publique `/verify/:code`
+- Événements : vue calendrier/tableau, Kanban de tâches, programme et présentations par jour, programme .docx joint au paquet
+- Démarrage léger `docker-compose.lite.yml`, scripts `import_packages.py` et `seed_demo.py`
 - Assistant IA (Mistral) et scan optionnel des variables à l'import ZIP
-- Observabilité Prometheus / Grafana
 - Déploiement Docker Compose sur EC2 (HTTPS Let's Encrypt)
 
 #### Exclus ou non prioritaires
 
-- Portail d'inscription public (application fermée)
-- QR Code, chatbot métier dédié, signature électronique qualifiée (eIDAS)
+- Espace participant connecté, paiements en ligne (voir EVOLUTIONS_V3)
+- Édition en ligne des documents (OnlyOffice retiré ; Collabora à l'étude)
+- Chatbot métier dédié, signature électronique qualifiée (eIDAS)
 - Envoi automatique serveur du paquet au responsable national (remplacé par mailto + notifications)
 - Génération PDF systématique (les PDF existants sont copiés ; la sortie principale est Office)
 - BI avancée en production (module analytics/prédictions présent mais réservé admin, hors flux principal)
@@ -155,7 +160,7 @@ La prise en charge des traumatismes d'urgence demeure un défi majeur, notamment
 
 Les organisations médicales adoptent progressivement des solutions web maîtrisées plutôt que des dossiers dispersés. La génération de documents Office à partir de modèles est une problématique mature : bibliothèques open source (`docxtpl`, `openpyxl`), files d'attente asynchrones (Redis, RQ), authentification déléguée (**Google Identity Services**, OpenID Connect), base relationnelle PostgreSQL, stockage objet MinIO et hébergement VPS/EC2 pour la souveraineté des données.
 
-Le développement s'effectue sous Linux avec Docker Compose pour la reproductibilité. L'édition collaborative des modèles s'appuie sur **ONLYOFFICE Document Server**. L'intelligence artificielle (API Mistral, option NVIDIA NIM) assiste l'import de templates et l'assistant de commandes.
+Le développement s'effectue sous Linux avec Docker Compose pour la reproductibilité. L'intelligence artificielle (API Mistral, option NVIDIA NIM) assiste l'import de templates et l'assistant de commandes.
 
 ---
 
@@ -198,7 +203,7 @@ Les besoins fonctionnels (BF) sont numérotés selon l'ordre d'utilisation. La p
 | BF-14 | Téléchargement sécurisé du ZIP | Critique | ✅ Livré |
 | BF-15 | Nommage automatique du ZIP (convention AO Alliance) | Critique | ✅ Livré |
 | BF-16 | Historique des générations par événement | Élevée | ✅ Livré |
-| BF-17 | Administration des templates paquet (ZIP, versions, ONLYOFFICE) | Critique | ✅ Livré |
+| BF-17 | Administration des templates paquet (ZIP, versions) | Critique | ✅ Livré |
 | BF-18 | Administration des jeux de templates certificats | Critique | ⚠️ Partiel |
 | BF-19 | Profils d'événement réutilisables | Moyenne | ⚠️ API catalogue ; usage limité en UI |
 | BF-20 | Gestion des comptes et rôles (multi-rôles) | Critique | ✅ Livré |
@@ -207,11 +212,18 @@ Les besoins fonctionnels (BF) sont numérotés selon l'ordre d'utilisation. La p
 | BF-23 | Workflow soumission → contrôle procédure → validation finale | Critique | ✅ Livré (ajout post-cahier initial) |
 | BF-24 | Notifications in-app sur les transitions workflow | Élevée | ✅ Livré |
 | BF-25 | Administration catégories et types de paquet personnalisés | Élevée | ✅ Livré |
-| BF-26 | Pont SSO / handoff vers GuideHub | Moyenne | ✅ Livré (optionnel) |
+| BF-26 | ~~Pont SSO / handoff vers GuideHub~~ | Moyenne | ❌ Retiré (GuideHub autonome) |
 | BF-27 | Modèles Excel téléchargeables (événements, participants) | Élevée | ✅ Livré |
 | BF-28 | Assistant IA (commandes naturelles, analyse) | Moyenne | ✅ Livré |
 | BF-29 | Référentiels responsables nationaux et enseignants | Élevée | ✅ Livré |
-| BF-30 | Édition ONLYOFFICE des templates et certificats | Élevée | ✅ Livré |
+| BF-30 | Édition en ligne des templates et certificats (OnlyOffice retiré ; Collabora à l'étude, correction par téléchargement/téléversement en attendant) | Élevée | Retiré |
+| BF-31 | Connexion identifiant + mot de passe, « rester connecté », mot de passe oublié, Google Identity | Critique | ✅ Livré |
+| BF-36 | Inscription publique par lien d'événement (`/inscription/:eventId`), anti-doublons e-mail/téléphone | Critique | ✅ Livré |
+| BF-42 | Badges QR et présence par jour ; badges Word à la taille nette (1 par page) ou en planche A4 ; envoi des badges par e-mail (individuel et groupé) | Élevée | ✅ Livré |
+| BF-43 | Import CSV/Excel, export, parcours participant, statistiques par année/pays (carte par villes), assistant avec export PDF/CSV | Élevée | ✅ Livré |
+| BF-44 | Certificats avec QR code et code unique, vérification publique `/verify/:code` et saisie manuelle | Élevée | ✅ Livré |
+| BF-45 | Événements : vue calendrier/tableau, progression, Kanban de tâches | Élevée | ✅ Livré |
+| BF-35 | Programme et présentations ordonnées par jour attribuées aux intervenants, programme .docx joint au paquet | Élevée | ✅ Livré |
 
 **Règles du pipeline certificat (implémentées) :**
 
@@ -227,7 +239,7 @@ Les besoins fonctionnels (BF) sont numérotés selon l'ordre d'utilisation. La p
 
 | ID | Catégorie | Exigence | Critère | État |
 |----|-----------|----------|---------|------|
-| BNF-01 | Ergonomie | Interface intuitive pour non-techniciens (TailAdmin, i18n FR/EN) | Validation équipe métier | ✅ |
+| BNF-01 | Ergonomie | Interface intuitive pour non-techniciens (AdminLTE 3.2, i18n FR/EN) | Validation équipe métier | ✅ |
 | BNF-02 | Performance | Génération paquet standard (≤ 50 certificats) | < 15 s côté worker (objectif) | ✅ Cible |
 | BNF-03 | Performance | Chargement tableau de bord | < 2 s (≤ 500 événements) | ✅ Cible |
 | BNF-04 | Sécurité | HTTPS, Google + jeton de session TIP (JWT), contrôle d'accès par rôles | Audit configuration EC2 | ✅ |
@@ -237,7 +249,7 @@ Les besoins fonctionnels (BF) sont numérotés selon l'ordre d'utilisation. La p
 | BNF-08 | Maintenabilité | API typée, OpenAPI par service | Swagger `/api/v1/docs` | ✅ |
 | BNF-09 | Portabilité | Docker Compose identique dev / prod | Reproductibilité | ✅ |
 | BNF-10 | Compatibilité | Navigateurs modernes | Chrome, Firefox, Edge, Safari (n-2) | ✅ |
-| BNF-11 | Observabilité | Métriques Prometheus, dashboards Grafana | Monitoring interne | ✅ |
+| BNF-11 | Observabilité | ~~Prometheus / Grafana~~ — retiré ; stockage visible via la console MinIO | — | ❌ Retiré |
 | BNF-12 | Stockage | Fichiers sur MinIO (S3-compatible) | Persistance hors disque conteneur | ✅ |
 
 ### 4.3 Entrées du système
@@ -329,11 +341,10 @@ La fiche événement regroupe les données nécessaires à la génération :
 - Historique des versions générées pour l'événement.
 - Bouton **« Soumettre au contrôle »** avec choix du contrôleur procédure.
 
-#### 6.1.4 Intégration Guides
+#### 6.1.4 Documentation / guides
 
-- Lien contextuel vers GuideHub via handoff sécurisé (ticket Redis → JWT).
-- Configuration admin : `/admin/guidehub`.
-- Proxy Nginx `:3101` pour le flux handoff.
+- GuideHub héberge lui-même la documentation et les guides ; il n'est plus intégré à TIP (pont, proxy et port 3101 supprimés).
+- Lien externe optionnel « Documentation » (nouvel onglet) via `VITE_DOCS_URL`.
 
 ### 6.2 Module administrateur
 
@@ -344,7 +355,7 @@ Réservé au rôle `administrateur` (accès total, y compris routes `/admin/*`).
 - Page **Documents → Templates** (`/documents/templates`).
 - Import de bundles ZIP par type de paquet (versions, activation d'une seule version active par type).
 - Scan des variables `{{ }}` et texte surligné à l'import ; option analyse Mistral.
-- Édition ONLYOFFICE des fichiers template.
+- Correction des fichiers template par téléchargement puis remplacement.
 - Lien vers la page dédiée **catégories et types** (sans encombrer la page templates).
 
 #### 6.2.2 Catalogue catégories et types de paquet
@@ -364,14 +375,13 @@ Réservé au rôle `administrateur` (accès total, y compris routes `/admin/*`).
 #### 6.2.4 Gestion des profils et utilisateurs
 
 - **Utilisateurs** (`/admin/utilisateurs`) : invitation par e-mail TIP (lien à usage unique), multi-rôles, activation.
-- **Référentiels** (`/admin/referentiels`) : responsables nationaux, enseignants, synchronisation depuis imports certificats.
+- Responsables nationaux et enseignants : alimentés par les imports et les participants (la page Référentiels a été supprimée).
 - **Profils d'événement** : API catalogue (templates + jeu certificats) — usage UI limité.
 
 #### 6.2.5 Paramétrage et audit
 
 - **Audit** (`/admin/audit`) : journal des actions, export planifié vers MinIO.
-- **Stockage** (`/admin/stockage`) : politique de rétention, purge, graphiques.
-- **GuideHub** (`/admin/guidehub`) : identifiants pont SSO.
+- Stockage : suivi via la console MinIO ; garbage collector planifié (`docgen-gc`). La page Stockage a été supprimée.
 
 ### 6.3 Module workflow qualité
 
@@ -393,7 +403,7 @@ generated → submitted → under_procedure_review
 
 - File `/workflow/controle` pour le rôle `controle_procedure`.
 - Assignation du contrôleur, revue **fichier par fichier** avec commentaires.
-- Prévisualisation ONLYOFFICE (mode lecture ; édition si paquet modifiable).
+- Téléchargement fichier par fichier ; remplacement du fichier corrigé si le paquet est modifiable.
 - Notifications in-app à chaque étape.
 
 #### 6.3.3 Validation finale
@@ -423,7 +433,7 @@ Cœur métier différenciant de TIP pour la production des certificats.
 
 - Page **Certificats** : sélection événement, import participants, génération, statistiques.
 - Modèle Excel téléchargeable : `GET /api/v1/participants/import-template`.
-- Édition ONLYOFFICE des certificats générés.
+- Téléchargement des certificats générés.
 - Enregistrement du nombre de certificats sur le job DocGen.
 
 ### 6.5 Module Génération Documentaire (DocGen)
@@ -479,16 +489,15 @@ La solution est une **application web microservices modulaires** orchestrée par
 
 ```
 Navigateur (HTTPS)
-    → Nginx (API Gateway + frontend statique + GuideHub)
-        → identity   (:8001)  — auth, users, audit, notifications, GuideHub bridge
+    → Nginx (API Gateway + frontend statique)
+        → identity   (:8001)  — auth, users, audit, notifications
         → events     (:8002)  — événements, imports, participants, teachers
         → catalog    (:8003)  — templates, bundles, types, certificats, profils
         → docgen     (:8004)  — génération, workflow, worker RQ
         → analytics  (:8005)  — prédictions (admin)
     → PostgreSQL 16 (schémas identity, events, catalog, docgen)
-    → Redis 7 (file RQ + tickets handoff)
+    → Redis 7 (file RQ)
     → MinIO (stockage S3 des documents)
-    → ONLYOFFICE (édition collaborative)
 ```
 
 L'utilisateur accède à l'application par navigateur. Le client React communique en REST/JSON. L'utilisateur se connecte avec Google ; le service identity vérifie l'`id_token` Google puis émet un **jeton de session TIP** (JWT HS256, émetteur `tip-identity`) que chaque service valide avec un secret partagé (`SessionTokenVerifier`). DocGen enfile les jobs dans Redis ; le worker `docgen-worker` produit les documents et enregistre le ZIP sur MinIO.
@@ -499,7 +508,7 @@ L'utilisateur accède à l'application par navigateur. Le client React communiqu
 
 | Domaine | Technologie retenue | Justification |
 |---------|---------------------|---------------|
-| Interface client | React 19, TypeScript, Tailwind CSS 4, TailAdmin | Écosystème moderne, typage strict, UI responsive |
+| Interface client | React 19, TypeScript, Vite, AdminLTE 3.2 (CSS), SweetAlert2 | Écosystème moderne, typage strict, UI responsive |
 | Routage | React Router 7 | SPA avec routes protégées par rôle |
 | Formulaires | React Hook Form + Zod | Validation alignée sur l'API |
 | API backend | FastAPI (Python 3.11+), Pydantic v2 | Async natif, OpenAPI intégré |
@@ -508,13 +517,10 @@ L'utilisateur accède à l'application par navigateur. Le client React communiqu
 | Base de données | PostgreSQL 16 (multi-schéma) | Intégrité relationnelle, JSON pour métadonnées |
 | File de tâches | Redis 7 + RQ 2.x | Génération asynchrone légère |
 | Stockage fichiers | MinIO (S3 API) | Objets versionnés, compatible cloud |
-| Édition documents | ONLYOFFICE Document Server 8.0.1 | Édition Word/Excel in-browser |
 | Sécurité | Google Identity Services + jeton de session TIP (JWT HS256) + invitations | Auth déléguée à Google, app fermée |
-| Pont GuideHub | JWT bridge + ticket Redis | SSO sans mot de passe en double |
 | Moteur DocGen | docxtpl, openpyxl, python-docx | Injection Office en mémoire |
 | PDF | WeasyPrint, PyPDF2 (dépendances) | Présentes ; usage limité en production |
 | IA | Mistral API, NVIDIA NIM (optionnel) | Assistant, scan import, classification événement |
-| Observabilité | Prometheus + Grafana | Santé services, métriques |
 | Passerelle | Nginx 1.27 Alpine | Reverse proxy, TLS, routage `/api/v1/*` |
 | Déploiement | Docker Compose, EC2 | Reproductibilité, maîtrise des coûts |
 
@@ -536,7 +542,7 @@ L'utilisateur accède à l'application par navigateur. Le client React communiqu
 | S2 | J8 – J14 | Fiche événement, participants, admin templates | Démo S2 |
 | S3 | J15 – J21 | DocGen paquet + certificats 2 étapes | Démo S3 |
 | S4 | J22 – J28 | Historique, audit, déploiement | Tests, soutenance |
-| Post-S4 | Juin–Juil. 2026 | RBAC 4 rôles, workflow, GuideHub, prod HTTPS, catalogue types | Releases `staging` |
+| Post-S4 | Juin–Juil. 2026 | RBAC 4 rôles, workflow, prod HTTPS, catalogue types | Releases `staging` |
 
 | Document | Période | Contenu |
 |----------|---------|---------|
@@ -560,13 +566,13 @@ L'utilisateur accède à l'application par navigateur. Le client React communiqu
 
 ### Aimé Nganomo — Ingénieur Frontend & Intégration UI
 
-- **Spécificités :** React, TypeScript, Tailwind, composants TailAdmin, i18n FR/EN.
+- **Spécificités :** React, TypeScript, design AdminLTE 3.2, i18n FR/EN.
 - **Rôle :** Interface unifiée, tableaux de bord par rôle, pages workflow, certificats, formulaires événement, connexion Google côté client.
 
 ### Kevin Seme — Ingénieur Backend & Architecte Système
 
-- **Spécificités :** FastAPI, PostgreSQL, Docker Compose, Redis/RQ, intégrations Google / MinIO / ONLYOFFICE / Mistral.
-- **Rôle :** Découpage microservices, API Gateway, pipeline DocGen, workflow, déploiement EC2, sécurité et observabilité.
+- **Spécificités :** FastAPI, PostgreSQL, Docker Compose, Redis/RQ, intégrations Google / MinIO / Mistral.
+- **Rôle :** Découpage microservices, API Gateway, pipeline DocGen, workflow, déploiement EC2, sécurité.
 
 ---
 
@@ -577,7 +583,7 @@ L'utilisateur accède à l'application par navigateur. Le client React communiqu
 **Postes de travail développeurs**
 
 - Processeur : 4 cœurs / 8 threads minimum (compilations Docker + TypeScript parallèles).
-- RAM : 16 Go recommandés (plusieurs conteneurs : Postgres, Redis, MinIO, 4 services FastAPI, frontend, OnlyOffice).
+- RAM : 16 Go recommandés (plusieurs conteneurs : Postgres, Redis, MinIO, 4 services FastAPI, frontend).
 - Stockage : SSD NVMe 256 Go+.
 
 **Infrastructure réseau**
@@ -594,25 +600,23 @@ L'utilisateur accède à l'application par navigateur. Le client React communiqu
 | vCPU / RAM | 2 vCPU, ~4 Go RAM (+ swap 4 Go) |
 | Stockage | ~30 Go SSD |
 | Domaine | `tip-platform.hopto.org` (HTTPS) |
-| Pare-feu | UFW : SSH, 80, 443, 3101 |
+| Pare-feu | UFW : SSH, 80, 443 |
 
 ### 9.2 Ressources logicielles
 
 | Composant | Version / rôle |
 |-----------|----------------|
 | Docker & Docker Compose | Conteneurisation identique dev/prod |
-| Nginx | Passerelle API, TLS, proxy GuideHub |
+| Nginx | Passerelle API, TLS |
 | FastAPI + uvicorn | Microservices backend |
 | PostgreSQL 16 | Persistance relationnelle |
-| Redis 7 | Broker RQ + cache handoff |
+| Redis 7 | Broker RQ |
 | MinIO | Stockage documents S3 |
 | RQ | Workers génération documentaire |
 | React 19 + Vite 6 | Frontend SPA |
 | Google Identity Services | Authentification (OpenID Connect) ; invitations envoyées par e-mail SMTP par TIP |
-| ONLYOFFICE 8.0.1 | Édition Word/Excel |
 | docxtpl / openpyxl | Injection templates |
 | Mistral API | Assistant et scan import |
-| Prometheus / Grafana | Monitoring |
 | Git / GitHub | Versionnement, branche `staging` |
 | Visual Studio Code | IDE |
 
@@ -627,9 +631,8 @@ Par rapport à la rédaction initiale, les évolutions majeures sont :
 1. **Architecture microservices** (identity, events, catalog, docgen, analytics) au lieu d'un monolithe exclusif.
 2. **Authentification Google** (jeton de session TIP) et application fermée, à la place de Firebase.
 3. **Quatre rôles applicatifs** et workflow in-app, au lieu d'un simple couple préparateur/administrateur avec validation hors outil.
-4. **Pont GuideHub** opérationnel (handoff JWT sécurisé).
-5. **Administration dédiée** des catégories et types de paquet, ONLYOFFICE, modèles Excel d'import.
-6. **Déploiement production** sur EC2 avec HTTPS.
+4. **Administration dédiée** des catégories et types de paquet, modèles Excel d'import.
+5. **Déploiement production** sur EC2 avec HTTPS.
 
 Le problème des ressaisies multiples et des certificats copiés à la main est traduit en trente besoins fonctionnels et douze exigences non fonctionnelles. La spécification organise le produit en modules support, administrateur, workflow, certificats et DocGen.
 

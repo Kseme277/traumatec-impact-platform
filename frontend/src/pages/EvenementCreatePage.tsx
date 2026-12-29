@@ -1,6 +1,5 @@
 import { Navigate, useNavigate } from "react-router";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
-import ComponentCard from "../components/common/ComponentCard";
 import PageMeta from "../components/common/PageMeta";
 import EvenementForm from "../features/events/EvenementForm";
 import { useEvents } from "../features/events/useEvents";
@@ -32,14 +31,12 @@ export default function EvenementCreatePage() {
         pageTitle={t("events.newEvent")}
         crumbs={[{ label: t("nav.events"), to: "/evenements" }]}
       />
-      <ComponentCard title={t("events.createEvent")} desc={t("events.createEventDesc")}>
-        <EvenementForm
+              <EvenementForm
           isSubmitting={isSubmitting}
           submitLabel={t("events.createSubmit")}
           onSubmit={handleSubmit}
           onCancel={() => navigate("/evenements")}
         />
-      </ComponentCard>
     </>
   );
 }

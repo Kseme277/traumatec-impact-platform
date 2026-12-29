@@ -1,0 +1,66 @@
+.tip-kanban { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 1rem; align-items: start; overflow-x: auto; padding-bottom: .5rem; }
+.tip-kanban-col { background: var(--tip-surface-2); border: 1px solid var(--tip-border); border-top: 3px solid var(--tip-col, var(--tip-card-accent)); border-radius: .25rem; padding: .75rem; min-height: 180px; transition: background .15s; }
+.tip-kanban-col[data-status="backlog"] { --tip-col: var(--tip-text-muted); }
+.tip-kanban-col[data-status="todo"] { --tip-col: var(--tip-link); }
+.tip-kanban-col[data-status="doing"] { --tip-col: var(--tip-card-accent); }
+.tip-kanban-col[data-status="done"] { --tip-col: #6b9a8a; }
+.tip-kanban-col.is-over { background: var(--tip-surface); outline: 2px dashed var(--tip-col); outline-offset: -4px; }
+.tip-kanban-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .75rem; color: var(--tip-text); font-weight: 600; }
+.tip-kanban-count { font-size: .75rem; font-weight: 600; color: var(--tip-text-muted); background: var(--tip-surface); border: 1px solid var(--tip-border); border-radius: 10rem; padding: 0 .5rem; }
+.tip-kanban-card { background: var(--tip-surface); color: var(--tip-text); border: 1px solid var(--tip-border); border-radius: .25rem; padding: .6rem .75rem; margin-bottom: .6rem; cursor: grab; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+.tip-kanban-card.is-dragging { opacity: .45; }
+.tip-kanban-card.is-done .tip-kanban-title { text-decoration: line-through; color: var(--tip-text-muted); }
+.tip-kanban-title { font-weight: 500; word-break: break-word; }
+.tip-kanban-meta { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin-top: .35rem; font-size: .78rem; color: var(--tip-text-muted); }
+.tip-kanban-meta .is-late { color: #b7791f; font-weight: 600; }
+.tip-kanban-actions { margin-top: .35rem; text-align: right; }
+.tip-kanban-actions button { background: none; border: 0; color: var(--tip-text-muted); padding: 0 .35rem; cursor: pointer; }
+.tip-kanban-actions button:hover { color: var(--tip-link); }
+.tip-kanban-add { width: 100%; text-align: left; background: none; border: 1px dashed var(--tip-border); color: var(--tip-text-muted); border-radius: .25rem; padding: .4rem .6rem; }
+.tip-kanban-add:hover { color: var(--tip-link); border-color: var(--tip-link); }
+.tip-kanban-form { background: var(--tip-surface); border: 1px solid var(--tip-border); border-radius: .25rem; padding: .6rem; }
+.tip-kanban-form .form-control { margin-bottom: .4rem; }
+@media (max-width: 991px) { .tip-kanban { grid-template-columns: repeat(4, 240px); } }
+.tip-kanban-system { font-size: .65rem; margin-top: .25rem; font-weight: 500; }
+
+/* Filtres */
+.tip-kanban-filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; align-items: center; }
+.tip-kanban-filters .form-control { width: auto; min-width: 190px; max-width: 100%; }
+
+/* Priorité : bordure gauche, fond léger, pastille */
+.tip-kanban-card { --tip-prio: #487a91; border-left: 5px solid var(--tip-prio); background-image: linear-gradient(color-mix(in srgb, var(--tip-prio) 7%, transparent), color-mix(in srgb, var(--tip-prio) 7%, transparent)); }
+.tip-kanban-card[data-priority="urgent"] { --tip-prio: #d9363e; }
+.tip-kanban-card[data-priority="high"] { --tip-prio: #e8890c; }
+.tip-kanban-card[data-priority="normal"] { --tip-prio: #487a91; }
+.tip-kanban-card[data-priority="low"] { --tip-prio: #7f9a8f; }
+body.dark-mode .tip-kanban-card[data-priority="urgent"] { --tip-prio: #f0626a; }
+body.dark-mode .tip-kanban-card[data-priority="high"] { --tip-prio: #f0a23c; }
+body.dark-mode .tip-kanban-card[data-priority="normal"] { --tip-prio: #8fb3c4; }
+body.dark-mode .tip-kanban-card[data-priority="low"] { --tip-prio: #9ab5aa; }
+body.dark-mode .tip-kanban-card { background-image: linear-gradient(color-mix(in srgb, var(--tip-prio) 12%, transparent), color-mix(in srgb, var(--tip-prio) 12%, transparent)); }
+.tip-prio { display: inline-block; font-size: .68rem; font-weight: 600; line-height: 1; padding: .22rem .5rem; margin-top: .3rem; border-radius: 10rem; color: #fff; background: var(--tip-prio, #487a91); }
+.tip-kanban-card[data-priority="urgent"] .tip-prio { background: #d9363e; }
+.tip-kanban-card[data-priority="high"] .tip-prio { background: #c97407; }
+.tip-kanban-card[data-priority="normal"] .tip-prio { background: #487a91; }
+.tip-kanban-card[data-priority="low"] .tip-prio { background: #6b8a7e; }
+.tip-kanban-assignee { display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; }
+.tip-kanban-assignee { word-break: break-word; }
+
+/* Avatar + sélecteur de responsable */
+.tip-avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; background: #487a91; color: #fff; font-weight: 700; flex-shrink: 0; }
+.tip-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.tip-assignee { position: relative; margin-bottom: .4rem; }
+.tip-assignee-btn { display: flex; align-items: center; gap: .4rem; text-align: left; cursor: pointer; }
+.tip-assignee-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tip-assignee-menu { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin-top: 2px; background: var(--tip-surface); color: var(--tip-text); border: 1px solid var(--tip-border); border-radius: .25rem; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); padding: .4rem; }
+.tip-assignee-menu ul { list-style: none; margin: .4rem 0 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.tip-assignee-menu li button { display: flex; align-items: center; gap: .45rem; width: 100%; background: none; border: 0; padding: .3rem .4rem; border-radius: .2rem; color: inherit; text-align: left; }
+.tip-assignee-menu li button:hover, .tip-assignee-menu li button.is-selected { background: color-mix(in srgb, #487a91 16%, transparent); }
+@media (max-width: 575px) { .tip-kanban-filters .form-control { flex: 1 1 100%; } }
+
+/* Couleurs renforcées : teinte plus marquée, terminé = vert, pastille de priorité visible */
+.tip-kanban-card { background-image: linear-gradient(color-mix(in srgb, var(--tip-prio) 16%, transparent), color-mix(in srgb, var(--tip-prio) 16%, transparent)); border: 1px solid color-mix(in srgb, var(--tip-prio) 35%, transparent); border-left: 5px solid var(--tip-prio); }
+.tip-kanban-card.is-done { --tip-prio: #28a745; }
+.tip-kanban-card.is-done .tip-prio { background: #28a745 !important; }
+body.dark-mode .tip-kanban-card { background-image: linear-gradient(color-mix(in srgb, var(--tip-prio) 22%, transparent), color-mix(in srgb, var(--tip-prio) 22%, transparent)); }
+body.dark-mode .tip-kanban-card.is-done { --tip-prio: #5fd07a; }

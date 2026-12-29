@@ -1,248 +1,171 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import UserAvatar from "../components/auth/UserAvatar";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { ChevronDown, MoreHorizontal } from "lucide-react";
-import TipAnimatedLogo from "../components/brand/TipAnimatedLogo";
 import { filterNavItems } from "../config/navByRole";
 import { useSidebar } from "../context/SidebarContext";
 import { useTipAuth } from "../context/TipAuthContext";
+import { DOCS_URL, isDocsConfigured } from "../config/docs";
+import { showToast } from "../lib/swal";
 import { useTranslation } from "../i18n/useTranslation";
-import DocumentsSidebarWidget from "./DocumentsSidebarWidget";
 import { buildNavItemDefs } from "./buildNavItems";
 
-type RenderNavItem = {
-  name: string;
-  icon: React.ReactNode;
-  path?: string;
-  tourId?: string;
-  subItems?: { name: string; path: string; tourId?: string }[];
-};
-
 const AppSidebar: React.FC = () => {
-  const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
-  const { isAdmin, hasRole } = useTipAuth();
+  const { hasRole, tipUser } = useTipAuth();
+  const [query, setQuery] = useState("");
+  const { closeMobile } = useSidebar();
   const { t } = useTranslation();
   const location = useLocation();
 
-  const navItems: RenderNavItem[] = useMemo(() => {
-    const defs = filterNavItems(buildNavItemDefs(t), hasRole);
-    return defs.map((item) => ({
-      name: item.name,
-      icon: item.icon,
-      path: item.path,
-      tourId: item.tourId,
-      subItems: item.subItems?.map((sub) => ({
-        name: sub.name,
-        path: sub.path,
-        tourId: sub.tourId,
-      })),
-    }));
-  }, [hasRole, isAdmin, t]);
+  const allNavItems = useMemo(() => filterNavItems(buildNavItemDefs(t), hasRole), [hasRole, t]);
 
-  const [openSubmenu, setOpenSubmenu] = useState<number | null>(null);
-  const [subMenuHeight, setSubMenuHeight] = useState<Record<string, number>>({});
-  const subMenuRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  // Recherche du menu (SidebarSearch d'AdminLTE) : filtre les entrées et sous-entrées.
+  const navItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return allNavItems;
+    return allNavItems
+      .map((item) => {
+        if (item.name.toLowerCase().includes(q)) return item;
+        const subs = item.subItems?.filter((sub) => sub.name.toLowerCase().includes(q));
+        return subs && subs.length > 0 ? { ...item, subItems: subs } : null;
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+  }, [allNavItems, query]);
 
-  const isActive = useCallback(
-    (path: string) => location.pathname === path,
-    [location.pathname],
-  );
+  const isPathActive = (path: string) =>
+    location.pathname === path || (path !== "/dashboard" && location.pathname.startsWith(`${path}/`));
 
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  // Ouvre automatiquement le groupe qui contient la page courante.
   useEffect(() => {
-    let submenuMatched = false;
-    navItems.forEach((nav, index) => {
-      nav.subItems?.forEach((subItem) => {
-        if (
-          isActive(subItem.path) ||
-          location.pathname.startsWith(`${subItem.path}/`)
-        ) {
-          setOpenSubmenu(index);
-          submenuMatched = true;
-        }
-      });
-      if (nav.subItems && location.pathname.startsWith("/documents")) {
-        setOpenSubmenu(index);
-        submenuMatched = true;
-      }
-      if (nav.subItems && location.pathname.startsWith("/admin")) {
-        setOpenSubmenu(index);
-        submenuMatched = true;
-      }
-    });
-    if (!submenuMatched) {
-      setOpenSubmenu(null);
-    }
-  }, [location, isActive, navItems]);
-
-  useEffect(() => {
-    if (openSubmenu !== null) {
-      const key = String(openSubmenu);
-      if (subMenuRefs.current[key]) {
-        setSubMenuHeight((prevHeights) => ({
-          ...prevHeights,
-          [key]: subMenuRefs.current[key]?.scrollHeight || 0,
-        }));
-      }
-    }
-  }, [openSubmenu]);
-
-  const handleSubmenuToggle = (index: number) => {
-    setOpenSubmenu((prev) => (prev === index ? null : index));
-  };
-
-  const renderMenuItems = (items: RenderNavItem[]) => (
-    <ul className="flex flex-col gap-4">
-      {items.map((nav, index) => (
-        <li key={nav.name}>
-          {nav.subItems ? (
-            <button
-              type="button"
-              data-tour={nav.tourId}
-              onClick={() => handleSubmenuToggle(index)}
-              className={`menu-item group ${
-                openSubmenu === index ? "menu-item-active" : "menu-item-inactive"
-              } cursor-pointer ${
-                !isExpanded && !isHovered ? "lg:justify-center" : "lg:justify-start"
-              }`}
-            >
-              <span
-                className={`menu-item-icon-size ${
-                  openSubmenu === index ? "menu-item-icon-active" : "menu-item-icon-inactive"
-                }`}
-              >
-                {nav.icon}
-              </span>
-              {(isExpanded || isHovered || isMobileOpen) && (
-                <span className="menu-item-text">{nav.name}</span>
-              )}
-              {(isExpanded || isHovered || isMobileOpen) && (
-                <ChevronDown
-                  className={`ml-auto size-5 transition-transform duration-200 ${
-                    openSubmenu === index ? "rotate-180 text-brand-500" : ""
-                  }`}
-                  strokeWidth={1.75}
-                />
-              )}
-            </button>
-          ) : (
-            nav.path && (
-              <Link
-                to={nav.path}
-                data-tour={nav.tourId}
-                className={`menu-item group ${
-                  isActive(nav.path) ||
-                  (nav.path.startsWith("/documents") && location.pathname.startsWith("/documents"))
-                    ? "menu-item-active"
-                    : "menu-item-inactive"
-                }`}
-              >
-                <span
-                  className={`menu-item-icon-size ${
-                    isActive(nav.path) ||
-                    (nav.path.startsWith("/documents") && location.pathname.startsWith("/documents"))
-                      ? "menu-item-icon-active"
-                      : "menu-item-icon-inactive"
-                  }`}
-                >
-                  {nav.icon}
-                </span>
-                {(isExpanded || isHovered || isMobileOpen) && (
-                  <span className="menu-item-text">{nav.name}</span>
-                )}
-              </Link>
-            )
-          )}
-          {nav.subItems && (isExpanded || isHovered || isMobileOpen) && (
-            <div
-              ref={(el) => {
-                subMenuRefs.current[String(index)] = el;
-              }}
-              className="overflow-hidden transition-all duration-300"
-              style={{
-                height: openSubmenu === index ? `${subMenuHeight[String(index)]}px` : "0px",
-              }}
-            >
-              <ul className="ml-9 mt-2 space-y-1">
-                {nav.subItems.map((subItem) => (
-                  <li key={subItem.name}>
-                    <Link
-                      to={subItem.path}
-                      data-tour={subItem.tourId}
-                      className={`menu-dropdown-item ${
-                        isActive(subItem.path)
-                          ? "menu-dropdown-item-active"
-                          : "menu-dropdown-item-inactive"
-                      }`}
-                    >
-                      {subItem.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-
-  const showGuidesWidget =
-    isAdmin ||
-    hasRole("support_administratif") ||
-    hasRole("controle_procedure") ||
-    hasRole("validateur");
+    const match = navItems.find((item) => item.subItems?.some((sub) => isPathActive(sub.path)));
+    if (match) setOpenId(match.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname, navItems]);
 
   return (
-    <aside
-      className={`fixed mt-16 flex flex-col lg:mt-0 top-0 px-5 left-0 bg-white dark:bg-gray-900 dark:border-gray-800 text-gray-900 h-screen transition-all duration-300 ease-in-out z-50 border-r border-gray-200 
-        ${
-          isExpanded || isMobileOpen
-            ? "w-[290px]"
-            : isHovered
-            ? "w-[290px]"
-            : "w-[90px]"
-        }
-        ${isMobileOpen ? "translate-x-0" : "-translate-x-full"}
-        lg:translate-x-0`}
-      onMouseEnter={() => !isExpanded && setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
-      <div
-        className={`py-8 flex ${
-          !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
-        }`}
-      >
-        <Link to="/dashboard" className="block px-3 py-1">
-          {isExpanded || isHovered || isMobileOpen ? (
-            <TipAnimatedLogo size="md" showWordmark animate />
-          ) : (
-            <TipAnimatedLogo size="xs" iconOnly animate />
-          )}
-        </Link>
-      </div>
-      <div className="flex flex-col overflow-y-auto duration-300 ease-linear no-scrollbar">
-        <nav className="mb-6">
-          <div className="flex flex-col gap-4">
-            <div>
-              <h2
-                className={`mb-4 text-xs uppercase flex leading-[20px] text-gray-400 ${
-                  !isExpanded && !isHovered
-                    ? "lg:justify-center"
-                    : "justify-start"
-                }`}
-              >
-                {isExpanded || isHovered || isMobileOpen ? (
-                  t("nav.menu")
-                ) : (
-                  <MoreHorizontal className="size-6" strokeWidth={1.75} />
-                )}
-              </h2>
-              {renderMenuItems(navItems)}
+    <aside className="main-sidebar sidebar-dark-primary elevation-4">
+      <Link to="/dashboard" className="brand-link" onClick={closeMobile}>
+        <img
+          src="/images/logo/tip-logo.svg"
+          alt="TIP"
+          className="brand-image img-circle elevation-3 tip-brand-image"
+        />
+        <span className="brand-text font-weight-light">Processing Support Platform</span>
+      </Link>
+      <div className="sidebar">
+        <div className="user-panel mt-3 pb-3 mb-3 d-flex align-items-center">
+          <div className="image">
+            <UserAvatar size="sm" className="elevation-2" />
+          </div>
+          <div className="info">
+            <Link to="/profil" className="d-block" onClick={closeMobile}>
+              {[tipUser?.prenom, tipUser?.nom].filter(Boolean).join(" ") || tipUser?.email || ""}
+            </Link>
+          </div>
+        </div>
+
+        <div className="form-inline">
+          <div className="input-group">
+            <input
+              className="form-control form-control-sidebar"
+              type="search"
+              placeholder={t("common.search")}
+              aria-label={t("common.search")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <div className="input-group-append">
+              <button type="button" className="btn btn-sidebar" tabIndex={-1} aria-hidden="true">
+                <i className="fas fa-search fa-fw" />
+              </button>
             </div>
           </div>
+        </div>
+
+        <nav className="mt-2">
+          <ul className="nav nav-pills nav-sidebar flex-column" role="menu">
+            {navItems.map((item) => {
+              const hasChildren = Boolean(item.subItems?.length);
+              const open = hasChildren && (openId === item.id || query.trim() !== "");
+              const active = hasChildren
+                ? Boolean(item.subItems?.some((sub) => isPathActive(sub.path)))
+                : Boolean(item.path && isPathActive(item.path));
+
+              if (item.docs) {
+                const configured = isDocsConfigured();
+                return (
+                  <li key={item.id} className="nav-item" data-tour={item.tourId}>
+                    <a
+                      href={configured ? DOCS_URL : "#"}
+                      target={configured ? "_blank" : undefined}
+                      rel={configured ? "noopener noreferrer" : undefined}
+                      className="nav-link"
+                      onClick={(e) => {
+                        closeMobile();
+                        if (!configured) {
+                          e.preventDefault();
+                          void showToast(t("docs.soon"));
+                        }
+                      }}
+                    >
+                      {item.icon}
+                      <p>{item.name}</p>
+                    </a>
+                  </li>
+                );
+              }
+
+              if (!hasChildren) {
+                return (
+                  <li key={item.id} className="nav-item" data-tour={item.tourId}>
+                    <Link
+                      to={item.path ?? "#"}
+                      className={`nav-link ${active ? "active" : ""}`}
+                      onClick={closeMobile}
+                    >
+                      {item.icon}
+                      <p>{item.name}</p>
+                    </Link>
+                  </li>
+                );
+              }
+
+              return (
+                <li key={item.id} className={`nav-item ${open ? "menu-open" : ""}`} data-tour={item.tourId}>
+                  <a
+                    href="#"
+                    className={`nav-link ${active ? "active" : ""}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setOpenId(open ? null : item.id);
+                    }}
+                  >
+                    {item.icon}
+                    <p>
+                      {item.name}
+                      <i className="right fas fa-angle-left" />
+                    </p>
+                  </a>
+                  <ul className="nav nav-treeview">
+                    {item.subItems!.map((sub) => (
+                      <li key={sub.path} className="nav-item" data-tour={sub.tourId}>
+                        <Link
+                          to={sub.path}
+                          className={`nav-link ${location.pathname === sub.path ? "active" : ""}`}
+                          onClick={closeMobile}
+                        >
+                          <i className="far fa-circle nav-icon" />
+                          <p>{sub.name}</p>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
-        {showGuidesWidget && (isExpanded || isHovered || isMobileOpen) ? (
-          <DocumentsSidebarWidget />
-        ) : null}
       </div>
     </aside>
   );

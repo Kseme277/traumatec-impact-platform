@@ -324,6 +324,12 @@ def _extract_first_certificate_template_bytes(full_template: bytes) -> bytes:
     if sect is not None:
         new_body.append(deepcopy(sect))
 
+    # Le dernier paragraphe vide déborde sur une 2e page : on le retire.
+    children = [c for c in new_body if c.tag != f"{w_tag}sectPr"]
+    if children and children[-1].tag == f"{w_tag}p" and not "".join(children[-1].itertext()).strip():
+        if children[-1].find(f".//{w_tag}drawing") is None and children[-1].find(f".//{w_tag}pict") is None:
+            new_body.remove(children[-1])
+
     parent = body.getparent()
     parent.remove(body)
     parent.append(new_body)
@@ -421,6 +427,8 @@ async def generate_certificates_docx(
     event: dict[str, Any],
     participants: list[dict[str, Any]],
     role_filter: RoleFilter = "all",
+    verify_base_url: str | None = None,
+    issued: list[dict[str, Any]] | None = None,
 ) -> tuple[bytes, bytes, int, str, str]:
     """Génère un ZIP (un .docx par personne, une page) + le premier fichier pour l'aperçu."""
     if not TEMPLATE_PATH.is_file():
@@ -462,6 +470,17 @@ async def generate_certificates_docx(
             city=cert_context["city"],
             country=cert_context["country"],
         )
+        if verify_base_url is not None and issued is not None:
+            from app.services.docgen.certificate_qr import (
+                add_qr_to_docx,
+                new_verification_code,
+                qr_png_bytes,
+                verification_url,
+            )
+
+            code = new_verification_code()
+            doc_bytes = add_qr_to_docx(doc_bytes, qr_png_bytes(verification_url(verify_base_url, code)))
+            issued.append({"code": code, "full_name": name, "role": role})
         rendered.append((person, doc_bytes))
 
     zip_buf = BytesIO()

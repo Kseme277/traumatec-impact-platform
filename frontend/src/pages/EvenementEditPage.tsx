@@ -1,6 +1,5 @@
 import { useNavigate, useParams } from "react-router";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
-import ComponentCard from "../components/common/ComponentCard";
 import PageMeta from "../components/common/PageMeta";
 import SpinnerLoader from "../components/common/SpinnerLoader";
 import EvenementForm from "../features/events/EvenementForm";
@@ -32,7 +31,7 @@ export default function EvenementEditPage() {
   };
 
   if (showLoading) {
-    return <SpinnerLoader message={t("common.loading")} className="min-h-[50vh]" />;
+    return <SpinnerLoader message={t("common.loading")} />;
   }
 
   if (!event) {
@@ -49,15 +48,13 @@ export default function EvenementEditPage() {
           { label: event.title, to: `/evenements/${event.id}` },
         ]}
       />
-      <ComponentCard title={t("events.editEvent")} desc={t("events.editEventDesc")}>
-        <EvenementForm
+              <EvenementForm
           initial={event}
           isSubmitting={isSubmitting}
           submitLabel={t("events.saveChanges")}
           onSubmit={handleSubmit}
           onCancel={() => navigate(`/evenements/${event.id}`)}
         />
-      </ComponentCard>
     </>
   );
 }
