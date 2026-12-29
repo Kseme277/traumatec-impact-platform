@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import HelpTipAlert from "../components/common/HelpTipAlert";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../context/AuthContext";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
 import ComponentCard from "../components/common/ComponentCard";
 import PageMeta from "../components/common/PageMeta";
@@ -58,7 +58,7 @@ import { submitPackage, fetchUsersByRole, fetchWorkflowState } from "../api/work
 import type { WorkflowFileReview } from "../api/workflow";
 import type { Utilisateur } from "../features/auth/types";
 import { ApiError } from "../api/client";
-import { getApiToken } from "../lib/clerkToken";
+import { getApiToken } from "../lib/apiToken";
 import GenerationHistoryPanel from "../features/documents/GenerationHistoryPanel";
 import GenerationProcessGuide from "../features/documents/GenerationProcessGuide";
 import WorkflowStatusStepper from "../features/documents/WorkflowStatusStepper";

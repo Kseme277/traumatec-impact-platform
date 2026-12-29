@@ -38,7 +38,7 @@ Tout ce que **tu dois faire** pour filmer une démo complète de Traumatec Impac
 1. [ ] Ouvrir tip-platform.hopto.org déjà connecté Support  
 2. [ ] Fichiers Excel à portée (Bureau)  
 3. [ ] Tourner **vidéo par vidéo** (liste §B) — 2 prises par chapitre critique  
-4. [ ] Ne jamais montrer `.env`, clés Clerk, console Postgres  
+4. [ ] Ne jamais montrer `.env`, identifiants Google/SMTP, console Postgres  
 
 ### Après
 
@@ -53,7 +53,7 @@ Tout ce que **tu dois faire** pour filmer une démo complète de Traumatec Impac
 | # | Titre | Durée | Rôle compte | Objectif |
 |---|--------|-------|-------------|----------|
 | **V0** | Intro projet | 2–3 min | — (slides) | Problème → TIP → piliers |
-| **V1** | Connexion, menu, tutoriel | 3–4 min | Support | Auth Clerk + découverte UI |
+| **V1** | Connexion, menu, tutoriel | 3–4 min | Support | Connexion Google + découverte UI |
 | **V2** | Assistant IA (dédiée) | 4–5 min | Support / Admin | Dialogue Mistral + commandes |
 | **V3** | Événements (données live) | 3–4 min | Support | Fiche `702193` déjà en BD |
 | **V4** | Participants & certificats | 4–5 min | Support | Import Excel → certificats |
@@ -101,7 +101,7 @@ Alternatives : `702169` (PBO Bobo, 12 sept) · `702288` (IEC Mbankomo Cameroun, 
 
 | Temps | Tu fais | Tu dis |
 |-------|---------|--------|
-| 0:00 | Page `/signin` → login Support | « Auth sécurisée Clerk, app fermée sur invitation. » |
+| 0:00 | Page `/signin` → login Support | « Connexion Google sécurisée, app fermée sur invitation. » |
 | 0:40 | Dashboard | « Tableau de bord adapté au rôle. » |
 | 1:10 | Survol menu | Événements, Certificats, Documents, Notifications, Profil… |
 | 1:40 | **Ctrl+K** (recherche globale) | « Recherche pages, événements, utilisateurs. » |
@@ -312,7 +312,7 @@ aide
 | Génération longue | ZIP pré-généré la veille |
 | Mauvais événement sélectionné | Toujours vérifier `702193` à l’écran |
 | Matching participants échoue | Ne pas éditer `12 août` / `Lome` dans l’Excel |
-| Session Clerk expire | Rester connecté / rafraîchir avant REC |
+| Session TIP expire (jeton de session) | Rester connecté / rafraîchir avant REC |
 | ONLYOFFICE lent | Montrer liste fichiers sans ouvrir tous les docs |
 | Compte mauvais rôle | 3 profils navigateur nommés clairement |
 

@@ -7,7 +7,7 @@ export default function AcceptInvitation() {
     <>
       <PageMeta
         title="Activer mon compte | Processing Support Platform"
-        description="Activez votre compte invité Processing Support Platform et définissez votre mot de passe."
+        description="Activez votre compte invité Processing Support Platform avec votre compte Google."
       />
       <AuthLayout>
         <AcceptInvitationForm />

@@ -1,5 +1,7 @@
 # ADR-010: Authentification Clerk (application fermée)
 
+**Statut : remplacée par [ADR-011](011-google-auth-session-jwt.md)** (décembre 2026). Document conservé à titre historique.
+
 ## Status
 
 Accepted — supersedes [ADR-004](004-firebase-auth.md) (Firebase)

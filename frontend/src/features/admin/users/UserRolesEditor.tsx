@@ -1,8 +1,8 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../../context/AuthContext";
 import { useState } from "react";
 import Button from "../../../components/ui/button/Button";
 import { updateUserRoles } from "../../../api/users";
-import { getApiToken } from "../../../lib/clerkToken";
+import { getApiToken } from "../../../lib/apiToken";
 import { useTranslation } from "../../../i18n/useTranslation";
 import { normalizeRoles, type RoleUtilisateur, type Utilisateur } from "../../auth/types";
 import { confirmAction, showError, showSuccess } from "../../../lib/swal";

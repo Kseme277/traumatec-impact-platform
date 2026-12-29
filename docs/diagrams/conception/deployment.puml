@@ -8,9 +8,9 @@ skinparam ranksep 45
 actor Utilisateur
 
 cloud "Environnement externe" as EXT {
-  node "Clerk" as CLERK
+  node "Google Identity" as GOOGLE
   node "GuideHub" as GH
-  CLERK -[hidden]right- GH
+  GOOGLE -[hidden]right- GH
 }
 
 node "Serveur de production" as SERVEUR {
@@ -54,7 +54,7 @@ NGX --> DG
 NGX --> OO
 NGX ..> GH
 
-ID --> CLERK
+ID --> GOOGLE
 ID --> PG
 EV --> PG
 CA --> PG

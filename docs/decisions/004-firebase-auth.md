@@ -2,7 +2,7 @@
 
 ## Status
 
-Superseded by [ADR-010](010-clerk-auth-closed-app.md)
+Superseded by [ADR-010](010-clerk-auth-closed-app.md), lui-même remplacé par [ADR-011](011-google-auth-session-jwt.md)
 
 ## Date
 

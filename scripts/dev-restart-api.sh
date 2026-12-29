@@ -11,4 +11,4 @@ if ! docker ps --format '{{.Names}}' | grep -q docgen-worker; then
   echo "ATTENTION: docgen-worker absent — lancez: docker-compose up -d docgen-worker"
 fi
 
-echo "OK — rechargez le navigateur (F5). En cas d'erreur Clerk: déconnexion puis reconnexion."
+echo "OK — rechargez le navigateur (F5). En cas d'erreur d'authentification : déconnexion puis reconnexion."

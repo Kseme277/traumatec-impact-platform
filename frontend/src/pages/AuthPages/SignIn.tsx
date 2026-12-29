@@ -1,16 +1,11 @@
-import { useAuth } from "@clerk/clerk-react";
 import { Navigate } from "react-router";
-import AuthLoadingScreen from "../../components/auth/AuthLoadingScreen";
+import { useAuth } from "../../context/AuthContext";
 import PageMeta from "../../components/common/PageMeta";
 import AuthLayout from "./AuthPageLayout";
 import SignInForm from "../../components/auth/SignInForm";
 
 export default function SignIn() {
-  const { isLoaded, isSignedIn } = useAuth();
-
-  if (!isLoaded) {
-    return <AuthLoadingScreen message="Vérification de votre session…" splash />;
-  }
+  const { isSignedIn } = useAuth();
 
   if (isSignedIn) {
     return <Navigate to="/dashboard" replace />;
@@ -20,7 +15,7 @@ export default function SignIn() {
     <>
       <PageMeta
         title="Connexion | Processing Support Platform"
-        description="Connectez-vous à Processing Support Platform pour gérer vos événements et dossiers."
+        description="Connectez-vous avec Google à Processing Support Platform pour gérer vos événements et dossiers."
       />
       <AuthLayout>
         <SignInForm />

@@ -1,5 +1,5 @@
 import { ApiError, parseApiDetail } from "./client";
-import { getApiToken } from "../lib/clerkToken";
+import { getApiToken } from "../lib/apiToken";
 import type {
   PackageBundle,
   PackageImportJobStart,
@@ -11,7 +11,7 @@ import type {
   TemplateEditorConfig,
   TemplateUploadResult,
 } from "../features/documents/types";
-import type { useAuth } from "@clerk/clerk-react";
+import type { useAuth } from "../context/AuthContext";
 
 type GetTokenFn = ReturnType<typeof useAuth>["getToken"];
 

@@ -12,6 +12,8 @@
 
 **Sous la coordination de :** M. NKOA Dominique
 
+**Note de version :** en décembre 2026, l'authentification Clerk a été remplacée par la connexion Google (jeton de session TIP) ; voir [ADR-011](decisions/011-google-auth-session-jwt.md).
+
 **Documents amont :** [L-01 Cahier des charges](CAHIER_DES_CHARGES.md) · [L-02 Cahier d'analyse](CAHIER_D_ANALYSE.md)
 
 ---
@@ -68,7 +70,7 @@ Les objectifs ci-dessous sont alignés sur le [cahier des charges](CAHIER_DES_CH
 | **Conformité AO Alliance**      | Respecter les modèles de préparation, le nommage ZIP et les règles certificats (2 passes)                                  | Convention `[Projet]_[Événement]_[Ville]_[Pays]_[Date].zip` |
 | **Circuit qualité intégré**     | Soumission, contrôle fichier par fichier, validation finale, traçabilité                                                   | États workflow persistés et notifiés in-app                 |
 | **Administration maîtrisée**    | Templates versionnés, catalogue types/catégories, utilisateurs multi-rôles, audit                                          | RBAC 4 rôles + journal d'audit exportable                   |
-| **Interopérabilité**            | Pont SSO GuideHub, édition ONLYOFFICE, auth Clerk                                                                          | Handoff JWT à usage unique (TTL 120 s)                      |
+| **Interopérabilité**            | Pont SSO GuideHub, édition ONLYOFFICE, auth Google                                                                          | Handoff JWT à usage unique (TTL 120 s)                      |
 | **Exploitabilité**              | Déploiement reproductible, observabilité, données souveraines                                                              | Docker Compose identique dev/prod sur EC2                   |
 
 
@@ -81,7 +83,7 @@ Les objectifs ci-dessous sont alignés sur le [cahier des charges](CAHIER_DES_CH
 
 | Interface                      | Type                             | Protocole                                           | Rôle                                                           |
 | ------------------------------ | -------------------------------- | --------------------------------------------------- | -------------------------------------------------------------- |
-| **Clerk**                      | Authentification SaaS            | OAuth 2.0 / OpenID Connect, JWT RS256, JWKS         | Connexion, invitations, vérification des jetons côté backend   |
+| **Google Identity Services**   | Authentification (identité)      | OpenID Connect, `id_token` RS256 (certs Google)     | Connexion ; vérification de l'`id_token` par identity, qui émet le jeton de session TIP (HS256) |
 | **GuideHub**                   | Application procédures (Next.js) | HTTP proxy Nginx `/gh/`*, JWT bridge + ticket Redis | SSO sans double saisie de mot de passe                         |
 | **ONLYOFFICE Document Server** | Édition collaborative            | HTTP (config WOPI-like)                             | Édition des templates Word/Excel et prévisualisation workflow  |
 | **Mistral API**                | Intelligence artificielle        | REST HTTPS                                          | Assistant commandes, scan variables à l'import ZIP             |
@@ -100,7 +102,7 @@ Les objectifs ci-dessous sont alignés sur le [cahier des charges](CAHIER_DES_CH
 
 | Contrainte                           | Impact sur la conception                                                                                                                                           |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **RGPD**                             | Données personnelles (participants, enseignants) hébergées sur infrastructure maîtrisée (EC2) ; auth déléguée Clerk ; pas d'inscription publique ; journal d'audit |
+| **RGPD**                             | Données personnelles (participants, enseignants) hébergées sur infrastructure maîtrisée (EC2) ; auth déléguée Google ; pas d'inscription publique ; journal d'audit |
 | **Application fermée**               | Pas de portail d'inscription ; invitations administrateur uniquement                                                                                               |
 | **Normes documentaires AO Alliance** | Modèles Word/Excel imposés ; pipeline DocGen respecte l'arborescence et le nommage ZIP                                                                             |
 | **Ressources serveur limitées**      | EC2 2 vCPU / 4 Go RAM → jobs longs hors requête HTTP (Redis/RQ), stockage fichiers sur MinIO                                                                       |
@@ -163,11 +165,11 @@ Les diagrammes d'**analyse** (boîte noire, sans types ni méthodes) figurent da
 | **Frontend**              | React, TypeScript, Vite, Tailwind CSS, TailAdmin | React 19, Vite 6, Tailwind 4                                |
 | **Backend**               | FastAPI, Pydantic, SQLAlchemy async              | Python 3.11+                                                |
 | **Architecture**          | Microservices modulaires                         | identity, events, catalog, docgen, analytics                |
-| **Bibliothèque partagée** | `tip-common`                                     | Auth Clerk, rôles RBAC, storage S3, contrats inter-services |
+| **Bibliothèque partagée** | `tip-common`                                     | Jeton de session TIP (`SessionTokenVerifier`), rôles RBAC, storage S3, contrats inter-services |
 | **Base de données**       | PostgreSQL                                       | 16 — schémas par service                                    |
 | **File de tâches**        | Redis + RQ                                       | Jobs DocGen asynchrones                                     |
 | **Stockage fichiers**     | MinIO (API S3)                                   | Templates, ZIP, audit exports                               |
-| **Auth**                  | Clerk                                            | JWT/JWKS, invitations                                       |
+| **Auth**                  | Google Identity Services + jeton de session TIP  | `id_token` Google → JWT HS256 `tip-identity`, invitations   |
 | **Édition documents**     | ONLYOFFICE Document Server                       | 8.0.1                                                       |
 | **Moteur DocGen**         | docxtpl, openpyxl, python-docx                   | Injection templates Office                                  |
 | **Passerelle**            | Nginx                                            | TLS, reverse proxy, routage API                             |
@@ -209,7 +211,7 @@ Dans ce projet, le plan de qualité s'appuie sur les processus de la norme **ISO
 | **Vérification et Validation (V&V)**   | IEEE 1059 | Tests manuels par sprint ; recette métier sur EC2 ; critères BF/BNF du cahier des charges |
 | **Revue et audits**                    | IEEE 1028 | Revue de code entre développeurs ; démos de fin de sprint                                 |
 | **Gestion des configurations**         | ISO 12207 | Git, branches, migrations versionnées, bundles templates versionnés                       |
-| **Gestion des risques**                | ISO 27005 | Auth Clerk, HTTPS, RBAC, audit, stockage maîtrisé, pas d'exposition MinIO                 |
+| **Gestion des risques**                | ISO 27005 | Auth Google + jeton de session, HTTPS, RBAC, audit, stockage maîtrisé, pas d'exposition MinIO                 |
 
 
 ---
@@ -225,13 +227,13 @@ Dans ce projet, le plan de qualité s'appuie sur les processus de la norme **ISO
 
 | Module                               | Service / couche                           | Responsabilités principales                                                                                    |
 | ------------------------------------ | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| **M1 — Authentification & identité** | `identity-service` (:8001)                 | Sync utilisateurs Clerk, multi-rôles, invitations, audit, notifications, pont GuideHub                         |
+| **M1 — Authentification & identité** | `identity-service` (:8001)                 | Connexion Google, jeton de session, liaison `google_sub`, multi-rôles, invitations par e-mail, audit, notifications, pont GuideHub                         |
 | **M2 — Événements**                  | `events-service` (:8002)                   | CRUD événements, import plan annuel Excel, participants, enseignants, contacts nationaux, assistant IA         |
 | **M3 — Catalogue documentaire**      | `catalog-service` (:8003)                  | Templates, bundles ZIP versionnés, catégories/types de paquet, jeux certificats, profils événement, ONLYOFFICE |
 | **M4 — Génération documentaire**     | `docgen-service` (:8004) + `docgen-worker` | Jobs génération asynchrone, pipeline DocGen, workflow qualité, certificats, garbage collector stockage         |
 | **M5 — Analytics**                   | `analytics-service` (:8005)                | Prédictions et corrélations (admin, hors flux principal)                                                       |
 | **M6 — Interface utilisateur**       | `frontend/` (React)                        | SPA : dashboards par rôle, événements, documents, workflow, administration                                     |
-| **M7 — Passerelle API**              | Nginx                                      | TLS, routage `/api/v1/`*, proxy Clerk/GuideHub/ONLYOFFICE, service fichiers statiques                          |
+| **M7 — Passerelle API**              | Nginx                                      | TLS, routage `/api/v1/`*, proxy GuideHub/ONLYOFFICE, routage `/api/auth/` vers identity, service fichiers statiques                          |
 | **M8 — Bibliothèque partagée**       | `packages/tip-common`                      | Auth, rôles, storage MinIO, analyse ZIP, factory FastAPI, contrats Pydantic                                    |
 
 
@@ -250,7 +252,7 @@ Diagramme de composants TIP
 
 *Source PlantUML :* `docs/diagrams/conception/components.puml`
 
-Le diagramme montre la couche présentation (React), la passerelle Nginx, les cinq microservices FastAPI, les workers asynchrones, la bibliothèque `tip-common`, les bases de données (PostgreSQL, Redis, MinIO), ONLYOFFICE et les services externes (Clerk, GuideHub, Mistral).
+Le diagramme montre la couche présentation (React), la passerelle Nginx, les cinq microservices FastAPI, les workers asynchrones, la bibliothèque `tip-common`, les bases de données (PostgreSQL, Redis, MinIO), ONLYOFFICE et les services externes (Google, GuideHub, Mistral).
 
 ### 5.3. Diagramme de déploiement
 
@@ -289,7 +291,7 @@ Diagramme de classes de conception
 
 | Classe                              | Rôle                                                      |
 | ----------------------------------- | --------------------------------------------------------- |
-| `Utilisateur`                       | Compte local synchronisé avec Clerk ; rôles RBAC          |
+| `Utilisateur`                       | Compte local lié à un compte Google (`google_sub`) ; rôles RBAC          |
 | `Event`                             | Fiche événement (métadonnées, budget, thème, type paquet) |
 | `Participant`                       | Ligne importée pour certificats et émargement             |
 | `PackageBundle` / `PackageTemplate` | Modèles documentaires versionnés                          |
@@ -297,7 +299,7 @@ Diagramme de classes de conception
 | `PackageFileReview`                 | Revue fichier par fichier (contrôle / validation)         |
 | `DocGenPipeline`                    | Orchestration génération ZIP                              |
 | `PackageWorkflowService`            | Transitions d'état workflow                               |
-| `ClerkTokenVerifier`                | Vérification JWT côté backend                             |
+| `SessionTokenVerifier`              | Vérification du jeton de session TIP côté backend         |
 
 
 
@@ -306,17 +308,23 @@ Diagramme de classes de conception
 
 
 
-#### 6.2.1. Authentification (Clerk)
+#### 6.2.1. Authentification (Google + jeton de session)
 
 ```
-ENTRÉE : requête HTTP avec en-tête Authorization Bearer JWT
-1. Extraire le jeton JWT de l'en-tête
-2. Vérifier la signature RS256 via JWKS Clerk (ClerkTokenVerifier.verify)
-3. Extraire clerk_id et email du payload
-4. Résoudre l'utilisateur local (clerk_id → email exact → email flou → API Clerk)
-5. Charger les rôles depuis identity.user_roles
-6. Retourner AuthenticatedUser ou rejeter 401/403
-SORTIE : profil utilisateur + rôles pour le frontend et les garde-fous API
+ENTRÉE : id_token Google reçu par POST /api/auth/google
+1. Vérifier l'id_token : signature RS256 (certs Google), audience = GOOGLE_CLIENT_ID,
+   émetteur accounts.google.com, email_verified
+2. Extraire sub (google_sub), email et photo du payload
+3. Résoudre l'utilisateur local : google_sub, sinon (1re connexion) e-mail exact
+   → enregistrer google_sub et avatar_url ; aucun utilisateur → refuser
+4. Vérifier que le compte est actif ; charger les rôles depuis identity.user_roles
+5. Émettre le jeton de session (create_session_token : JWT HS256, émetteur tip-identity,
+   sub = id utilisateur, durée SESSION_TTL_MINUTES)
+SORTIE : jeton de session TIP + profil et rôles pour le frontend
+
+Requêtes suivantes : Authorization Bearer <jeton de session>
+1. SessionTokenVerifier valide signature (SESSION_JWT_SECRET), émetteur et expiration
+2. Charger l'utilisateur (AuthenticatedUser) et ses rôles, ou rejeter 401/403
 ```
 
 
@@ -442,7 +450,7 @@ Les maquettes ci-dessous décrivent la structure des écrans livrés. L'applicat
 #### Écran 1 — Connexion (`/`)
 
 - Logo TIP animé centré
-- Widget Clerk (email / OAuth Google)
+- Bouton « Se connecter avec Google » (Google Identity Services)
 - Fond dégradé neutre ; carte blanche arrondie
 
 
@@ -522,7 +530,7 @@ Les maquettes ci-dessous décrivent la structure des écrans livrés. L'applicat
 
 | Page             | Route                               | Contenu                                |
 | ---------------- | ----------------------------------- | -------------------------------------- |
-| Utilisateurs     | `/admin/utilisateurs`               | Tableau, invitation Clerk, multi-rôles |
+| Utilisateurs     | `/admin/utilisateurs`               | Tableau, invitation par e-mail, multi-rôles |
 | Types de paquets | `/admin/referentiels/types-paquets` | CRUD catégories et types               |
 | Audit            | `/admin/audit`                      | Journal actions, export                |
 | Stockage         | `/admin/stockage`                   | Rétention, purge, graphiques           |
@@ -535,7 +543,7 @@ Les maquettes ci-dessous décrivent la structure des écrans livrés. L'applicat
 
 ## 7. Conclusion
 
-Ce cahier de conception a traduit l'analyse fonctionnelle de TIP en une **architecture microservices** opérationnelle : cinq services FastAPI, une bibliothèque partagée `tip-common`, une passerelle Nginx, PostgreSQL multi-schéma, Redis/RQ pour la génération asynchrone, MinIO pour les documents, et des intégrations Clerk, ONLYOFFICE et GuideHub.
+Ce cahier de conception a traduit l'analyse fonctionnelle de TIP en une **architecture microservices** opérationnelle : cinq services FastAPI, une bibliothèque partagée `tip-common`, une passerelle Nginx, PostgreSQL multi-schéma, Redis/RQ pour la génération asynchrone, MinIO pour les documents, et des intégrations Google, ONLYOFFICE et GuideHub.
 
 Les livrables de conception comprennent :
 

@@ -10,11 +10,14 @@ CREATE SCHEMA IF NOT EXISTS catalog;
 CREATE SCHEMA IF NOT EXISTS docgen;
 
 -- ---------------------------------------------------------------------------
--- identity-service (Clerk + utilisateurs locaux)
+-- identity-service (utilisateurs locaux, connexion Google)
 -- ---------------------------------------------------------------------------
 CREATE TABLE identity.utilisateurs (
     id                  SERIAL PRIMARY KEY,
-    clerk_id            VARCHAR(128) UNIQUE,
+    google_sub          VARCHAR(64) UNIQUE,
+    avatar_url          VARCHAR(512),
+    invitation_token_hash VARCHAR(64) UNIQUE,
+    invitation_expires_at TIMESTAMPTZ,
     username            VARCHAR(64) UNIQUE,
     email               VARCHAR(255) NOT NULL UNIQUE,
     nom                 VARCHAR(128) NOT NULL,
@@ -29,7 +32,7 @@ CREATE TABLE identity.utilisateurs (
     last_access         TIMESTAMPTZ
 );
 
-CREATE INDEX idx_identity_utilisateurs_clerk_id ON identity.utilisateurs(clerk_id);
+CREATE INDEX idx_identity_utilisateurs_google_sub ON identity.utilisateurs(google_sub);
 CREATE INDEX idx_identity_utilisateurs_email ON identity.utilisateurs(email);
 CREATE INDEX idx_identity_utilisateurs_role ON identity.utilisateurs(role);
 

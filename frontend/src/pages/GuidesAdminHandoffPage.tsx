@@ -1,10 +1,10 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../context/AuthContext";
 import { useEffect, useRef, useState } from "react";
 import { consumeGuidesHandoff, prepareGuidesHandoff } from "../api/guides";
 import { GuideHubHandoffShell } from "../components/GuideHubHandoffShell";
 import { getGuidesProxyAdminUrl } from "../config/guides";
 import { useTranslation } from "../i18n/useTranslation";
-import { getApiToken } from "../lib/clerkToken";
+import { getApiToken } from "../lib/apiToken";
 import { persistGuideHubSession, resolveGuideHubAdminUrl } from "../lib/guidesHandoffStorage";
 
 export default function GuidesAdminHandoffPage() {

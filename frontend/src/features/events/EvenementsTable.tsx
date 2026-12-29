@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, Eye, Check, Trash2, FileArchive, Download } from "lucide-react";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import Button from "../../components/ui/button/Button";
 import GuidedEmptyState from "../../components/common/GuidedEmptyState";
 import {
@@ -25,7 +25,7 @@ import { workflowStatusLabel, type WorkflowStatus } from "../auth/types";
 import { workflowStatusBadgeColor } from "../documents/workflowStatusVisual";
 import { isEventOpen } from "./projectStatus";
 import { downloadGenerationZip } from "../../api/docgen";
-import { getApiToken } from "../../lib/clerkToken";
+import { getApiToken } from "../../lib/apiToken";
 
 interface EvenementsTableProps {
   events: Evenement[];

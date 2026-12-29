@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../context/AuthContext";
 import { Download, Eye, Loader2, Sparkles, Upload, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -43,7 +43,7 @@ import { isEventOpen } from "../features/events/projectStatus";
 import { useSelectableEvents } from "../features/events/useSelectableEvents";
 import type { Evenement } from "../features/events/types";
 import { ApiError } from "../api/client";
-import { getApiToken } from "../lib/clerkToken";
+import { getApiToken } from "../lib/apiToken";
 import { useTranslation } from "../i18n/useTranslation";
 import { showError, showSuccess, showWarning } from "../lib/swal";
 import { useTipSWR } from "../lib/swr";

@@ -1,4 +1,4 @@
-import { useClerk } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import GridShape from "../common/GridShape";
 import PageMeta from "../common/PageMeta";
 import { useTranslation } from "../../i18n/useTranslation";
@@ -72,7 +72,7 @@ export default function AuthErrorScreen({
   onRetry,
 }: AuthErrorScreenProps) {
   const { t } = useTranslation();
-  const { signOut } = useClerk();
+  const { signOut } = useAuth();
   const presentation = resolveErrorPresentation(statusCode, title, t);
 
   const handleSignOut = async () => {
@@ -85,7 +85,7 @@ export default function AuthErrorScreen({
     });
     if (!confirmed.isConfirmed) return;
     await clearTipSwrCache();
-    await signOut({ redirectUrl: "/signin" });
+    await signOut({ redirectUrl: "/" });
   };
 
   return (

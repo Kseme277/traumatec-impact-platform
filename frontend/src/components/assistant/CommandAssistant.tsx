@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import { Loader2, Send, Sparkles } from "lucide-react";
 import ChatTypingDots from "./ChatTypingDots";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -11,7 +11,7 @@ import { useTipAuth } from "../../context/TipAuthContext";
 import { useTranslation } from "../../i18n/useTranslation";
 import { buildAssistantHelpText, getAssistantExampleCommands } from "../../lib/assistantExamples";
 import AssistantMessageBody from "./AssistantMessageBody";
-import { getApiToken } from "../../lib/clerkToken";
+import { getApiToken } from "../../lib/apiToken";
 import { parseCommand, resolveNavigatePath } from "../../lib/commandParser";
 import {
   listUpcomingEvents,

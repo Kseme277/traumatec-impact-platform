@@ -1,17 +1,17 @@
-"""Authentification Clerk + contrôle d'accès TIP (utilisateurs identity)."""
+"""Authentification par jeton de session TIP + contrôle d'accès (utilisateurs identity)."""
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
+
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jwt import PyJWKClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from tip_common.config import BaseServiceSettings
-from tip_common.email_identity import email_local_part, emails_match_for_linking, normalize_email
 from tip_common.roles import (
     can_generate_packages,
     can_review_procedure,
@@ -31,61 +31,62 @@ _engine = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 
 
-class ClerkTokenError(Exception):
+SESSION_ALGORITHM = "HS256"
+SESSION_ISSUER = "tip-identity"
+
+
+class SessionTokenError(Exception):
     pass
 
 
-def extract_email_from_clerk_payload(payload: dict) -> str | None:
-    for key in ("email", "primary_email_address", "primary_email"):
-        value = payload.get(key)
-        if isinstance(value, str) and value.strip():
-            return value.strip().lower()
-    return None
+def create_session_token(settings: BaseServiceSettings, *, user_id: int, email: str) -> tuple[str, int]:
+    """Émet le jeton de session TIP. Retourne (jeton, durée de validité en secondes)."""
+    if not settings.session_jwt_secret:
+        raise ValueError("SESSION_JWT_SECRET est requis")
+    ttl = max(1, settings.session_ttl_minutes) * 60
+    now = int(time.time())
+    payload = {
+        "iss": SESSION_ISSUER,
+        "sub": str(user_id),
+        "email": email,
+        "iat": now,
+        "exp": now + ttl,
+    }
+    return jwt.encode(payload, settings.session_jwt_secret, algorithm=SESSION_ALGORITHM), ttl
 
 
-class ClerkTokenVerifier:
+class SessionTokenVerifier:
     def __init__(self, settings: BaseServiceSettings):
-        if not settings.clerk_jwks_url:
-            raise ValueError("CLERK_JWKS_URL is required")
-        self._issuer = settings.clerk_issuer or None
-        self._jwks_client = PyJWKClient(settings.clerk_jwks_url)
-
-    def _decode(self, token: str, key: str, *, verify_issuer: bool) -> dict:
-        decode_kwargs: dict = {
-            "algorithms": ["RS256"],
-            "options": {"verify_aud": False},
-            "leeway": 60,
-        }
-        if verify_issuer and self._issuer:
-            decode_kwargs["issuer"] = self._issuer.rstrip("/")
-        return jwt.decode(token, key, **decode_kwargs)
+        if not settings.session_jwt_secret:
+            raise ValueError("SESSION_JWT_SECRET est requis")
+        self._secret = settings.session_jwt_secret
 
     def decode_payload(self, token: str) -> dict:
         try:
-            signing_key = self._jwks_client.get_signing_key_from_jwt(token)
-            key = signing_key.key
-            try:
-                payload = self._decode(token, key, verify_issuer=True)
-            except jwt.InvalidIssuerError:
-                if not self._issuer:
-                    raise
-                payload = self._decode(token, key, verify_issuer=False)
-            if not payload.get("sub"):
-                raise ClerkTokenError("Token Clerk invalide: sub manquant")
-            return payload
+            payload = jwt.decode(
+                token,
+                self._secret,
+                algorithms=[SESSION_ALGORITHM],
+                issuer=SESSION_ISSUER,
+                leeway=30,
+                options={"require": ["exp", "sub"]},
+            )
         except jwt.ExpiredSignatureError as exc:
-            raise ClerkTokenError("Session expirée. Reconnectez-vous.") from exc
+            raise SessionTokenError("Session expirée. Reconnectez-vous.") from exc
         except jwt.PyJWTError as exc:
-            raise ClerkTokenError("Token Clerk invalide ou expiré") from exc
+            raise SessionTokenError("Jeton de session invalide") from exc
+        return payload
 
-    def verify(self, token: str) -> str:
-        return str(self.decode_payload(token)["sub"])
+    def verify(self, token: str) -> int:
+        try:
+            return int(self.decode_payload(token)["sub"])
+        except (TypeError, ValueError) as exc:
+            raise SessionTokenError("Jeton de session invalide") from exc
 
 
 @dataclass(frozen=True)
 class AuthenticatedUser:
     id: int
-    clerk_id: str
     email: str
     nom: str
     prenom: str
@@ -126,11 +127,10 @@ async def _load_roles_for_user(session: AsyncSession, user_id: int, fallback_rol
     return tuple(roles)
 
 
-def _row_to_user(row, clerk_id: str, roles: tuple[str, ...]) -> AuthenticatedUser:
+def _row_to_user(row, roles: tuple[str, ...]) -> AuthenticatedUser:
     primary = primary_role(list(roles)) if roles else row.role
     return AuthenticatedUser(
         id=row.id,
-        clerk_id=clerk_id,
         email=row.email,
         nom=row.nom,
         prenom=row.prenom,
@@ -140,129 +140,24 @@ def _row_to_user(row, clerk_id: str, roles: tuple[str, ...]) -> AuthenticatedUse
     )
 
 
-async def _load_user(clerk_id: str, email: str | None = None) -> AuthenticatedUser | None:
+async def _load_user(user_id: int) -> AuthenticatedUser | None:
     session_factory = _get_session_factory()
     async with session_factory() as session:
         result = await session.execute(
             text(
                 """
-                SELECT id, clerk_id, email, nom, prenom, role, est_actif
+                SELECT id, email, nom, prenom, role, est_actif
                 FROM identity.utilisateurs
-                WHERE clerk_id = :clerk_id
+                WHERE id = :user_id
                 """
             ),
-            {"clerk_id": clerk_id},
+            {"user_id": user_id},
         )
         row = result.one_or_none()
-        if row is not None:
-            if email and normalize_email(row.email) != normalize_email(email):
-                await session.execute(
-                    text(
-                        """
-                        UPDATE identity.utilisateurs
-                        SET email = :email
-                        WHERE id = :user_id
-                        """
-                    ),
-                    {"email": normalize_email(email), "user_id": row.id},
-                )
-                await session.commit()
-                result = await session.execute(
-                    text(
-                        """
-                        SELECT id, clerk_id, email, nom, prenom, role, est_actif
-                        FROM identity.utilisateurs
-                        WHERE id = :user_id
-                        """
-                    ),
-                    {"user_id": row.id},
-                )
-                row = result.one()
-            roles = await _load_roles_for_user(session, row.id, row.role)
-            return _row_to_user(row, clerk_id, roles)
-
-        if not email:
+        if row is None:
             return None
-
-        clerk_email = normalize_email(email)
-        result = await session.execute(
-            text(
-                """
-                SELECT id, clerk_id, email, nom, prenom, role, est_actif
-                FROM identity.utilisateurs
-                WHERE lower(email) = :email
-                """
-            ),
-            {"email": clerk_email},
-        )
-        row = result.one_or_none()
-        if row is not None:
-            await session.execute(
-                text(
-                    """
-                    UPDATE identity.utilisateurs
-                    SET clerk_id = :clerk_id, email = :email
-                    WHERE id = :user_id
-                    """
-                ),
-                {"clerk_id": clerk_id, "email": clerk_email, "user_id": row.id},
-            )
-            await session.commit()
-            result = await session.execute(
-                text(
-                    """
-                    SELECT id, clerk_id, email, nom, prenom, role, est_actif
-                    FROM identity.utilisateurs
-                    WHERE id = :user_id
-                    """
-                ),
-                {"user_id": row.id},
-            )
-            row = result.one()
-            roles = await _load_roles_for_user(session, row.id, row.role)
-            return _row_to_user(row, clerk_id, roles)
-
-        local = email_local_part(clerk_email)
-        result = await session.execute(
-            text(
-                """
-                SELECT id, clerk_id, email, nom, prenom, role, est_actif
-                FROM identity.utilisateurs
-                WHERE lower(email) LIKE :pattern
-                """
-            ),
-            {"pattern": f"{local}@%"},
-        )
-        candidates = result.fetchall()
-        matches = [r for r in candidates if emails_match_for_linking(r.email, clerk_email)]
-        if len(matches) == 1:
-            row = matches[0]
-            await session.execute(
-                text(
-                    """
-                    UPDATE identity.utilisateurs
-                    SET clerk_id = :clerk_id, email = :email
-                    WHERE id = :user_id
-                    """
-                ),
-                {"clerk_id": clerk_id, "email": clerk_email, "user_id": row.id},
-            )
-            await session.commit()
-            result = await session.execute(
-                text(
-                    """
-                    SELECT id, clerk_id, email, nom, prenom, role, est_actif
-                    FROM identity.utilisateurs
-                    WHERE id = :user_id
-                    """
-                ),
-                {"user_id": row.id},
-            )
-            row = result.one()
-            roles = await _load_roles_for_user(session, row.id, row.role)
-            return _row_to_user(row, clerk_id, roles)
-
-        return None
+        roles = await _load_roles_for_user(session, row.id, row.role)
+        return _row_to_user(row, roles)
 
 
 async def get_current_user(
@@ -275,22 +170,19 @@ async def get_current_user(
         )
 
     try:
-        verifier = ClerkTokenVerifier(_auth_settings())
-        payload = verifier.decode_payload(credentials.credentials)
-        clerk_id = str(payload["sub"])
-        email = extract_email_from_clerk_payload(payload)
+        user_id = SessionTokenVerifier(_auth_settings()).verify(credentials.credentials)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Authentification indisponible (CLERK_JWKS_URL manquant côté service)",
+            detail="Authentification indisponible (SESSION_JWT_SECRET manquant côté service)",
         ) from exc
-    except ClerkTokenError as exc:
+    except SessionTokenError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(exc),
         ) from exc
 
-    user = await _load_user(clerk_id, email)
+    user = await _load_user(user_id)
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

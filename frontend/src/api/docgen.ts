@@ -1,7 +1,7 @@
 import { ApiError } from "./client";
-import { getApiToken } from "../lib/clerkToken";
+import { getApiToken } from "../lib/apiToken";
 import type { GenerationJob, GenerationStart } from "../features/documents/types";
-import type { useAuth } from "@clerk/clerk-react";
+import type { useAuth } from "../context/AuthContext";
 
 type GetTokenFn = ReturnType<typeof useAuth>["getToken"];
 

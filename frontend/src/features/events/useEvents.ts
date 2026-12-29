@@ -1,6 +1,6 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import { useCallback, useState } from "react";
-import { getApiToken } from "../../lib/clerkToken";
+import { getApiToken } from "../../lib/apiToken";
 import {
   closeEvent,
   createEvent,

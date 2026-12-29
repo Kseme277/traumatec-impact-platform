@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import { useCallback, useEffect, useState } from "react";
 import { Check, Download, Eye, X } from "lucide-react";
 import Badge from "../../components/ui/badge/Badge";
@@ -20,7 +20,7 @@ import {
   saveFileComment,
 } from "../../api/workflow";
 import type { WorkflowFileReview, WorkflowState } from "../../api/workflow";
-import { getApiToken } from "../../lib/clerkToken";
+import { getApiToken } from "../../lib/apiToken";
 import { ApiError } from "../../api/client";
 import { confirmAction, showError, showSuccess } from "../../lib/swal";
 import { useTranslation } from "../../i18n/useTranslation";

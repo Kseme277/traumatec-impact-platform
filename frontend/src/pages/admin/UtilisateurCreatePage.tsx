@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import AdminBreadcrumb from "../../components/common/AdminBreadcrumb";

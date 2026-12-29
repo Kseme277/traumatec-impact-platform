@@ -4,7 +4,7 @@ from email.message import EmailMessage
 import aiosmtplib
 
 from app.core.config import Settings
-from app.services.email_templates import render_invitation_email, render_password_reset_email
+from app.services.email_templates import render_invitation_email
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ class EmailService:
         prenom: str,
         nom: str,
         invitation_url: str,
-    ) -> None:
+    ) -> bool:
         subject = "Invitation — Processing Support Platform"
         html = render_invitation_email(
             settings=self._settings,
@@ -32,40 +32,12 @@ class EmailService:
             nom=nom,
             invitation_url=invitation_url,
         )
-        await self._send(to_email=to_email, subject=subject, html=html)
+        return await self._send(to_email=to_email, subject=subject, html=html)
 
-    async def send_password_reset_code(self, *, to_email: str, code: str) -> None:
-        subject = "Code de réinitialisation — Processing Support Platform"
-        html = render_password_reset_email(settings=self._settings, code=code)
-        await self._send(to_email=to_email, subject=subject, html=html)
-
-    async def send_clerk_template_email(
-        self,
-        *,
-        to_email: str,
-        subject: str,
-        html_body: str | None,
-        slug: str,
-        otp_code: str | None = None,
-    ) -> None:
-        if slug == "reset_password_code" and otp_code:
-            await self.send_password_reset_code(to_email=to_email, code=otp_code)
-            return
-
-        if html_body:
-            await self._send(to_email=to_email, subject=subject or "Processing Support Platform", html=html_body)
-            return
-
-        if otp_code:
-            await self.send_password_reset_code(to_email=to_email, code=otp_code)
-            return
-
-        logger.warning("Email Clerk non géré (slug=%s) — aucun contenu exploitable", slug)
-
-    async def _send(self, *, to_email: str, subject: str, html: str) -> None:
+    async def _send(self, *, to_email: str, subject: str, html: str) -> bool:
         if not self._settings.smtp_enabled:
             logger.info("SMTP désactivé — email non envoyé à %s : %s", to_email, subject)
-            return
+            return False
 
         message = EmailMessage()
         message["From"] = _from_header(self._settings)
@@ -80,8 +52,11 @@ class EmailService:
                 hostname=self._settings.smtp_host,
                 port=self._settings.smtp_port,
                 start_tls=self._settings.smtp_use_tls,
+                username=self._settings.smtp_username or None,
+                password=self._settings.smtp_password or None,
             )
             logger.info("Email envoyé à %s : %s", to_email, subject)
+            return True
         except Exception:
             logger.exception("Échec envoi email à %s", to_email)
             raise

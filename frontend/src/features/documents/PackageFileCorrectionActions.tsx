@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import { useRef, useState } from "react";
 import { Download, Eye, Upload } from "lucide-react";
 import Badge from "../../components/ui/badge/Badge";
@@ -9,7 +9,7 @@ import {
   uploadPackageFileCorrection,
   type WorkflowFileReview,
 } from "../../api/workflow";
-import { getApiToken } from "../../lib/clerkToken";
+import { getApiToken } from "../../lib/apiToken";
 import { ApiError } from "../../api/client";
 import { showError, showSuccess } from "../../lib/swal";
 import OnlyOfficeEditor, { type OnlyOfficeEditorConfig } from "./OnlyOfficeEditor";

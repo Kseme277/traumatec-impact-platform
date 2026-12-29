@@ -9,7 +9,7 @@
 
 **Sous la coordination de :** M. NKOA Dominique
 
-**Version :** 1.0 — juillet 2026  
+**Version :** 1.0 — juillet 2026 (authentification mise à jour en décembre 2026 : Clerk remplacé par la connexion Google)  
 **Document amont :** [Cahier des charges](CAHIER_DES_CHARGES.md) (L-01)  
 **Document suivant :** [Cahier de conception](CAHIER_DE_CONCEPTION.md) (L-03)
 
@@ -82,7 +82,7 @@ Dans les pays à ressources limitées, la formation des soignants en traumatolog
 
 #### Contexte technologique
 
-Les organisations adoptent des solutions web hébergées sur infrastructure maîtrisée (VPS/EC2), avec base relationnelle, stockage objet et authentification déléguée. La génération de documents Office à partir de modèles est une problématique mature (`docxtpl`, files d'attente asynchrones). TIP s'inscrit dans cette tendance avec **PostgreSQL**, **Redis**, **MinIO**, **Clerk** et une architecture **microservices** conteneurisée (**Docker Compose**).
+Les organisations adoptent des solutions web hébergées sur infrastructure maîtrisée (VPS/EC2), avec base relationnelle, stockage objet et authentification déléguée. La génération de documents Office à partir de modèles est une problématique mature (`docxtpl`, files d'attente asynchrones). TIP s'inscrit dans cette tendance avec **PostgreSQL**, **Redis**, **MinIO**, **Google Identity Services** (authentification) et une architecture **microservices** conteneurisée (**Docker Compose**).
 
 ---
 
@@ -94,7 +94,7 @@ Les organisations adoptent des solutions web hébergées sur infrastructure maî
 
 | ID | Besoin fonctionnel | Priorité |
 |----|-------------------|----------|
-| BF-01 | Connexion sécurisée (Clerk, invitations admin) | Critique |
+| BF-01 | Connexion sécurisée (compte Google, invitations admin par e-mail TIP) | Critique |
 | BF-02 | Import annuel du plan (Excel / Projects.xlsx) | Critique |
 | BF-03 | Tableau de bord par rôle avec indicateurs | Critique |
 | BF-04 | Consultation et édition de la fiche événement | Critique |
@@ -127,7 +127,7 @@ Les organisations adoptent des solutions web hébergées sur infrastructure maî
 | BNF-01 | Ergonomie | Interface intuitive pour non-techniciens (FR/EN) |
 | BNF-02 | Performance | Génération paquet standard < 15 s côté worker |
 | BNF-03 | Performance | Chargement tableau de bord < 2 s |
-| BNF-04 | Sécurité | HTTPS, JWT Clerk, RBAC par rôles |
+| BNF-04 | Sécurité | HTTPS, jeton de session TIP (JWT), RBAC par rôles |
 | BNF-05 | Robustesse | Jobs DocGen asynchrones (Redis/RQ) |
 | BNF-06 | Traçabilité | Historique générations, workflow, audit |
 | BNF-07 | Évolutivité | Microservices modulaires |
@@ -156,7 +156,7 @@ Un même utilisateur peut cumuler plusieurs rôles.
 |--------|-------------|
 | **Responsable national** | Destinataire du dossier validé (email / mailto) — **pas de compte TIP** |
 | **AO Alliance** | Commanditaire, normes documentaires |
-| **Clerk** | Fournisseur d'authentification (SaaS) |
+| **Google** | Fournisseur d'identité (Google Identity Services, OpenID Connect) |
 | **GuideHub** | Application procédures (Next.js séparée), accès via handoff SSO |
 
 ### 3.3. Diagramme des cas d'utilisation
@@ -177,9 +177,9 @@ Le diagramme regroupe tous les cas dans le périmètre **Traumatec Impact Platfo
 | **Objectif** | Accéder de manière sécurisée à TIP et obtenir un profil avec rôles |
 | **Acteurs** | Support administratif, Contrôleur de procédure, Validateur, Administrateur |
 | **Préconditions** | Compte invité par un administrateur ; application accessible (HTTPS) |
-| **Postcondition** | Session Clerk active ; profil utilisateur et rôles chargés ; redirection vers le tableau de bord |
-| **Scénario principal** | 1. L'utilisateur ouvre TIP. 2. Il se connecte via Clerk (email ou OAuth). 3. Le système vérifie le jeton JWT et synchronise le profil local. 4. L'interface s'adapte aux rôles de l'utilisateur. |
-| **Scénario alternatif** | Jeton invalide ou compte désactivé : accès refusé avec message explicite. |
+| **Postcondition** | Session TIP active (jeton de session) ; profil utilisateur et rôles chargés ; redirection vers le tableau de bord |
+| **Scénario principal** | 1. L'utilisateur ouvre TIP. 2. Il clique sur le bouton Google. 3. Le système vérifie l'`id_token` Google, retrouve l'utilisateur créé par l'admin (par `google_sub`, sinon par e-mail exact à la première connexion) et émet un jeton de session TIP. 4. L'interface s'adapte aux rôles de l'utilisateur. |
+| **Scénario alternatif** | Jeton invalide, compte désactivé ou « Aucun compte TIP pour cet e-mail » : accès refusé avec message explicite. |
 
 #### CU-01 — Générer le paquet documentaire
 
@@ -249,9 +249,9 @@ Le diagramme regroupe tous les cas dans le périmètre **Traumatec Impact Platfo
 | **Objectif** | Ajouter un compte avec rôles dans TIP |
 | **Acteurs** | Administrateur |
 | **Préconditions** | Administrateur connecté |
-| **Postcondition** | Invitation Clerk envoyée ; profil local créé |
-| **Scénario principal** | 1. L'admin ouvre `/admin/utilisateurs`. 2. Il clique sur inviter. 3. Il saisit email, nom et rôles. 4. Le système envoie l'invitation Clerk et enregistre l'utilisateur. |
-| **Scénario alternatif** | Email déjà utilisé ou erreur Clerk : message d'erreur affiché. |
+| **Postcondition** | Invitation envoyée par e-mail (lien à usage unique) ; profil local créé |
+| **Scénario principal** | 1. L'admin ouvre `/admin/utilisateurs`. 2. Il clique sur inviter. 3. Il saisit email, nom et rôles. 4. Le système enregistre l'utilisateur, génère un jeton d'invitation à usage unique (haché SHA-256, validité `INVITATION_TTL_HOURS`, 168 h par défaut) et envoie par SMTP le lien `/accept-invitation?token=…` (sans SMTP, l'admin copie le lien). 5. L'invité ouvre le lien et se connecte avec Google ; l'e-mail du compte Google doit être égal à l'e-mail invité. Un renvoi génère un nouveau jeton qui remplace l'ancien. |
+| **Scénario alternatif** | E-mail déjà utilisé ou erreur d'envoi SMTP : message d'erreur affiché. Invitation expirée ou e-mail Google différent : accès refusé. |
 
 #### CU-07 — Gérer les templates de paquet
 
@@ -273,7 +273,7 @@ Le diagramme regroupe tous les cas dans le périmètre **Traumatec Impact Platfo
 
 | Entité | Attributs principaux | Méthodes (comportements métier) |
 |--------|---------------------|--------------------------------|
-| **Utilisateur** | id, clerkId, email, nom, prenom, role, estActif | seConnecter(), possèdeRole() |
+| **Utilisateur** | id, googleSub, email, nom, prenom, role, estActif | seConnecter(), possèdeRole() |
 | **Evenement** | id, projectNumber, title, theme, packageType, status, dates, lieu | estPretPourGeneration(), associerParticipants() |
 | **Participant** | id, fullName, hospital, email | — |
 | **ImportAnnuel** | id, year, filename, rowCount | validerLignes() |
@@ -337,7 +337,7 @@ Ce cahier d'analyse a posé les fondations **fonctionnelles et comportementales*
 
 Cette modélisation confirme que TIP dépasse la simple génération de ZIP : le **workflow qualité intégré** (soumission, contrôle fichier par fichier, validation finale) constitue un flux métier à part entière, en plus de l'automatisation documentaire et de l'administration des templates.
 
-Le document suivant, le **[Cahier de conception](CAHIER_DE_CONCEPTION.md)**, traduira ces besoins en **architecture technique** : microservices, base de données, déploiement EC2, routage API, sécurité Clerk et intégrations (ONLYOFFICE, GuideHub, MinIO).
+Le document suivant, le **[Cahier de conception](CAHIER_DE_CONCEPTION.md)**, traduira ces besoins en **architecture technique** : microservices, base de données, déploiement EC2, routage API, sécurité (Google, jeton de session) et intégrations (ONLYOFFICE, GuideHub, MinIO).
 
 ---
 

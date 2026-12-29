@@ -2,7 +2,7 @@
 
 Plateforme web d'automatisation des paquets documentaires AO Alliance / TRAUMATEC.
 
-**Stack :** Microservices FastAPI · PostgreSQL 16 · Redis/RQ · MinIO · React 19 · Nginx Gateway · Clerk · Prometheus · Grafana · Docker Compose
+**Stack :** Microservices FastAPI · PostgreSQL 16 · Redis/RQ · MinIO · React 19 · Nginx Gateway · Google Sign-In · Prometheus · Grafana · Docker Compose
 
 ## Structure du monorepo
 
@@ -10,12 +10,12 @@ Plateforme web d'automatisation des paquets documentaires AO Alliance / TRAUMATE
 traumatec-impact-platform/
 ├── packages/tip-common/       # Bibliothèque partagée (auth, config, storage S3, métriques)
 ├── services/
-│   ├── identity/              # Auth Clerk, users, audit, emails SMTP   (:8001)
+│   ├── identity/              # Auth Google, jeton de session, users, audit, emails SMTP   (:8001)
 │   ├── events/                # Événements, imports, participants       (:8002)
 │   ├── catalog/               # Templates, certificats, profils         (:8003)
 │   ├── docgen/                # Génération + worker RQ                  (:8004)
 │   └── _template/             # Squelette nouveau microservice
-├── frontend/                  # React 19 + TailAdmin + Clerk
+├── frontend/                  # React 19 + TailAdmin + Google Identity Services
 ├── Template/                  # Sources AO Alliance (Word/Excel/PDF)
 ├── Packages/                  # Paquets syncés Template → OP_S, OP_C… (généré)
 ├── database/
@@ -30,7 +30,7 @@ traumatec-impact-platform/
 
 ```bash
 cp .env.example .env
-# Renseigner Clerk, mots de passe Postgres/MinIO — voir docs/CONFIGURATION.md
+# Renseigner GOOGLE_CLIENT_ID, SESSION_JWT_SECRET, mots de passe Postgres/MinIO — voir docs/CONFIGURATION.md
 
 docker compose up --build -d
 
@@ -107,7 +107,7 @@ bash scripts/deploy-ec2.sh
 
 ## Documentation
 
-- **[Configuration Clerk, .env et démarrage](docs/CONFIGURATION.md)**
+- **[Configuration Google, .env et démarrage](docs/CONFIGURATION.md)**
 - [Architecture microservices](docs/architecture.md)
 - [Schéma base de données](database/README.md)
 - [Parcours d'import](docs/import-templates-flow.md)

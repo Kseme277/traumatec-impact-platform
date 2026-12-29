@@ -1,6 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Link } from "react-router";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import ComponentCard from "../../components/common/ComponentCard";
 import Label from "../../components/form/Label";
 import Input from "../../components/form/input/InputField";
@@ -8,7 +7,7 @@ import Badge from "../../components/ui/badge/Badge";
 import Button from "../../components/ui/button/Button";
 import { updateMe } from "../../api/users";
 import { ApiError } from "../../api/client";
-import ClerkUserAvatar from "../../components/auth/ClerkUserAvatar";
+import UserAvatar from "../../components/auth/UserAvatar";
 import { useTipAuth } from "../../context/TipAuthContext";
 import { useTranslation } from "../../i18n/useTranslation";
 import { roleLabel, type UtilisateurUpdatePayload } from "../auth/types";
@@ -83,7 +82,7 @@ export default function MonProfilForm() {
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <ComponentCard title={t("profile.identity")} desc={t("profile.identityDesc")} className="xl:col-span-2">
         <div className="mb-6 flex items-center gap-4 rounded-xl border border-gray-100 bg-gray-50 p-4 dark:border-gray-800 dark:bg-white/[0.02]">
-          <ClerkUserAvatar size="lg" />
+          <UserAvatar size="lg" />
           <div>
             <p className="text-lg font-semibold text-gray-800 dark:text-white/90">
               {tipUser.prenom} {tipUser.nom}
@@ -183,12 +182,6 @@ export default function MonProfilForm() {
               </p>
             </div>
 
-            <Link
-              to="/profil/mot-de-passe"
-              className="inline-flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/[0.03]"
-            >
-              {t("profile.changePassword")}
-            </Link>
           </div>
         </ComponentCard>
       </div>

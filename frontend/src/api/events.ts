@@ -108,7 +108,7 @@ export async function importAnnualPlan(
   const uploadToken = await getToken();
   if (!uploadToken) {
     throw new ApiError(
-      "Impossible d'obtenir un jeton Clerk. Reconnectez-vous puis réessayez l'import.",
+      "Impossible d'obtenir un jeton de session. Reconnectez-vous puis réessayez l'import.",
       401,
     );
   }

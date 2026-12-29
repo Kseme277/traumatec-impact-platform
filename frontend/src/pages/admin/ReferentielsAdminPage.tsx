@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import { FormEvent, useState } from "react";
 import { Link } from "react-router";
 import AdminBreadcrumb from "../../components/common/AdminBreadcrumb";
@@ -34,7 +34,7 @@ import {
   type Teacher,
   type TeacherPayload,
 } from "../../api/teachers";
-import { getApiToken } from "../../lib/clerkToken";
+import { getApiToken } from "../../lib/apiToken";
 import { confirmAction, showError, showSuccess } from "../../lib/swal";
 import { useTipSWR } from "../../lib/swr";
 import { usePagination } from "../../hooks/usePagination";

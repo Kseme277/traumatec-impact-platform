@@ -6,7 +6,7 @@ skinparam classFontSize 11
 
 class Utilisateur {
   id
-  clerkId
+  googleSub
   email
   nom
   prenom

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import AdminBreadcrumb from "../../components/common/AdminBreadcrumb";
 import ComponentCard from "../../components/common/ComponentCard";
 import PageMeta from "../../components/common/PageMeta";
@@ -17,7 +17,7 @@ import {
   deletePackageTypeDefinition,
   fetchPackageCatalog,
 } from "../../api/catalog";
-import { getApiToken } from "../../lib/clerkToken";
+import { getApiToken } from "../../lib/apiToken";
 import { useTranslation } from "../../i18n/useTranslation";
 import { confirmAction, showError, showSuccess } from "../../lib/swal";
 import { useTipSWR } from "../../lib/swr";

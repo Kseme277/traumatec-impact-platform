@@ -7,11 +7,9 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
 from app.core.database import get_db
 from app.deps.auth import get_current_utilisateur, require_can_view_users_identity
 from app.models.utilisateur import Utilisateur
-from app.services.user_avatars import resolve_avatar_url
 from app.services.user_roles import load_user_roles
 from tip_common.roles import primary_role
 
@@ -34,7 +32,6 @@ class NotificationResponse(BaseModel):
 
 class UserListItem(BaseModel):
     id: int
-    clerk_id: str | None
     username: str | None = None
     email: str
     nom: str
@@ -91,21 +88,18 @@ async def list_users_directory(
     result = await db.execute(
         text(
             """
-            SELECT id, clerk_id, username, email, nom, prenom, phone, role, est_actif, created_at
+            SELECT id, avatar_url, username, email, nom, prenom, phone, role, est_actif, created_at
             FROM identity.utilisateurs
             ORDER BY created_at DESC
             """
         )
     )
     items: list[UserListItem] = []
-    settings = get_settings()
     for row in result.fetchall():
         roles = await load_user_roles(db, row.id, row.role)
-        avatar_url = await resolve_avatar_url(settings, row.clerk_id)
         items.append(
             UserListItem(
                 id=row.id,
-                clerk_id=row.clerk_id,
                 username=row.username,
                 email=row.email,
                 nom=row.nom,
@@ -115,7 +109,7 @@ async def list_users_directory(
                 roles=roles,
                 est_actif=row.est_actif,
                 created_at=row.created_at,
-                avatar_url=avatar_url,
+                avatar_url=row.avatar_url,
             )
         )
     return items

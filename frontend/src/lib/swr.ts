@@ -1,11 +1,11 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../context/AuthContext";
 import useSWR, {
   mutate as globalMutate,
   type Key,
   type SWRConfiguration,
   type SWRResponse,
 } from "swr";
-import { getApiToken } from "./clerkToken";
+import { getApiToken } from "./apiToken";
 
 export type TipSWRKey = Key;
 
@@ -20,8 +20,8 @@ export const tipSwrDefaults: SWRConfiguration = {
 };
 
 /**
- * SWR authentifié TIP : la clé est ignorée tant que Clerk n'est pas prêt / non connecté.
- * Le fetcher reçoit le Bearer token Clerk (ou null).
+ * SWR authentifié TIP : la clé est ignorée tant que la session n'est pas prête / non connecté.
+ * Le fetcher reçoit le Bearer token TIP (ou null).
  */
 export function useTipSWR<T>(
   key: TipSWRKey,

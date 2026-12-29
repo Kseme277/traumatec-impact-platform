@@ -1,9 +1,9 @@
 import { Modal } from "../../components/ui/modal";
 import Button from "../../components/ui/button/Button";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import { Download } from "lucide-react";
 import { downloadAnnualPlanTemplate } from "../../api/events";
-import { getApiToken } from "../../lib/clerkToken";
+import { getApiToken } from "../../lib/apiToken";
 import { useTranslation } from "../../i18n/useTranslation";
 import EventsImportDropzone from "./EventsImportDropzone";
 import type { ImportJobProgress } from "./types";

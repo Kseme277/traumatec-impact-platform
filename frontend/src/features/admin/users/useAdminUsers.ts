@@ -1,10 +1,10 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../../context/AuthContext";
 import { useCallback } from "react";
 import { deleteUser, fetchAllUsers, resendInvitation, toggleUserStatus } from "../../../api/users";
 import { ApiError } from "../../../api/client";
 import type { InvitationActionResponse, Utilisateur } from "../../auth/types";
 import { confirmAction, showError, showSuccess } from "../../../lib/swal";
-import { getApiToken } from "../../../lib/clerkToken";
+import { getApiToken } from "../../../lib/apiToken";
 import { revalidateTipKeys, useTipSWR } from "../../../lib/swr";
 
 export function useAdminUsers(options: { enabled?: boolean } = {}) {
@@ -68,7 +68,7 @@ export function useAdminUsers(options: { enabled?: boolean } = {}) {
       if (options?.confirm !== false) {
         const result = await confirmAction({
           title: "Renvoyer l'invitation ?",
-          text: `Un email Clerk sera envoyé à ${user.email} si possible, sinon un lien d'activation sera généré.`,
+          text: `Un e-mail d'invitation sera envoyé à ${user.email}.`,
           icon: "question",
           confirmText: "Continuer",
         });
@@ -111,7 +111,7 @@ export function useAdminUsers(options: { enabled?: boolean } = {}) {
     async (user: Utilisateur) => {
       const result = await confirmAction({
         title: "Supprimer l'utilisateur ?",
-        text: `${user.prenom} ${user.nom} (${user.email}) sera retiré de TIP et de Clerk. Action irréversible.`,
+        text: `${user.prenom} ${user.nom} (${user.email}) sera retiré de TIP. Action irréversible.`,
         icon: "warning",
         confirmText: "Supprimer",
       });

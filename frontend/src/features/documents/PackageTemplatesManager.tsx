@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import Switch from "../../components/form/switch/Switch";
 import Button from "../../components/ui/button/Button";
 import Badge from "../../components/ui/badge/Badge";
@@ -28,7 +28,7 @@ import {
   uploadPackageZip,
 } from "../../api/catalog";
 import { ApiError } from "../../api/client";
-import { getApiToken } from "../../lib/clerkToken";
+import { getApiToken } from "../../lib/apiToken";
 import { useTranslation } from "../../i18n/useTranslation";
 import type { PackageBundle, PackageImportProgress, PackageTemplate, TemplateEditorConfig } from "./types";
 import { templateDisplayName } from "./types";

@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../context/AuthContext";
 import { Bell } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -15,7 +15,7 @@ import {
   markNotificationRead,
 } from "../api/notifications";
 import { ApiError } from "../api/client";
-import { getApiToken } from "../lib/clerkToken";
+import { getApiToken } from "../lib/apiToken";
 import { formatRelativeTime } from "../lib/formatRelativeTime";
 import { notificationVisual } from "../features/notifications/notificationVisual";
 import { useTranslation } from "../i18n/useTranslation";

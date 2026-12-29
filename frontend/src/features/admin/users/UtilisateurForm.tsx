@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../../context/AuthContext";
 import Label from "../../../components/form/Label";
 import Input from "../../../components/form/input/InputField";
 import Button from "../../../components/ui/button/Button";
@@ -32,7 +32,6 @@ export default function UtilisateurForm({
   });
   const [emailHint, setEmailHint] = useState<string | null>(null);
   const [emailBlocked, setEmailBlocked] = useState(false);
-  const [suggestedEmail, setSuggestedEmail] = useState<string | null>(null);
 
   const selectedRoles = normalizeRoles(form.roles, form.role);
 
@@ -45,7 +44,6 @@ export default function UtilisateurForm({
     if (!value.includes("@")) {
       setEmailHint(null);
       setEmailBlocked(false);
-      setSuggestedEmail(null);
       return;
     }
 
@@ -55,12 +53,8 @@ export default function UtilisateurForm({
           const token = await getToken();
           const check = await checkInvitationEmail(token, value);
           setEmailBlocked(!check.can_create);
-          setSuggestedEmail(check.suggested_email);
           if (check.message) {
             setEmailHint(check.message);
-          } else if (check.clerk_exists) {
-            setEmailHint(t("users.clerkExists"));
-            setEmailBlocked(false);
           } else {
             setEmailHint(t("users.emailOAuthHint"));
           }
@@ -78,9 +72,7 @@ export default function UtilisateurForm({
     event.preventDefault();
     if (emailBlocked) return;
     const roles = normalizeRoles(form.roles, form.role);
-    const payload = suggestedEmail
-      ? { ...form, email: suggestedEmail, roles, role: roles[0] }
-      : { ...form, roles, role: roles[0] };
+    const payload = { ...form, roles, role: roles[0] };
     const confirmed = await confirmAction({
       title: t("confirm.createUserTitle"),
       confirmText: t("confirm.proceed"),
@@ -88,12 +80,6 @@ export default function UtilisateurForm({
     });
     if (!confirmed.isConfirmed) return;
     await onSubmit(payload);
-  };
-
-  const applySuggestedEmail = () => {
-    if (suggestedEmail) {
-      setForm((current) => ({ ...current, email: suggestedEmail }));
-    }
   };
 
   const resolvedSubmitLabel = submitLabel ?? t("users.createInvite");
@@ -146,18 +132,6 @@ export default function UtilisateurForm({
             }`}
           >
             {emailHint}
-            {suggestedEmail && emailBlocked && (
-              <>
-                {" "}
-                <button
-                  type="button"
-                  onClick={applySuggestedEmail}
-                  className="font-medium text-brand-500 hover:text-brand-600 dark:text-brand-400"
-                >
-                  {t("users.useSuggested")} {suggestedEmail}
-                </button>
-              </>
-            )}
           </p>
         )}
       </div>

@@ -10,7 +10,7 @@ import { suggestPreparationTheme } from "../features/events/themeOptions";
 import type { Evenement } from "../features/events/types";
 import type { Utilisateur } from "../features/auth/types";
 import type { CommandIntent } from "./commandParser";
-import type { useAuth } from "@clerk/clerk-react";
+import type { useAuth } from "../context/AuthContext";
 
 type GetTokenFn = ReturnType<typeof useAuth>["getToken"];
 
@@ -210,12 +210,12 @@ export async function runCreateUserCommand(
 
   try {
     const check = await checkInvitationEmail(token, payload.email);
-    if (!check.can_create && !check.clerk_exists) {
+    if (!check.can_create) {
       return { success: false, message: check.message ?? "Impossible de créer cet utilisateur." };
     }
 
     const result = await createUser(token, {
-      email: check.suggested_email ?? payload.email,
+      email: check.normalized_email,
       prenom: payload.prenom,
       nom: payload.nom,
       role: payload.role,

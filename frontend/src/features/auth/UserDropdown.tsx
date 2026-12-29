@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { useClerk, useUser } from "@clerk/clerk-react";
-import ClerkUserAvatar from "../../components/auth/ClerkUserAvatar";
+import UserAvatar from "../../components/auth/UserAvatar";
+import { useAuth } from "../../context/AuthContext";
 import { Dropdown } from "../../components/ui/dropdown/Dropdown";
 import { DropdownItem } from "../../components/ui/dropdown/DropdownItem";
 import { useTipAuth } from "../../context/TipAuthContext";
 import { isGuidesConfigured, openGuides } from "../../config/guides";
-import { resolveClerkAvatar } from "../../lib/clerkAvatar";
 import { useTranslation } from "../../i18n/useTranslation";
 import { clearTipSwrCache } from "../../lib/swr";
 import { normalizeRoles, roleLabel } from "./types";
@@ -14,14 +13,12 @@ import { confirmAction } from "../../lib/swal";
 export default function UserDropdown() {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
-  const { user } = useUser();
-  const { signOut } = useClerk();
+  const { signOut } = useAuth();
   const { tipUser } = useTipAuth();
 
-  const clerkAvatar = resolveClerkAvatar(user);
-  const prenom = tipUser?.prenom ?? clerkAvatar.firstName ?? user?.firstName ?? t("common.user");
-  const nom = tipUser?.nom ?? clerkAvatar.lastName ?? user?.lastName ?? "";
-  const email = tipUser?.email ?? user?.primaryEmailAddress?.emailAddress ?? "";
+  const prenom = tipUser?.prenom ?? t("common.user");
+  const nom = tipUser?.nom ?? "";
+  const email = tipUser?.email ?? "";
   const role = tipUser?.role ?? "support_administratif";
   const roleDisplay = tipUser
     ? normalizeRoles(tipUser.roles, tipUser.role).map((r) => roleLabel(r, t)).join(", ")
@@ -40,7 +37,7 @@ export default function UserDropdown() {
     if (!confirmed.isConfirmed) return;
     closeDropdown();
     await clearTipSwrCache();
-    await signOut({ redirectUrl: "/signin" });
+    await signOut({ redirectUrl: "/" });
   };
 
   return (
@@ -52,7 +49,7 @@ export default function UserDropdown() {
         aria-expanded={isOpen}
         aria-haspopup="menu"
       >
-        <ClerkUserAvatar size="sm" />
+        <UserAvatar size="sm" />
         <span className="hidden text-left sm:block">
           <span className="block text-sm font-medium">{prenom}</span>
           <span className="block text-xs text-slate-500 dark:text-slate-400">{roleDisplay}</span>
@@ -78,7 +75,7 @@ export default function UserDropdown() {
       >
         <div className="border-b border-slate-200 px-2 pb-3 dark:border-slate-800">
           <div className="mb-3 flex items-center gap-3">
-            <ClerkUserAvatar size="md" />
+            <UserAvatar size="md" />
             <div className="min-w-0">
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {prenom} {nom}
@@ -107,16 +104,6 @@ export default function UserDropdown() {
               className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               {t("users.myProfile")}
-            </DropdownItem>
-          </li>
-          <li>
-            <DropdownItem
-              tag="a"
-              to="/profil/mot-de-passe"
-              onItemClick={closeDropdown}
-              className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              {t("profile.changePassword")}
             </DropdownItem>
           </li>
           {isGuidesConfigured() ? (

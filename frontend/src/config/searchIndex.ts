@@ -82,13 +82,6 @@ export const SEARCH_ENTRIES: SearchEntry[] = [
     keywords: ["profile", "compte", "email"],
   },
   {
-    id: "mot-de-passe",
-    title: "Modifier mon mot de passe",
-    path: "/profil/mot-de-passe",
-    category: "Compte",
-    keywords: ["password", "mot de passe", "sécurité"],
-  },
-  {
     id: "admin-users",
     title: "Utilisateurs",
     subtitle: "Administration des comptes invités",

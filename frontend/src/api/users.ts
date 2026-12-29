@@ -27,9 +27,6 @@ export function fetchAllUsers(token: string | null) {
 export interface EmailCheckResult {
   normalized_email: string;
   tip_exists: boolean;
-  clerk_exists: boolean;
-  conflicting_clerk_emails: string[];
-  suggested_email: string | null;
   can_create: boolean;
   message: string | null;
 }

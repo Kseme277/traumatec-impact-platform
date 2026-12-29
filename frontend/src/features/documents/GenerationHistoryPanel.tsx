@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { Link } from "react-router";
 import { Download, ExternalLink, FileArchive, MessageSquareText, ScrollText } from "lucide-react";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import Button from "../../components/ui/button/Button";
 import GenerationLogPanel from "./GenerationLogPanel";
 import PackageFileRemarksPanel from "./PackageFileRemarksPanel";
@@ -10,7 +10,7 @@ import type { GenerationJob } from "./types";
 import { workflowQueueLink } from "./workflowStatusVisual";
 import { useTranslation } from "../../i18n/useTranslation";
 import { fetchWorkflowState, type WorkflowState } from "../../api/workflow";
-import { getApiToken } from "../../lib/clerkToken";
+import { getApiToken } from "../../lib/apiToken";
 import { getCentralRejectComment } from "./workflowRemarks";
 import { canEditPackageFiles } from "./eventPackageLock";
 

@@ -34,7 +34,7 @@ Chaque transition enregistre : **date/heure**, **acteur** (nom), **commentaire**
 
 ### Phase 1 — RBAC & workflow (fait)
 
-- [x] Table `identity.user_roles` + multi-rôles Clerk / `hasRole()`
+- [x] Table `identity.user_roles` + multi-rôles (jeton de session TIP) / `hasRole()`
 - [x] Tables `package_workflow_steps`, `package_file_reviews`
 - [x] API workflow : submit, assign-reviewer, review file, complete/reject procedure, validateur approve/reject
 - [x] Notifications in-app (`identity.notifications`)
@@ -146,10 +146,6 @@ Le code source est à jour ; si l'UI affiche l'ancien formulaire :
 ### `JSON.parse` sur `/api/v1/workflow` ou `/notifications`
 
 Vite doit proxy vers les bons ports (8004 docgen, 8001 identity). Redémarrer `npm run dev` après modification de `vite.config.ts`.
-
-### Cookie `__cfuvid` rejeté sur localhost
-
-Normal avec Clerk en dev local — sans impact fonctionnel.
 
 ### Utilisateur contrôle qui voit encore Événements
 

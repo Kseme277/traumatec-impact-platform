@@ -17,7 +17,7 @@ async def _users_with_role(db: AsyncSession, role: str) -> list[UtilisateurRespo
     result = await db.execute(
         text(
             """
-            SELECT u.id, u.clerk_id, u.username, u.email, u.nom, u.prenom, u.phone,
+            SELECT u.id, u.avatar_url, u.username, u.email, u.nom, u.prenom, u.phone,
                    u.role, u.est_actif, u.created_at, u.activation_date,
                    u.deactivation_date, u.last_access
             FROM identity.utilisateurs u
@@ -34,7 +34,7 @@ async def _users_with_role(db: AsyncSession, role: str) -> list[UtilisateurRespo
         items.append(
             UtilisateurResponse(
                 id=row.id,
-                clerk_id=row.clerk_id,
+                avatar_url=row.avatar_url,
                 username=row.username,
                 email=row.email,
                 nom=row.nom,

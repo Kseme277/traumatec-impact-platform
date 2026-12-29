@@ -11,7 +11,10 @@ class Utilisateur(Base):
     __table_args__ = {"schema": "identity"}
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    clerk_id: Mapped[str | None] = mapped_column(String(128), unique=True, index=True)
+    google_sub: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    avatar_url: Mapped[str | None] = mapped_column(String(512))
+    invitation_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    invitation_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     username: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
     nom: Mapped[str] = mapped_column(String(128), nullable=False)

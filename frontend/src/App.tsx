@@ -1,19 +1,7 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router";
+import { BrowserRouter as Router, Routes, Route } from "react-router";
 import { lazy, Suspense, useEffect } from "react";
 const NotFound = lazy(() => import("./pages/OtherPage/NotFound"));
 const UserProfiles = lazy(() => import("./pages/UserProfiles"));
-const Videos = lazy(() => import("./pages/UiElements/Videos"));
-const Images = lazy(() => import("./pages/UiElements/Images"));
-const Alerts = lazy(() => import("./pages/UiElements/Alerts"));
-const Badges = lazy(() => import("./pages/UiElements/Badges"));
-const Avatars = lazy(() => import("./pages/UiElements/Avatars"));
-const Buttons = lazy(() => import("./pages/UiElements/Buttons"));
-const LineChart = lazy(() => import("./pages/Charts/LineChart"));
-const BarChart = lazy(() => import("./pages/Charts/BarChart"));
-const Calendar = lazy(() => import("./pages/Calendar"));
-const BasicTables = lazy(() => import("./pages/Tables/BasicTables"));
-const FormElements = lazy(() => import("./pages/Forms/FormElements"));
-const Blank = lazy(() => import("./pages/Blank"));
 import AppLayout from "./layout/AppLayout";
 import { ScrollToTop } from "./components/common/ScrollToTop";
 const Home = lazy(() => import("./pages/Dashboard/Home"));
@@ -26,16 +14,13 @@ const EventParticipantsPage = lazy(() => import("./pages/EventParticipantsPage")
 const ParticipantDetailPage = lazy(() => import("./pages/ParticipantDetailPage"));
 import ProtectedRoute from "./features/auth/ProtectedRoute";
 import SignIn from "./pages/AuthPages/SignIn";
-const ResetPassword = lazy(() => import("./pages/AuthPages/ResetPassword"));
 const AcceptInvitation = lazy(() => import("./pages/AuthPages/AcceptInvitation"));
-const SsoCallback = lazy(() => import("./pages/AuthPages/SsoCallback"));
 const UtilisateursListPage = lazy(() => import("./pages/admin/UtilisateursListPage"));
 const UtilisateurCreatePage = lazy(() => import("./pages/admin/UtilisateurCreatePage"));
 const UtilisateurDetailPage = lazy(() => import("./pages/admin/UtilisateurDetailPage"));
 const AuditPage = lazy(() => import("./pages/admin/AuditPage"));
 const ParametresStockagePage = lazy(() => import("./pages/admin/ParametresStockagePage"));
 const ParametresGuideHubPage = lazy(() => import("./pages/admin/ParametresGuideHubPage"));
-const ProfilMotDePassePage = lazy(() => import("./pages/ProfilMotDePassePage"));
 const DocumentsTemplatesPage = lazy(() => import("./pages/DocumentsTemplatesPage"));
 const DocumentsGenerationPage = lazy(() => import("./pages/DocumentsGenerationPage"));
 const DocumentsGenerationDetailPage = lazy(() => import("./pages/DocumentsGenerationDetailPage"));
@@ -72,12 +57,7 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route index path="/" element={<SignIn />} />
-        <Route path="/signin" element={<Navigate to="/" replace />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/accept-invitation" element={<AcceptInvitation />} />
-        <Route path="/connexion" element={<Navigate to="/" replace />} />
-        <Route path="/signup" element={<Navigate to="/" replace />} />
-        <Route path="/sso-callback" element={<SsoCallback />} />
 
         <Route path="/guides/admin-handoff" element={<GuidesAdminHandoffGate />} />
 
@@ -115,21 +95,7 @@ export default function App() {
               <Route path="/workflow/validation" element={<WorkflowValidationPage />} />
               <Route path="/workflow/validation/:jobId" element={<WorkflowValidationDetailPage />} />
             </Route>
-            <Route path="/profile" element={<UserProfiles />} />
             <Route path="/profil" element={<UserProfiles />} />
-            <Route path="/profil/mot-de-passe" element={<ProfilMotDePassePage />} />
-            <Route path="/calendar" element={<Calendar />} />
-            <Route path="/blank" element={<Blank />} />
-            <Route path="/form-elements" element={<FormElements />} />
-            <Route path="/basic-tables" element={<BasicTables />} />
-            <Route path="/alerts" element={<Alerts />} />
-            <Route path="/avatars" element={<Avatars />} />
-            <Route path="/badge" element={<Badges />} />
-            <Route path="/buttons" element={<Buttons />} />
-            <Route path="/images" element={<Images />} />
-            <Route path="/videos" element={<Videos />} />
-            <Route path="/line-chart" element={<LineChart />} />
-            <Route path="/bar-chart" element={<BarChart />} />
 
             <Route element={<ProtectedRoute requireAdmin />}>
               <Route path="/admin/utilisateurs" element={<UtilisateursListPage />} />

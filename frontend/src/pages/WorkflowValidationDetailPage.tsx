@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../context/AuthContext";
 import { Link, Navigate, useParams } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import PageMeta from "../components/common/PageMeta";
@@ -12,7 +12,7 @@ import {
   fetchWorkflowState,
   rejectValidator,
 } from "../api/workflow";
-import { getApiToken } from "../lib/clerkToken";
+import { getApiToken } from "../lib/apiToken";
 import type { WorkflowState } from "../api/workflow";
 import { ApiError } from "../api/client";
 import { confirmAction, promptComment, showError, showSuccess } from "../lib/swal";

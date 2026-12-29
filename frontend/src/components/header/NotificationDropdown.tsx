@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Dropdown } from "../ui/dropdown/Dropdown";
@@ -8,7 +8,7 @@ import {
   markAllNotificationsRead,
   type TipNotification,
 } from "../../api/notifications";
-import { getApiToken } from "../../lib/clerkToken";
+import { getApiToken } from "../../lib/apiToken";
 import { formatRelativeTime } from "../../lib/formatRelativeTime";
 import { notificationVisual } from "../../features/notifications/notificationVisual";
 import { useTranslation } from "../../i18n/useTranslation";

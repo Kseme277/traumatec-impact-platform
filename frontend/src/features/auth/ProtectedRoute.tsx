@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from "react-router";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import AuthErrorScreen from "../../components/auth/AuthErrorScreen";
 import AuthLoadingScreen from "../../components/auth/AuthLoadingScreen";
 import { canAccessRoute } from "../../config/navByRole";

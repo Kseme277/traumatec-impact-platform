@@ -57,11 +57,9 @@ class BaseServiceSettings(BaseSettings):
         self.cors_origins = origins
         return self
 
-    clerk_jwks_url: str = ""
-    clerk_issuer: str = ""
-
-    firebase_project_id: str = ""
-    firebase_credentials_path: str | None = None
+    # Jeton de session TIP (émis par identity, vérifié par tous les services)
+    session_jwt_secret: str = ""
+    session_ttl_minutes: int = 720
 
     storage_root: Path = Path("/app/storage")
 

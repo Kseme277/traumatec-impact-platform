@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import { Play, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import AdminBreadcrumb from "../../components/common/AdminBreadcrumb";

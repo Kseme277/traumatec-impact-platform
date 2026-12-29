@@ -6,13 +6,13 @@ import {
   useMemo,
   type ReactNode,
 } from "react";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "./AuthContext";
 import useSWR from "swr";
 import { fetchMe } from "../api/users";
 import { ApiError } from "../api/client";
 import type { RoleUtilisateur, Utilisateur } from "../features/auth/types";
 import { hasAnyRole, hasRole, normalizeRoles } from "../features/auth/types";
-import { getApiToken } from "../lib/clerkToken";
+import { getApiToken } from "../lib/apiToken";
 import { clearTipSwrCache, tipSwrDefaults } from "../lib/swr";
 
 interface TipAuthContextValue {
@@ -67,7 +67,7 @@ function profileErrorMessage(err: unknown): { message: string | null; status: nu
   if (err instanceof DOMException && err.name === "AbortError") {
     return {
       message:
-        "Délai dépassé (auth Clerk / profil). Réessayez — si ça persiste, vérifiez la connexion ou reconnectez-vous.",
+        "Délai dépassé (chargement du profil). Réessayez — si ça persiste, vérifiez la connexion ou reconnectez-vous.",
       status: 0,
     };
   }

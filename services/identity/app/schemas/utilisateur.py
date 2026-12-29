@@ -34,7 +34,6 @@ class UtilisateurResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    clerk_id: str | None
     username: str | None = None
     email: str
     nom: str
@@ -84,8 +83,5 @@ class InvitationActionResponse(ToggleStatusResponse):
 class EmailCheckResponse(BaseModel):
     normalized_email: str
     tip_exists: bool
-    clerk_exists: bool
-    conflicting_clerk_emails: list[str] = []
-    suggested_email: str | None = None
     can_create: bool
     message: str | None = None

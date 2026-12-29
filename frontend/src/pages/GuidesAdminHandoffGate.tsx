@@ -1,9 +1,9 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../context/AuthContext";
 import { Navigate } from "react-router";
 import { GuideHubHandoffShell } from "../components/GuideHubHandoffShell";
 import GuidesAdminHandoffPage from "./GuidesAdminHandoffPage";
 
-/** Clerk requis — le handoff GuideHub gère l'auth admin côté API. */
+/** Session TIP requise — le handoff GuideHub gère l'auth admin côté API. */
 export default function GuidesAdminHandoffGate() {
   const { isLoaded, isSignedIn } = useAuth();
 

@@ -6,10 +6,10 @@ skinparam nodesep 40
 skinparam ranksep 45
 
 cloud "Services externes" as EXT {
-  [Clerk] as CLERK
+  [Google Identity] as GOOGLE
   [GuideHub] as GH
   [Mistral API] as MISTRAL
-  CLERK -[hidden]right- GH
+  GOOGLE -[hidden]right- GH
   GH -[hidden]right- MISTRAL
 }
 
@@ -77,7 +77,7 @@ CA --> MINIO
 DG --> MINIO
 GC --> MINIO
 
-ID --> CLERK
+ID --> GOOGLE
 EV ..> MISTRAL
 CA ..> MISTRAL
 

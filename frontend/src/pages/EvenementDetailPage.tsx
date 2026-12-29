@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../context/AuthContext";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
 import ComponentCard from "../components/common/ComponentCard";
 import PageMeta from "../components/common/PageMeta";
@@ -18,7 +18,7 @@ import { useTipAuth } from "../context/TipAuthContext";
 import { useTranslation } from "../i18n/useTranslation";
 import { fetchEvent } from "../api/events";
 import { fetchGenerationHistory, downloadGenerationZip } from "../api/docgen";
-import { getApiToken } from "../lib/clerkToken";
+import { getApiToken } from "../lib/apiToken";
 import GenerationHistoryPanel from "../features/documents/GenerationHistoryPanel";
 import { getApprovedGenerationJob } from "../features/documents/eventPackageLock";
 import { isEventPackageApproved } from "../features/documents/eventWorkflowUi";

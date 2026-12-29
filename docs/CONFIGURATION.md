@@ -1,115 +1,48 @@
-# Configuration TIP — Clerk, .env et démarrage
+# Configuration TIP — Google, .env et démarrage
 
 Guide pas à pas pour configurer **Traumatec Impact Platform** en local ou sur VPS.
+
+L'authentification repose sur la **connexion Google** (Google Identity Services, OpenID Connect). TIP émet ensuite son propre jeton de session. Clerk n'est plus utilisé (voir [ADR-011](decisions/011-google-auth-session-jwt.md)).
 
 ---
 
 ## 1. Prérequis
 
 - Docker Compose v2
-- Compte [Clerk](https://dashboard.clerk.com) (gratuit en dev)
+- Un compte Google (Google Cloud Console) pour créer l'ID client OAuth
+- Un compte e-mail SMTP pour l'envoi des invitations (Gmail / Google Workspace en production, Mailpit en dev) — facultatif : sans SMTP l'admin copie le lien d'invitation
 - Node 20+ (dev frontend hors Docker)
 
 ---
 
-## 2. Configurer Clerk
+## 2. Console Google Cloud
 
-### 2.1 Créer l'application
-
-1. [dashboard.clerk.com](https://dashboard.clerk.com) → **Create application**
-2. Nom : `Traumatec Impact Platform`
-3. Désactiver l'inscription publique :
-   - **Configure** → **Restrictions** → désactiver **Sign-up**
-
-### 2.2 Activer les connexions
-
-**Configure** → **SSO connections** :
-
-| Provider | Action |
-|----------|--------|
-| **Email + Password** | Activé (connexion formulaire TIP) |
-| **Google** | Activer OAuth |
-| **X (Twitter)** | Activer OAuth |
-
-Clerk associe automatiquement Google/X au compte existant si **l'email est identique** à celui créé par l'admin.
-
-### 2.3 URLs de redirection (OAuth)
-
-**Configure** → **Paths** :
-
-| Champ | Valeur dev |
-|-------|------------|
-| Sign-in URL | `http://localhost:5173/signin` |
-| Sign-up URL | `http://localhost:5173/signin` |
-| After sign-in | `http://localhost:5173/` |
-
-**Configure** → **Domains** → Allowed redirect URLs :
+1. [console.cloud.google.com](https://console.cloud.google.com) → créer ou choisir un projet.
+2. **APIs et services** → **Écran de consentement OAuth** : configurer l'application (nom `Traumatec Impact Platform`).
+3. **Identifiants** → **Créer des identifiants** → **ID client OAuth** → type **Application Web**.
+4. **Origines JavaScript autorisées** :
 
 ```
-http://localhost:5173/sso-callback
-http://localhost:8080/sso-callback
+https://tip-platform.hopto.org
+http://localhost:5173
+http://localhost:8080
 ```
 
-### 2.4 Récupérer les clés API
+Ajouter `http://<LAN_HOST>:5173` si l'application est consultée depuis le réseau local.
 
-**Configure** → **API Keys** :
+5. Aucune **URI de redirection** n'est nécessaire : Google Identity Services renvoie l'`id_token` directement au frontend.
+6. Copier l'**ID client** (`xxxx.apps.googleusercontent.com`) dans `GOOGLE_CLIENT_ID` (voir section 3). Il n'y a pas de secret client à renseigner.
 
-| Clé | Variable .env |
-|-----|---------------|
-| Publishable key (`pk_test_...`) | `VITE_CLERK_PUBLISHABLE_KEY` |
-| Secret key (`sk_test_...`) | `CLERK_SECRET_KEY` |
+### Fonctionnement de la connexion
 
-**Configure** → **Domains** → votre domaine Clerk, ex. `secure-xxx.clerk.accounts.dev` :
+1. Le frontend affiche le bouton Google et obtient un `id_token`.
+2. Il l'envoie à `POST /api/auth/google` (service identity).
+3. identity vérifie le jeton : signature RS256 (clés `https://www.googleapis.com/oauth2/v3/certs`), audience = `GOOGLE_CLIENT_ID`, émetteur `accounts.google.com`, `email_verified`.
+4. identity retrouve l'utilisateur préalablement créé par un administrateur : par `google_sub`, sinon, à la **première connexion**, par **e-mail exact** (puis enregistre `google_sub` et la photo Google dans `avatar_url`).
+5. identity émet le **jeton de session TIP** : JWT HS256, émetteur `tip-identity`, `sub` = id utilisateur, signé avec `SESSION_JWT_SECRET`, durée `SESSION_TTL_MINUTES` (défaut 720 = 12 h).
+6. Le frontend stocke le jeton en `sessionStorage` et l'envoie aux services. events, catalog, docgen et analytics le valident avec le même `SESSION_JWT_SECRET` (`SessionTokenVerifier` de `tip-common`).
 
-```env
-CLERK_JWKS_URL=https://secure-xxx.clerk.accounts.dev/.well-known/jwks.json
-CLERK_ISSUER=https://secure-xxx.clerk.accounts.dev
-```
-
-### 2.4.1 Connexion (mot de passe, OAuth, accès refusé)
-
-| Situation | Cause | Action |
-|-----------|--------|--------|
-| *The verification strategy is not valid for this account* | Le compte Clerk n'a pas encore de mot de passe (création admin avec invitation) | Ouvrir le **lien d'invitation** → `/accept-invitation` → définir le mot de passe, **ou** se connecter avec **Google / X** (même email que l'invitation) |
-| **Accès refusé** après OAuth | Email TIP ≠ email Clerk (ex. faute sur le domaine) | TIP lie automatiquement les emails **proches** (même identifiant local, domaine similaire) et synchronise `clerk_id` + email. À la création admin, le formulaire **vérifie Clerk** et propose l'email exact |
-| Mot de passe oublié | Compte déjà activé | `/reset-password` |
-
-**Clerk Dashboard** → **User & authentication** → **Email, password** : activer *Password* pour les comptes invités.
-
-### 2.5 Emails Traumatec (Mailpit + webhook Clerk)
-
-TIP envoie les emails **au nom de Traumatec** (`noreply@traumatec.org`) sans boîte mail réelle, via un relais SMTP open source.
-
-**Développement — [Mailpit](https://github.com/axllent/mailpit)** (inclus dans Docker) :
-
-| Port | Usage |
-|------|--------|
-| `1025` | SMTP (identity → Mailpit) |
-| **http://localhost:8025** | Lire invitations et codes reset |
-
-**Invitations** : TIP envoie un HTML Traumatec (Clerk `notify: false`). Visible dans Mailpit après création d'utilisateur.
-
-**Mot de passe oublié** : pour capturer le code dans Mailpit :
-
-1. Clerk → **Customization** → **Emails** → **Reset password** → désactiver **Delivered by Clerk**
-2. Clerk → **Webhooks** → `https://URL-PUBLIQUE/api/webhooks/clerk` → `email.created`
-3. `.env` : `CLERK_WEBHOOK_SECRET=whsec_...`
-
-En local, tunnel (ngrok / Cloudflare) vers `http://localhost:8080`.
-
-**Production** : remplacer Mailpit par **Postal** ou **Stalwart** sur `traumatec.org` (SPF/DKIM).
-
-**Couleurs** : les templates HTML reprennent la palette TailAdmin du site (`brand-500`, `brand-950`, gris…) définie dans `frontend/src/index.css` et dupliquée côté backend dans `services/identity/app/services/brand_tokens.py`. Si vous changez le thème du site, mettez à jour ce fichier.
-
-### Parcours email à la création d'un utilisateur
-
-1. **Admin** remplit le formulaire → `POST /api/admin/users/create`
-2. **Identity** appelle **Clerk API** : création user (`skip_password_requirement`) + invitation (`notify: false` — Clerk n'envoie pas d'email)
-3. Clerk renvoie une **URL d'activation** (`invitation.url`)
-4. **Identity** génère le HTML (couleurs TIP) et l'envoie via **SMTP** → Mailpit (dev) ou Postal (prod)
-5. L'invité clique **Activer mon compte** → `/accept-invitation` → définit son mot de passe → connecté
-
-Même logique au **bootstrap admin** au premier démarrage et via **Renvoyer** dans l'admin utilisateurs.
+Il n'y a ni mot de passe, ni réinitialisation, ni inscription : seuls les utilisateurs créés par un administrateur peuvent se connecter.
 
 ---
 
@@ -119,7 +52,7 @@ Même logique au **bootstrap admin** au premier démarrage et via **Renvoyer** d
 cp .env.example .env
 ```
 
-Exemple complet :
+Exemple :
 
 ```env
 # --- PostgreSQL ---
@@ -128,22 +61,19 @@ POSTGRES_USER=tip
 POSTGRES_PASSWORD=tip_dev_password
 POSTGRES_PORT=5432
 
-# --- Clerk (backend identity-service) ---
-CLERK_SECRET_KEY=sk_test_VOTRE_CLE
-CLERK_JWKS_URL=https://VOTRE-DOMAINE.clerk.accounts.dev/.well-known/jwks.json
-CLERK_ISSUER=https://VOTRE-DOMAINE.clerk.accounts.dev
+# --- Google + session TIP ---
+GOOGLE_CLIENT_ID=123456789-xxxx.apps.googleusercontent.com
+# Requis, partagé par tous les services : openssl rand -hex 48
+SESSION_JWT_SECRET=
+SESSION_TTL_MINUTES=720
+INVITATION_TTL_HOURS=168
 
-# --- Admin par défaut (créé au 1er démarrage) ---
+# --- Admin initial (créé au 1er démarrage, sans mot de passe) ---
 BOOTSTRAP_ADMIN_EMAIL=admin@traumatec.org
 BOOTSTRAP_ADMIN_NOM=Nkoa
 BOOTSTRAP_ADMIN_PRENOM=Dominique
-# Option A : Clerk crée l'user + envoie l'invitation (laisser vide)
-BOOTSTRAP_ADMIN_CLERK_ID=
-# Option B : user déjà créé dans Clerk → coller user_xxx
-# BOOTSTRAP_ADMIN_CLERK_ID=user_2abc...
 
 # --- Frontend (passé au conteneur frontend) ---
-VITE_CLERK_PUBLISHABLE_KEY=pk_test_VOTRE_CLE
 VITE_API_BASE_URL=/api
 VITE_GUIDES_URL=http://localhost:3000
 
@@ -153,14 +83,61 @@ FRONTEND_PORT=5173
 CORS_ORIGINS=http://localhost:5173,http://localhost:8080
 ```
 
-### Admin bootstrap — 2 options
+Générer le secret de session :
 
-| Option | Quand l'utiliser | Variables |
-|--------|------------------|-----------|
-| **A — Automatique** | Premier démarrage, Clerk crée + invite | `BOOTSTRAP_ADMIN_EMAIL`, `NOM`, `PRENOM` + `CLERK_SECRET_KEY` |
-| **B — Manuel Clerk** | User déjà créé dans le dashboard Clerk | + `BOOTSTRAP_ADMIN_CLERK_ID=user_xxx` |
+```bash
+openssl rand -hex 48
+```
 
-Au démarrage, `identity-service` vérifie si l'email existe en base ; sinon il crée l'admin.
+> `GOOGLE_CLIENT_ID` est transmis au backend et, via `docker-compose` / `Dockerfile`, au frontend sous le nom `VITE_GOOGLE_CLIENT_ID` : une seule valeur à renseigner dans le `.env` racine. Voir `.env.example` pour la liste complète des variables.
+
+### Admin initial
+
+Renseigner `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NOM` et `BOOTSTRAP_ADMIN_PRENOM`. Au démarrage, `identity-service` vérifie si l'e-mail existe en base ; sinon il crée l'administrateur **sans mot de passe** et génère un lien d'activation.
+
+- Si SMTP est actif, le lien est envoyé par e-mail.
+- Sinon, le **lien d'activation est affiché dans les logs** du conteneur `identity` : `docker compose logs identity | grep accept-invitation`.
+
+L'adresse de l'admin initial doit être **l'adresse du compte Google** qui se connectera.
+
+### 3.1 SMTP (invitations)
+
+TIP envoie les invitations **au nom de Traumatec** par SMTP. Sans SMTP, l'admin copie le lien affiché à la création de l'utilisateur.
+
+**Production — Gmail / Google Workspace** :
+
+```env
+SMTP_ENABLED=true
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USE_TLS=true
+SMTP_USERNAME=noreply@traumatec.org
+SMTP_PASSWORD=mot_de_passe_d_application
+```
+
+`SMTP_PASSWORD` est un **mot de passe d'application** Google (compte avec validation en deux étapes), pas le mot de passe du compte.
+
+**Développement — [Mailpit](https://github.com/axllent/mailpit)** (inclus dans Docker) :
+
+| Port | Usage |
+|------|--------|
+| `1025` | SMTP (identity → Mailpit) |
+| **http://localhost:8025** | Lire les invitations envoyées |
+
+Pour recevoir les e-mails dans Mailpit, mettre `SMTP_ENABLED=true` (valeur par défaut : `false`, avec `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_USE_TLS=false`).
+
+**Couleurs** : les templates HTML reprennent la palette TailAdmin du site (`brand-500`, `brand-950`, gris…) définie dans `frontend/src/index.css` et dupliquée côté backend dans `services/identity/app/services/brand_tokens.py`. Si vous changez le thème du site, mettez à jour ce fichier.
+
+### 3.2 Parcours d'invitation
+
+1. **Admin** remplit le formulaire → `POST /api/admin/users/create`.
+2. **Identity** crée l'utilisateur et génère un **jeton à usage unique**, stocké **haché (SHA-256)** (`invitation_token_hash` + `invitation_expires_at`), durée `INVITATION_TTL_HOURS` (défaut 168 h).
+3. **Identity** envoie l'e-mail HTML via SMTP avec le lien `/accept-invitation?token=…` (sans SMTP, le lien est affiché à l'admin).
+4. L'invité ouvre le lien : `GET /api/auth/invitation/{token}` valide le jeton.
+5. Il clique sur le bouton Google : `POST /api/auth/accept-invitation {token, credential}`. L'**e-mail du compte Google doit être égal à l'e-mail invité**.
+6. Le compte est lié (`google_sub`) et l'utilisateur est connecté.
+
+**Renvoyer** une invitation génère un **nouveau jeton** qui remplace l'ancien. Même logique pour l'admin initial.
 
 ---
 
@@ -171,7 +148,7 @@ cp frontend/.env.example frontend/.env
 ```
 
 ```env
-VITE_CLERK_PUBLISHABLE_KEY=pk_test_VOTRE_CLE
+VITE_GOOGLE_CLIENT_ID=123456789-xxxx.apps.googleusercontent.com
 VITE_API_BASE_URL=/api
 VITE_API_PROXY_TARGET=http://localhost:8080
 VITE_GUIDES_URL=http://localhost:3000
@@ -189,16 +166,13 @@ docker compose up --build
 |-----|--------|
 | http://localhost:8080 | Gateway (recommandé) |
 | http://localhost:5173 | Frontend Vite direct |
-| http://localhost:8080/signin | **Page de connexion TIP** (template TailAdmin + Clerk) |
-| http://localhost:8025 | **Mailpit** — emails dev (invitations, reset) |
+| http://localhost:8080/signin | **Page de connexion TIP** (template TailAdmin + bouton Google) |
+| http://localhost:8025 | **Mailpit** — e-mails dev (invitations) |
 | http://localhost:9001 | **MinIO Console** — documents (templates, générations, uploads) |
 | http://localhost:9090 | **Prometheus** — collecte métriques |
 | http://localhost:3001 | **Grafana** — dashboard TIP (login = `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`) |
 
-> **Clerk en dev** :
-> - **`http://localhost:5173`** (Vite) : pas de proxy Clerk — le SDK parle directement à `*.clerk.accounts.dev` (ajoutez `http://localhost:5173` dans Clerk → Allowed origins).
-> - **`http://localhost:8080`** (nginx) : proxy `/__clerk` actif.
-> - Évitez **`https://localhost:5173`** : Vite n’a pas de certificat TLS sur ce port.
+> **Google en dev** : l'origine de la page doit figurer dans les **origines JavaScript autorisées** (`http://localhost:5173`, `http://localhost:8080`). Évitez **`https://localhost:5173`** : Vite n'a pas de certificat TLS sur ce port. Nginx route `/api/auth/` vers identity et sa CSP autorise `accounts.google.com/gsi`.
 
 ### Observabilité (Prometheus + Grafana)
 
@@ -235,14 +209,7 @@ Variables `.env` : `STORAGE_BACKEND=minio` (défaut) ou `local` pour revenir au 
 
 ### Connexion (`/signin`)
 
-Page TailAdmin + Clerk headless :
-
-- Email + mot de passe
-- Google OAuth
-- X OAuth
-- **Mot de passe oublié** → `/reset-password` (code par email)
-
-Pas d'inscription publique. Les invités activent leur compte via le lien reçu par email → `/accept-invitation`.
+Page TailAdmin avec le **bouton Google** (compte Google dont l'e-mail correspond à un utilisateur créé par l'admin). Pas de mot de passe, pas de réinitialisation, pas d'inscription publique. Les invités activent leur compte via le lien reçu par e-mail → `/accept-invitation`.
 
 ### Tableaux de bord (selon rôle)
 
@@ -258,7 +225,7 @@ Les **deux rôles** voient :
 
 ### Créer d'autres utilisateurs
 
-Admin connecté → **Administration → Utilisateurs** → formulaire d'invitation. Email Traumatec visible dans Mailpit (dev) ou boîte destinataire (prod).
+Admin connecté → **Administration → Utilisateurs** → formulaire d'invitation. E-mail Traumatec visible dans Mailpit (dev) ou boîte destinataire (prod) ; sans SMTP, copier le lien affiché.
 
 ---
 
@@ -280,11 +247,9 @@ Voir aussi [`Packages/README.md`](../Packages/README.md) et [`docs/import-templa
 
 ---
 
-## 8. SSO avec Guides (Next.js)
+## 8. Pont avec Guides (Next.js)
 
-Les deux apps partagent le **même projet Clerk**. Le rôle est stocké dans `public_metadata.role` à la création (`administrateur` | `preparateur`).
-
-Guides (autre repo) lit ce metadata pour autoriser l'accès.
+Le pont GuideHub (ticket Redis, handoff) est conservé côté TIP. **Point d'attention** : GuideHub (application externe Next.js) utilise encore sa propre authentification ; il doit migrer vers Google ou accepter le jeton de session TIP (voir [EVOLUTIONS_V3.md §2.5](EVOLUTIONS_V3.md)). Ce travail n'est pas réalisé à ce jour.
 
 ---
 
@@ -292,13 +257,16 @@ Guides (autre repo) lit ce metadata pour autoriser l'accès.
 
 | Problème | Solution |
 |----------|----------|
-| « VITE_CLERK_PUBLISHABLE_KEY est requis » | Renseigner `frontend/.env` ou variables Docker frontend |
-| « Compte non autorisé sur TIP » | User Clerk OK mais absent de `identity.utilisateurs` → admin doit le créer |
+| Bouton Google absent / « GOOGLE_CLIENT_ID manquant » | Renseigner `GOOGLE_CLIENT_ID` (backend) et `VITE_GOOGLE_CLIENT_ID` (frontend, `frontend/.env` ou variables Docker) puis reconstruire le frontend |
+| identity ne démarre pas / « SESSION_JWT_SECRET manquant » | Définir `SESSION_JWT_SECRET` (`openssl rand -hex 48`), identique pour tous les services |
+| Erreur Google « origin_mismatch » ou bouton sans effet | Ajouter l'origine exacte (schéma + hôte + port) aux origines JavaScript autorisées de l'ID client |
+| « Aucun compte TIP pour … » | L'e-mail Google n'existe pas dans `identity.utilisateurs` : l'admin doit créer l'utilisateur avec **exactement** cette adresse |
+| « Cette invitation est destinée à … » | Le compte Google utilisé n'a pas l'e-mail invité : se reconnecter avec le bon compte Google |
+| « Invitation expirée » | Jeton dépassé (`INVITATION_TTL_HOURS`) ou remplacé : l'admin utilise **Renvoyer** |
 | « Compte désactivé » | Toggle admin ou `est_actif = false` |
-| OAuth échoue | Vérifier redirect URLs `/sso-callback` dans Clerk |
-| Bootstrap admin absent | Vérifier logs `identity` : `BOOTSTRAP_ADMIN_EMAIL` + `CLERK_SECRET_KEY` |
-| Invitation non reçue | Vérifier Mailpit http://localhost:8025 ; logs `identity` ; `SMTP_ENABLED=true` |
-| Code reset absent | Configurer webhook Clerk `email.created` + désactiver envoi Clerk sur template reset |
+| Bootstrap admin absent | Vérifier les logs `identity` et `BOOTSTRAP_ADMIN_EMAIL` ; le lien d'activation y est affiché |
+| Invitation non reçue | Vérifier Mailpit http://localhost:8025 ; logs `identity` ; `SMTP_ENABLED=true` ; en Gmail, mot de passe d'application ; sinon copier le lien affiché |
+| Session expirée | Jeton de session échu (`SESSION_TTL_MINUTES`) : se reconnecter |
 | Guides ne s'ouvre pas | Définir `VITE_GUIDES_URL` et rebuild frontend |
 
 ---
@@ -307,16 +275,17 @@ Guides (autre repo) lit ce metadata pour autoriser l'accès.
 
 | Variable | Service | Description |
 |----------|---------|-------------|
-| `CLERK_SECRET_KEY` | identity | API backend Clerk |
-| `CLERK_JWKS_URL` | identity | Validation JWT |
-| `CLERK_ISSUER` | identity | Issuer JWT |
-| `BOOTSTRAP_ADMIN_*` | identity | Admin initial |
-| `VITE_CLERK_PUBLISHABLE_KEY` | frontend | SDK Clerk client |
+| `GOOGLE_CLIENT_ID` | identity | Audience attendue de l'`id_token` Google |
+| `VITE_GOOGLE_CLIENT_ID` | frontend | ID client Google (bouton GIS) |
+| `SESSION_JWT_SECRET` | tous les services | Secret HS256 du jeton de session (requis, `openssl rand -hex 48`) |
+| `SESSION_TTL_MINUTES` | identity | Durée du jeton de session (défaut 720) |
+| `INVITATION_TTL_HOURS` | identity | Validité du lien d'invitation (défaut 168) |
+| `BOOTSTRAP_ADMIN_EMAIL` / `_NOM` / `_PRENOM` | identity | Admin initial (sans mot de passe) |
 | `VITE_GUIDES_URL` | frontend | Lien module Guides |
 | `VITE_API_BASE_URL` | frontend | Préfixe API (`/api`) |
 | `APP_PUBLIC_URL` | identity | URL publique TIP (liens invitation) |
-| `SMTP_*` | identity | Relais email Traumatec (Mailpit en dev) |
-| `CLERK_WEBHOOK_SECRET` | identity | Signature webhook `email.created` |
+| `SMTP_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USE_TLS` | identity | Relais e-mail (Mailpit en dev, Gmail en prod) |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | identity | Identifiants SMTP (mot de passe d'application Gmail) |
 | `MAILPIT_UI_PORT` | docker | Interface web Mailpit (8025) |
 | `STORAGE_BACKEND` | catalog, events, docgen | `minio` ou `local` |
 | `MINIO_*` | catalog, events, docgen | Connexion bucket documents |
@@ -325,3 +294,5 @@ Guides (autre repo) lit ce metadata pour autoriser l'accès.
 | `GRAFANA_PORT` | docker | UI Grafana (3001) |
 | `GRAFANA_ADMIN_*` | grafana | Identifiants admin Grafana |
 | `CADVISOR_PORT` | docker | Métriques conteneurs (8089) |
+
+Variables supprimées : `CLERK_*`, `VITE_CLERK_*`, `BOOTSTRAP_ADMIN_CLERK_ID`, `CLERK_WEBHOOK_SECRET`, `INVITATION_SMTP_FALLBACK`.

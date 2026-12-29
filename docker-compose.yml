@@ -26,7 +26,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # Optionnel : relais SMTP dev (reset mot de passe). Invitations = Clerk.
+  # Optionnel : relais SMTP de dev pour tester les e-mails d'invitation sans envoi réel.
   # Démarrer avec : docker compose --profile mail up -d
   mailpit:
     profiles: ["mail"]
@@ -139,13 +139,12 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tip}:${POSTGRES_PASSWORD:-tip}@postgres:5432/${POSTGRES_DB:-tip}
       DB_SCHEMA: identity
       SERVICE_NAME: identity
-      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
-      CLERK_JWKS_URL: ${CLERK_JWKS_URL:-}
-      CLERK_ISSUER: ${CLERK_ISSUER:-}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:?SESSION_JWT_SECRET requis (voir .env.example)}
+      SESSION_TTL_MINUTES: ${SESSION_TTL_MINUTES:-720}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
       BOOTSTRAP_ADMIN_NOM: ${BOOTSTRAP_ADMIN_NOM:-}
       BOOTSTRAP_ADMIN_PRENOM: ${BOOTSTRAP_ADMIN_PRENOM:-}
-      BOOTSTRAP_ADMIN_CLERK_ID: ${BOOTSTRAP_ADMIN_CLERK_ID:-}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
@@ -157,7 +156,9 @@ services:
       STORAGE_BACKEND: minio
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@traumatec.org}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Processing Support Platform}
-      CLERK_WEBHOOK_SECRET: ${CLERK_WEBHOOK_SECRET:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       GUIDES_BRIDGE_ENABLED: ${GUIDES_BRIDGE_ENABLED:-false}
       GUIDES_API_URL: ${GUIDES_API_URL:-}
       GUIDES_WEB_URL: ${GUIDES_WEB_URL:-}
@@ -206,8 +207,7 @@ services:
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
       MINIO_BUCKET: ${MINIO_BUCKET:-tip-documents}
-      CLERK_JWKS_URL: ${CLERK_JWKS_URL:-}
-      CLERK_ISSUER: ${CLERK_ISSUER:-}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:?SESSION_JWT_SECRET requis (voir .env.example)}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       NVIDIA_API_BASE_URL: ${NVIDIA_API_BASE_URL:-https://integrate.api.nvidia.com/v1}
       NVIDIA_CLASSIFIER_MODEL: ${NVIDIA_CLASSIFIER_MODEL:-meta/llama-3.3-70b-instruct}
@@ -270,8 +270,7 @@ services:
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
       MINIO_BUCKET: ${MINIO_BUCKET:-tip-documents}
-      CLERK_JWKS_URL: ${CLERK_JWKS_URL:-}
-      CLERK_ISSUER: ${CLERK_ISSUER:-}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:?SESSION_JWT_SECRET requis (voir .env.example)}
       ONLYOFFICE_PUBLIC_URL: ${ONLYOFFICE_PUBLIC_URL:-http://localhost:9980}
       CATALOG_INTERNAL_URL: http://catalog:8003
       ONLYOFFICE_FILE_SECRET: ${ONLYOFFICE_FILE_SECRET:-change-me-onlyoffice-file-secret}
@@ -334,8 +333,7 @@ services:
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
       MINIO_BUCKET: ${MINIO_BUCKET:-tip-documents}
-      CLERK_JWKS_URL: ${CLERK_JWKS_URL:-}
-      CLERK_ISSUER: ${CLERK_ISSUER:-}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:?SESSION_JWT_SECRET requis (voir .env.example)}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       NVIDIA_API_BASE_URL: ${NVIDIA_API_BASE_URL:-https://integrate.api.nvidia.com/v1}
       NVIDIA_CLASSIFIER_MODEL: ${NVIDIA_CLASSIFIER_MODEL:-meta/llama-3.3-70b-instruct}
@@ -421,8 +419,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tip}:${POSTGRES_PASSWORD:-tip}@postgres:5432/${POSTGRES_DB:-tip}
       DB_SCHEMA: analytics
       SERVICE_NAME: analytics
-      CLERK_JWKS_URL: ${CLERK_JWKS_URL:-}
-      CLERK_ISSUER: ${CLERK_ISSUER:-}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:?SESSION_JWT_SECRET requis (voir .env.example)}
       REDIS_URL: redis://redis:6379/0
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       PYTHONPATH: /packages/tip-common
@@ -474,9 +471,7 @@ services:
       # direct = proxy Vite → microservices (sans nginx). Redémarrer frontend après changement.
       VITE_API_PROXY_TARGET: direct
       VITE_DOCKER_DEV: "true"
-      VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:-}
-      VITE_CLERK_PROXY_URL: /__clerk
-      VITE_CLERK_FRONTEND_API_URL: ${CLERK_ISSUER:-https://champion-toucan-51.clerk.accounts.dev}
+      VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       VITE_API_BASE_URL: /api
       VITE_GUIDES_URL: ${VITE_GUIDES_URL:-http://192.168.1.45:3100}
       VITE_GUIDES_API_URL: ${VITE_GUIDES_API_URL:-http://192.168.1.45:3080}

@@ -39,7 +39,7 @@ AO Alliance, en partenariat avec TRAUMATEC / HOSPITEC Cameroun, coordonne ces é
 
 Le présent document est le **cahier des charges révisé** du projet **Traumatec Impact Platform (TIP)**. Il décrit le cadre métier du produit **tel qu'il est implémenté et déployé**, en distinguant clairement le périmètre livré de ce qui reste hors application ou en évolution.
 
-> **Note de version :** La première rédaction (mai–juin 2026) retenait un monolithe FastAPI, l'authentification Firebase et un circuit de contrôle/validation **entièrement manuel hors application**. L'implémentation actuelle diffère sur ces points majeurs : architecture **microservices modulaires**, authentification **Clerk**, workflow de contrôle et validation **intégré dans TIP**, pont SSO vers **GuideHub**, et édition documentaire via **ONLYOFFICE**.
+> **Note de version :** La première rédaction (mai–juin 2026) retenait un monolithe FastAPI, l'authentification Firebase et un circuit de contrôle/validation **entièrement manuel hors application**. L'implémentation actuelle diffère sur ces points majeurs : architecture **microservices modulaires**, authentification par **compte Google** (jeton de session TIP), workflow de contrôle et validation **intégré dans TIP**, pont SSO vers **GuideHub**, et édition documentaire via **ONLYOFFICE**. **Note (décembre 2026) :** l'authentification Clerk, retenue dans l'intervalle, a été remplacée par la connexion Google (voir ADR-011).
 
 Ce document s'organise en dix parties. Les sections II et III présentent le projet et son contexte. La section IV formalise le problème et les besoins. La section V en déduit les objectifs. La section VI détaille la spécification fonctionnelle par module. La section VII décrit la solution technique, les choix technologiques et la planification. Les sections VIII à IX couvrent l'équipe et les ressources. La section X conclut.
 
@@ -96,9 +96,11 @@ TIP n'est pas un outil isolé. Elle complète l'écosystème Traumatec.
 
 ### 2.4 Périmètre inclus et exclus
 
+> **Note :** les évolutions de la version 3 (inscriptions autonomes, espace participant, paiements, QR code, etc.) sont décrites dans [`docs/EVOLUTIONS_V3.md`](EVOLUTIONS_V3.md) et ne sont pas reprises dans cette section. Seule l'authentification (Google, invitations par e-mail TIP) a été mise à jour ici.
+
 #### Inclus (état juillet 2026)
 
-- Authentification **Clerk** (application fermée, invitations admin)
+- Connexion avec un **compte Google** (application fermée : accès réservé aux utilisateurs créés par un administrateur, invitations envoyées par e-mail par TIP)
 - Quatre rôles applicatifs cumulables : administrateur, support administratif, contrôle procédure, validateur
 - Import annuel Excel, modèles téléchargeables événements et participants
 - Tableau de bord différencié par rôle
@@ -151,7 +153,7 @@ La prise en charge des traumatismes d'urgence demeure un défi majeur, notamment
 
 ### 3.3 Contexte technologique
 
-Les organisations médicales adoptent progressivement des solutions web maîtrisées plutôt que des dossiers dispersés. La génération de documents Office à partir de modèles est une problématique mature : bibliothèques open source (`docxtpl`, `openpyxl`), files d'attente asynchrones (Redis, RQ), authentification déléguée (**Clerk**), base relationnelle PostgreSQL, stockage objet MinIO et hébergement VPS/EC2 pour la souveraineté des données.
+Les organisations médicales adoptent progressivement des solutions web maîtrisées plutôt que des dossiers dispersés. La génération de documents Office à partir de modèles est une problématique mature : bibliothèques open source (`docxtpl`, `openpyxl`), files d'attente asynchrones (Redis, RQ), authentification déléguée (**Google Identity Services**, OpenID Connect), base relationnelle PostgreSQL, stockage objet MinIO et hébergement VPS/EC2 pour la souveraineté des données.
 
 Le développement s'effectue sous Linux avec Docker Compose pour la reproductibilité. L'édition collaborative des modèles s'appuie sur **ONLYOFFICE Document Server**. L'intelligence artificielle (API Mistral, option NVIDIA NIM) assiste l'import de templates et l'assistant de commandes.
 
@@ -180,7 +182,7 @@ Les besoins fonctionnels (BF) sont numérotés selon l'ordre d'utilisation. La p
 
 | ID | Besoin fonctionnel | Priorité | État |
 |----|-------------------|----------|------|
-| BF-01 | Connexion sécurisée (Clerk, invitations admin) | Critique | ✅ Livré |
+| BF-01 | Connexion sécurisée (compte Google, invitations admin par e-mail TIP) | Critique | ✅ Livré |
 | BF-02 | Import annuel du fichier Projects.xlsx / modèle TIP | Critique | ✅ Livré |
 | BF-03 | Tableau de bord : indicateurs, liste événements, filtres par rôle | Critique | ✅ Livré |
 | BF-04 | Consultation et édition de la fiche événement | Critique | ✅ Livré |
@@ -228,7 +230,7 @@ Les besoins fonctionnels (BF) sont numérotés selon l'ordre d'utilisation. La p
 | BNF-01 | Ergonomie | Interface intuitive pour non-techniciens (TailAdmin, i18n FR/EN) | Validation équipe métier | ✅ |
 | BNF-02 | Performance | Génération paquet standard (≤ 50 certificats) | < 15 s côté worker (objectif) | ✅ Cible |
 | BNF-03 | Performance | Chargement tableau de bord | < 2 s (≤ 500 événements) | ✅ Cible |
-| BNF-04 | Sécurité | HTTPS, Clerk JWT, contrôle d'accès par rôles | Audit configuration EC2 | ✅ |
+| BNF-04 | Sécurité | HTTPS, Google + jeton de session TIP (JWT), contrôle d'accès par rôles | Audit configuration EC2 | ✅ |
 | BNF-05 | Robustesse | Pipeline DocGen asynchrone (Redis/RQ) | Pas de blocage UI | ✅ |
 | BNF-06 | Traçabilité | Historique générations, workflow, audit | Rétention configurable | ✅ |
 | BNF-07 | Évolutivité | Microservices modulaires (identity, events, catalog, docgen) | Découplage par domaine | ✅ |
@@ -361,7 +363,7 @@ Réservé au rôle `administrateur` (accès total, y compris routes `/admin/*`).
 
 #### 6.2.4 Gestion des profils et utilisateurs
 
-- **Utilisateurs** (`/admin/utilisateurs`) : invitation Clerk, multi-rôles, activation.
+- **Utilisateurs** (`/admin/utilisateurs`) : invitation par e-mail TIP (lien à usage unique), multi-rôles, activation.
 - **Référentiels** (`/admin/referentiels`) : responsables nationaux, enseignants, synchronisation depuis imports certificats.
 - **Profils d'événement** : API catalogue (templates + jeu certificats) — usage UI limité.
 
@@ -477,7 +479,7 @@ La solution est une **application web microservices modulaires** orchestrée par
 
 ```
 Navigateur (HTTPS)
-    → Nginx (API Gateway + frontend statique + proxy Clerk + GuideHub)
+    → Nginx (API Gateway + frontend statique + GuideHub)
         → identity   (:8001)  — auth, users, audit, notifications, GuideHub bridge
         → events     (:8002)  — événements, imports, participants, teachers
         → catalog    (:8003)  — templates, bundles, types, certificats, profils
@@ -489,7 +491,7 @@ Navigateur (HTTPS)
     → ONLYOFFICE (édition collaborative)
 ```
 
-L'utilisateur accède à l'application par navigateur. Le client React communique en REST/JSON. Chaque service valide les jetons **Clerk** (JWKS). DocGen enfile les jobs dans Redis ; le worker `docgen-worker` produit les documents et enregistre le ZIP sur MinIO.
+L'utilisateur accède à l'application par navigateur. Le client React communique en REST/JSON. L'utilisateur se connecte avec Google ; le service identity vérifie l'`id_token` Google puis émet un **jeton de session TIP** (JWT HS256, émetteur `tip-identity`) que chaque service valide avec un secret partagé (`SessionTokenVerifier`). DocGen enfile les jobs dans Redis ; le worker `docgen-worker` produit les documents et enregistre le ZIP sur MinIO.
 
 **Déploiement production :** instance EC2 Ubuntu (`tip-platform.hopto.org`), certificat Let's Encrypt, compose `docker-compose.yml` + `docker-compose.prod.yml`, script `scripts/deploy-ec2.sh`.
 
@@ -507,7 +509,7 @@ L'utilisateur accède à l'application par navigateur. Le client React communiqu
 | File de tâches | Redis 7 + RQ 2.x | Génération asynchrone légère |
 | Stockage fichiers | MinIO (S3 API) | Objets versionnés, compatible cloud |
 | Édition documents | ONLYOFFICE Document Server 8.0.1 | Édition Word/Excel in-browser |
-| Sécurité | Clerk (JWT/JWKS) + invitations | Auth déléguée, app fermée |
+| Sécurité | Google Identity Services + jeton de session TIP (JWT HS256) + invitations | Auth déléguée à Google, app fermée |
 | Pont GuideHub | JWT bridge + ticket Redis | SSO sans mot de passe en double |
 | Moteur DocGen | docxtpl, openpyxl, python-docx | Injection Office en mémoire |
 | PDF | WeasyPrint, PyPDF2 (dépendances) | Présentes ; usage limité en production |
@@ -516,7 +518,7 @@ L'utilisateur accède à l'application par navigateur. Le client React communiqu
 | Passerelle | Nginx 1.27 Alpine | Reverse proxy, TLS, routage `/api/v1/*` |
 | Déploiement | Docker Compose, EC2 | Reproductibilité, maîtrise des coûts |
 
-> **Écart avec la rédaction initiale :** Firebase Auth, monolithe unique et exclusion du workflow in-app ont été **abandonnés** au profit de Clerk, microservices et workflow intégré (voir ADR-010, ADR-008, `docs/REFACTOR_RBAC_WORKFLOW.md`).
+> **Écart avec la rédaction initiale :** Firebase Auth, monolithe unique et exclusion du workflow in-app ont été **abandonnés** au profit de l'authentification Google (Clerk, retenu dans un premier temps, a lui-même été retiré en décembre 2026), de microservices et d'un workflow intégré (voir ADR-011, ADR-010, ADR-008, `docs/REFACTOR_RBAC_WORKFLOW.md`).
 
 ### 7.3 Démarche d'intervention et planification
 
@@ -559,11 +561,11 @@ L'utilisateur accède à l'application par navigateur. Le client React communiqu
 ### Aimé Nganomo — Ingénieur Frontend & Intégration UI
 
 - **Spécificités :** React, TypeScript, Tailwind, composants TailAdmin, i18n FR/EN.
-- **Rôle :** Interface unifiée, tableaux de bord par rôle, pages workflow, certificats, formulaires événement, intégration Clerk côté client.
+- **Rôle :** Interface unifiée, tableaux de bord par rôle, pages workflow, certificats, formulaires événement, connexion Google côté client.
 
 ### Kevin Seme — Ingénieur Backend & Architecte Système
 
-- **Spécificités :** FastAPI, PostgreSQL, Docker Compose, Redis/RQ, intégrations Clerk / MinIO / ONLYOFFICE / Mistral.
+- **Spécificités :** FastAPI, PostgreSQL, Docker Compose, Redis/RQ, intégrations Google / MinIO / ONLYOFFICE / Mistral.
 - **Rôle :** Découpage microservices, API Gateway, pipeline DocGen, workflow, déploiement EC2, sécurité et observabilité.
 
 ---
@@ -580,7 +582,7 @@ L'utilisateur accède à l'application par navigateur. Le client React communiqu
 
 **Infrastructure réseau**
 
-- Connexion stable pour images Docker, dépendances npm/pip, API Clerk et Mistral.
+- Connexion stable pour images Docker, dépendances npm/pip, API Google (authentification), SMTP et Mistral.
 
 **Serveur production (EC2)**
 
@@ -606,7 +608,7 @@ L'utilisateur accède à l'application par navigateur. Le client React communiqu
 | MinIO | Stockage documents S3 |
 | RQ | Workers génération documentaire |
 | React 19 + Vite 6 | Frontend SPA |
-| Clerk | Authentification et invitations |
+| Google Identity Services | Authentification (OpenID Connect) ; invitations envoyées par e-mail SMTP par TIP |
 | ONLYOFFICE 8.0.1 | Édition Word/Excel |
 | docxtpl / openpyxl | Injection templates |
 | Mistral API | Assistant et scan import |
@@ -623,7 +625,7 @@ Ce cahier des charges révisé pose les fondations **alignées sur l'implémenta
 Par rapport à la rédaction initiale, les évolutions majeures sont :
 
 1. **Architecture microservices** (identity, events, catalog, docgen, analytics) au lieu d'un monolithe exclusif.
-2. **Authentification Clerk** et application fermée, à la place de Firebase.
+2. **Authentification Google** (jeton de session TIP) et application fermée, à la place de Firebase.
 3. **Quatre rôles applicatifs** et workflow in-app, au lieu d'un simple couple préparateur/administrateur avec validation hors outil.
 4. **Pont GuideHub** opérationnel (handoff JWT sécurisé).
 5. **Administration dédiée** des catégories et types de paquet, ONLYOFFICE, modèles Excel d'import.
@@ -658,7 +660,8 @@ Les livrables d'analyse et de conception sont disponibles : **[Cahier d'analyse 
 | Configuration | `docs/CONFIGURATION.md` |
 | RBAC & workflow | `docs/REFACTOR_RBAC_WORKFLOW.md` |
 | Parcours d'import | `docs/import-templates-flow.md` |
-| ADR Clerk | `docs/decisions/010-clerk-auth-closed-app.md` |
+| ADR Google + jeton de session | `docs/decisions/011-google-auth-session-jwt.md` |
+| ADR Clerk (remplacée par ADR-011) | `docs/decisions/010-clerk-auth-closed-app.md` |
 | ADR Microservices | `docs/decisions/008-microservices-modular-architecture.md` |
 | ADR Certificats 2 passes | `docs/decisions/007-certificate-two-step-pipeline.md` |
 | Déploiement EC2 | `scripts/deploy-ec2.sh` |

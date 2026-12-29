@@ -8,10 +8,10 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from app.api.admin import users as admin_users
 from app.api.users import profile as users_profile
 from app.api.v1 import audit as audit_v1
+from app.api.v1 import auth as auth_v1
 from app.api.v1 import guides as guides_v1
 from app.api.v1 import notifications as notifications_v1
 from app.api.v1 import users as users_v1
-from app.api.webhooks import clerk as clerk_webhooks
 from app.core.config import get_settings
 from app.services.audit_scheduler import audit_export_loop
 from app.services.bootstrap import bootstrap_default_admin
@@ -60,7 +60,7 @@ app.include_router(notifications_v1.router, prefix="/api/v1/notifications", tags
 app.include_router(users_v1.router, prefix="/api/v1/users", tags=["users-v1"])
 app.include_router(audit_v1.router, prefix="/api/v1/audit", tags=["audit"])
 app.include_router(guides_v1.router, prefix="/api/v1/guides", tags=["guides"])
-app.include_router(clerk_webhooks.router, prefix="/api/webhooks", tags=["webhooks"])
+app.include_router(auth_v1.router, prefix="/api/auth", tags=["auth"])
 
 
 @app.get("/health", tags=["health"])

@@ -76,9 +76,6 @@ export default function UtilisateurDetailCard({
             />
           </div>
         </DetailRow>
-        <DetailRow label={t("users.clerkId")}>
-          <span className="font-mono text-theme-xs">{user.clerk_id ?? "—"}</span>
-        </DetailRow>
         <DetailRow label={t("users.createdAt")}>
           {new Date(user.created_at).toLocaleString(localeTag)}
         </DetailRow>

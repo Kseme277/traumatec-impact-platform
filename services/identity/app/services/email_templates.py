@@ -124,64 +124,6 @@ def _layout(
 </html>"""
 
 
-def render_password_reset_email(*, settings: Settings, code: str) -> str:
-    safe_code = escape(code)
-    reset_url = escape(f"{settings.app_public_url.rstrip('/')}/reset-password")
-
-    main_html = f"""\
-<p style="margin:0 0 12px;color:{C.gray_900};">Vous avez demandé à réinitialiser votre mot de passe sur {escape(settings.app_name)}.</p>
-<p style="margin:0;color:{C.gray_600};">Saisissez le code ci-dessous sur la page « Mot de passe oublié ». Il expire rapidement.</p>"""
-
-    cta_html = f"""\
-<tr>
-  <td style="padding:35px 30px 11px 30px;font-size:0;background-color:{C.white};border-bottom:1px solid {C.gray_200};">
-    <!--[if mso]>
-    <table role="presentation" width="100%">
-    <tr>
-    <td style="width:145px;" align="left" valign="top">
-    <![endif]-->
-    <div class="col-sml" style="display:inline-block;width:100%;max-width:145px;vertical-align:top;text-align:center;font-family:Arial,sans-serif;font-size:14px;color:{C.gray_900};">
-      <div style="width:96px;height:96px;margin:0 auto 20px;border-radius:16px;background-color:{C.brand_50};line-height:96px;font-size:22px;font-weight:bold;color:{C.brand_500};">PIN</div>
-    </div>
-    <!--[if mso]>
-    </td>
-    <td style="width:395px;padding-bottom:20px;" valign="top">
-    <![endif]-->
-    <div class="col-lge" style="display:inline-block;width:100%;max-width:395px;vertical-align:top;padding-bottom:20px;font-family:Arial,sans-serif;font-size:16px;line-height:22px;color:{C.gray_900};">
-      <p style="margin-top:0;margin-bottom:12px;color:{C.gray_600};">Votre code de vérification :</p>
-      <p style="margin:0 0 18px;font-size:32px;line-height:38px;font-weight:bold;letter-spacing:0.18em;color:{C.brand_500};">{safe_code}</p>
-      <p style="margin:0;">
-        <a href="{reset_url}" style="background:{C.brand_500};text-decoration:none;padding:12px 28px;color:{C.white};border-radius:8px;display:inline-block;mso-padding-alt:0;text-underline-color:{C.brand_500};font-weight:bold;">
-          <!--[if mso]><i style="letter-spacing:28px;mso-font-width:-100%;mso-text-raise:20pt">&nbsp;</i><![endif]-->
-          <span style="mso-text-raise:10pt;font-weight:bold;">Réinitialiser mon mot de passe</span>
-          <!--[if mso]><i style="letter-spacing:28px;mso-font-width:-100%">&nbsp;</i><![endif]-->
-        </a>
-      </p>
-    </div>
-    <!--[if mso]>
-    </td>
-    </tr>
-    </table>
-    <![endif]-->
-  </td>
-</tr>"""
-
-    secondary_html = f"""\
-<tr>
-  <td style="padding:24px 30px 30px 30px;background-color:{C.white};">
-    <p style="margin:0;font-size:14px;line-height:20px;color:{C.gray_500};">Si vous n&apos;avez pas demandé cette réinitialisation, ignorez cet email. Votre mot de passe actuel reste inchangé.</p>
-  </td>
-</tr>"""
-
-    return _layout(
-        settings=settings,
-        title="Réinitialisation du mot de passe",
-        main_html=main_html,
-        cta_html=cta_html,
-        secondary_html=secondary_html,
-    )
-
-
 def render_invitation_email(
     *,
     settings: Settings,
@@ -201,7 +143,7 @@ def render_invitation_email(
   en tant que <strong>{full_name}</strong>.
 </p>
 <p style="margin:0;color:{C.gray_600};">
-  Cliquez sur le bouton ci-dessous pour activer votre compte et définir votre mot de passe.
+  Cliquez sur le bouton ci-dessous pour activer votre compte avec votre compte Google (l'adresse e-mail doit être celle qui a reçu cette invitation).
 </p>"""
 
     cta_html = f"""\
@@ -224,8 +166,7 @@ def render_invitation_email(
 <tr>
   <td style="padding:24px 30px 30px 30px;background-color:{C.white};">
     <p style="margin:0 0 10px;font-size:14px;line-height:20px;color:{C.gray_500};">
-      Si l&apos;email n&apos;apparaît pas dans votre boîte de réception, consultez l&apos;onglet
-      <strong>Promotions</strong> ou <strong>Courrier indésirable</strong> (Gmail classe souvent les invitations).
+      Ce lien est personnel, à usage unique et expire automatiquement.
     </p>
     <p style="margin:0;font-size:14px;line-height:20px;color:{C.gray_500};">
       Si vous n&apos;attendiez pas cette invitation, ignorez cet email.

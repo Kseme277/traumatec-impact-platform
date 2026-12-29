@@ -14,7 +14,6 @@ export const ALL_ROLES: RoleUtilisateur[] = [
 
 export interface Utilisateur {
   id: number;
-  clerk_id: string | null;
   username?: string | null;
   email: string;
   nom: string;

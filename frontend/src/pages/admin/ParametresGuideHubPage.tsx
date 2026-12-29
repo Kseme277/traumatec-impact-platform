@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "../../context/AuthContext";
 import { Plug, RefreshCw } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import AdminBreadcrumb from "../../components/common/AdminBreadcrumb";
@@ -15,7 +15,7 @@ import {
   testGuidesBridgeConfig,
   updateGuidesBridgeConfig,
 } from "../../api/guidesBridge";
-import { getApiToken } from "../../lib/clerkToken";
+import { getApiToken } from "../../lib/apiToken";
 import { showError, showSuccess } from "../../lib/swal";
 import { useTipSWR } from "../../lib/swr";
 import { useTranslation } from "../../i18n/useTranslation";

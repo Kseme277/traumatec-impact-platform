@@ -11,21 +11,13 @@ L'admin initial est **créé automatiquement** au démarrage du service `identit
 BOOTSTRAP_ADMIN_EMAIL=admin@traumatec.org
 BOOTSTRAP_ADMIN_NOM=Nkoa
 BOOTSTRAP_ADMIN_PRENOM=Dominique
-
-# Laisser vide pour création + invitation Clerk automatique :
-BOOTSTRAP_ADMIN_CLERK_ID=
-
-# OU coller l'ID si l'user existe déjà dans Clerk :
-# BOOTSTRAP_ADMIN_CLERK_ID=user_2xxxxxxxxxxxxx
 ```
 
 ## Comportement
 
-| `BOOTSTRAP_ADMIN_CLERK_ID` | `CLERK_SECRET_KEY` | Résultat |
-|----------------------------|-------------------|----------|
-| vide | défini | Création Clerk + invitation (email Clerk) + insert PostgreSQL |
-| `user_xxx` | défini | Insert PostgreSQL + sync `public_metadata.role` |
-| vide | absent | Échec — configurer Clerk ou fournir `CLERK_ID` |
+L'administrateur est créé sans mot de passe. Il se connecte avec le compte Google dont l'adresse
+est exactement `BOOTSTRAP_ADMIN_EMAIL`. Au démarrage, le lien d'activation est écrit dans les logs
+du service `identity` (et envoyé par e-mail si `SMTP_ENABLED=true`).
 
 ## Vérification
 
@@ -33,6 +25,6 @@ BOOTSTRAP_ADMIN_CLERK_ID=
 docker compose logs identity | grep -i bootstrap
 ```
 
-Puis connexion sur http://localhost:8080/connexion
+Puis connexion avec Google sur http://localhost:8080/
 
 Guide complet : [docs/CONFIGURATION.md](../CONFIGURATION.md)

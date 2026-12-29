@@ -2,9 +2,6 @@ import { defineConfig, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 import svgr from "vite-plugin-svgr";
 
-const clerkFrontendApi =
-  process.env.VITE_CLERK_FRONTEND_API_URL ?? "https://humane-deer-24.clerk.accounts.dev";
-
 const isDockerDev = process.env.VITE_DOCKER_DEV === "true";
 
 /** Hôte machine (npm run dev hors Docker) ou noms de service Compose. */
@@ -99,12 +96,6 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/onlyoffice/, ""),
       },
-      "/__clerk": {
-        target: clerkFrontendApi,
-        changeOrigin: true,
-        secure: true,
-        rewrite: (path) => path.replace(/^\/__clerk/, ""),
-      },
       ...apiProxies,
     },
   },
@@ -123,7 +114,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // Seule la base des villes (import dynamique uniquement) est isolée :
-        // regrouper react/clerk à la main crée des dépendances circulaires (écran blanc).
+        // regrouper react à la main crée des dépendances circulaires (écran blanc).
         manualChunks(id) {
           if (id.includes("country-state-city") && id.includes("city.json")) return "vendor-cities";
           return undefined;

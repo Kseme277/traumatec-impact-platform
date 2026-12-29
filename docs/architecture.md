@@ -37,14 +37,14 @@ flowchart TB
         OO[ONLYOFFICE]
     end
 
-    CLERK[Clerk Auth]
+    GOOGLE[Google Identity]
 
     FE --> NGINX
     NGINX -->|/api/v1/*| ID & EV & CA & DG & AN
     NGINX -->|/*| FE
     NGINX --> OO
-    FE --> CLERK
-    ID --> CLERK
+    FE -->|id_token| GOOGLE
+    ID -->|vérifie id_token| GOOGLE
     ID & EV & CA & DG --> PG
     EV -.->|HTTP interne| CA
     DG -.->|HTTP interne| EV
@@ -59,16 +59,17 @@ flowchart TB
 
 ## Écosystème Traumatec
 
-**Guides procédures (GuideHub)** = application **Next.js séparée** (`guidehub.hopto.org`). Intégration avec TIP via **pont JWT / handoff Clerk** — pas via un microservice Python embarqué.
+**Guides procédures (GuideHub)** = application **Next.js séparée** (`guidehub.hopto.org`). Intégration avec TIP via **pont ticket Redis / handoff** — pas via un microservice Python embarqué.
 
 ```mermaid
 flowchart LR
-    TIP[TIP React + FastAPI] --> CLERK[Clerk]
-    GUIDES[GuideHub Next.js] --> CLERK
-    TIP -.->|handoff ticket| GUIDES
+    TIP[TIP React + FastAPI] --> GOOGLE[Google Identity]
+    TIP -.->|handoff ticket| GUIDES[GuideHub Next.js]
 ```
 
-Détails : [ecosystem.md](ecosystem.md) · [ADR-009](decisions/009-external-apps-nextjs-guides.md) · [ADR-010](decisions/010-clerk-auth-closed-app.md)
+> **Point d'attention :** GuideHub utilise encore sa propre authentification ; il doit migrer vers Google ou accepter le jeton de session TIP (voir [EVOLUTIONS_V3.md §2.5](EVOLUTIONS_V3.md)). Non réalisé à ce jour.
+
+Détails : [ecosystem.md](ecosystem.md) · [ADR-009](decisions/009-external-apps-nextjs-guides.md) · [ADR-011](decisions/011-google-auth-session-jwt.md)
 
 ## Isolation des données (schémas PostgreSQL)
 
@@ -99,7 +100,7 @@ Le frontend n'appelle **jamais** les ports 8001–8005 en production : tout pass
 packages/tip-common/tip_common/
 ├── app_factory.py    # create_service_app()
 ├── config.py         # BaseServiceSettings + URLs inter-services
-├── security.py       # Clerk JWT (JWKS), rôles
+├── security.py       # Jeton de session TIP (SessionTokenVerifier), rôles
 ├── contracts.py      # Contrats Pydantic inter-modules
 └── database.py       # SQLAlchemy helpers
 ```
@@ -135,7 +136,7 @@ Voir [REFACTOR_RBAC_WORKFLOW.md](REFACTOR_RBAC_WORKFLOW.md) et [CAHIER_DE_CONCEP
 ## Décisions documentées
 
 - [ADR-008 — Microservices modulaires](decisions/008-microservices-modular-architecture.md)
-- [ADR-010 — Clerk auth](decisions/010-clerk-auth-closed-app.md)
+- [ADR-011 — Connexion Google et jeton de session TIP](decisions/011-google-auth-session-jwt.md) (remplace [ADR-010](decisions/010-clerk-auth-closed-app.md), historique)
 - [ADR-007 — Certificats 2 passes](decisions/007-certificate-two-step-pipeline.md)
 - [Écosystème Traumatec](ecosystem.md)
 
