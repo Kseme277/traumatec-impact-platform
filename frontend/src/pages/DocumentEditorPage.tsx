@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import PageMeta from "../components/common/PageMeta";
 import SpinnerLoader from "../components/common/SpinnerLoader";
+import FileReviewSidePanel from "../features/workflow/FileReviewSidePanel";
 import OnlyOfficeEditor, { type OnlyOfficeEditorHandle } from "../features/documents/OnlyOfficeEditor";
 import { fetchCertificateMembers, fetchEditorConfig, forceSavePackageFile, isEditLockedError, type EditorKind, type EditorTarget, type OnlyOfficeConfig } from "../api/onlyoffice";
 import { ApiError } from "../api/client";
@@ -26,6 +27,7 @@ export default function DocumentEditorPage() {
   const memberParam = search.get("member");
   const back = search.get("back") || "/documents/generation";
   const wantsView = search.get("mode") === "view";
+  const inReview = search.get("review") === "1";
 
   const [config, setConfig] = useState<OnlyOfficeConfig | null>(null);
   const [mode, setMode] = useState<"view" | "edit">(wantsView ? "view" : "edit");
@@ -222,13 +224,18 @@ export default function DocumentEditorPage() {
         {!config && !error ? (
           <SpinnerLoader message={t("docEditor.loading")} className="py-5" />
         ) : config ? (
-          <OnlyOfficeEditor
-            ref={editor}
-            config={config}
-            height={fullscreen ? "calc(100vh - 64px)" : "calc(100vh - 230px)"}
-            onDirtyChange={setDirty}
-            onError={setError}
-          />
+          <div className={inReview && kind === "package" ? "tip-doc-split" : ""}>
+            <div className="tip-doc-main">
+              <OnlyOfficeEditor
+                ref={editor}
+                config={config}
+                height={fullscreen ? "calc(100vh - 64px)" : "calc(100vh - 230px)"}
+                onDirtyChange={setDirty}
+                onError={setError}
+              />
+            </div>
+            {inReview && kind === "package" && file ? <FileReviewSidePanel jobId={target.id} fileKey={file} onDone={() => navigate(back)} /> : null}
+          </div>
         ) : null}
       </div>
     </>

@@ -162,6 +162,7 @@ export default function WorkflowFileReviewList({
                     href={editorHref("package", jobId, {
                       file: file.id,
                       view: true,
+                      review: canReview,
                       back: `${window.location.pathname}${window.location.search}`,
                     })}
                   >

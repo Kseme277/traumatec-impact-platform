@@ -641,3 +641,9 @@ body.tip-doc-fs-open .swal2-container { z-index: 3000 !important; }
 .tip-att-m-recent { list-style: none; margin: 0; padding: 0; }
 .tip-att-m-recent li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.1); font-size: .9rem; }
 .tip-att-m-recent li small { margin-left: auto; opacity: .7; }
+
+/* Revue d'un fichier : document à gauche, remarque + décision à droite */
+.tip-doc-split { display: flex; gap: 12px; align-items: flex-start; }
+.tip-doc-split .tip-doc-main { flex: 1; min-width: 0; }
+.tip-review-side { flex: 0 0 320px; position: sticky; top: 8px; padding: 14px; border: 1px solid var(--tip-border); border-radius: 6px; background: var(--tip-surface); }
+@media (max-width: 991px) { .tip-doc-split { flex-direction: column; } .tip-review-side { flex-basis: auto; width: 100%; position: static; } }
