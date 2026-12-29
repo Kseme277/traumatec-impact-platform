@@ -63,6 +63,10 @@ export function fetchPublicBadge(code: string) {
   return apiFetch<PublicBadge>(`/v1/public/badges/${encodeURIComponent(code)}`, null);
 }
 
+export function publicBadgePdfUrl(code: string) {
+  return `${API_BASE}/v1/public/badges/${encodeURIComponent(code)}/badge.pdf`;
+}
+
 export function publicBadgePngUrl(code: string) {
   return `${API_BASE}/v1/public/badges/${encodeURIComponent(code)}/badge.png`;
 }

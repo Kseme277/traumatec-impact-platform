@@ -25,3 +25,9 @@ class CertificateTitleSuggestionResponse(BaseModel):
     source_event_title: str | None = None
     title_suggested: str
     title_formatted: str | None = None
+
+
+class CertificateEditorConfigResponse(BaseModel):
+    document_server_url: str
+    config: dict
+    file_revision: int | None = None

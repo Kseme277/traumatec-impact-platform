@@ -84,7 +84,7 @@ Le compte administrateur par défaut est créé au premier démarrage d'`identit
 - Participants : inscription publique `/inscription/:eventId`, badges QR, présence par jour, import CSV/Excel, anti-doublons e-mail/téléphone, export, parcours `/participants/:id`, statistiques par année/pays (carte par villes), menu Participants > Statistiques (`/participants/statistiques`, tableau de bord type Power BI avec filtres croisés et export CSV/Excel), assistant en langage naturel (export PDF/CSV).
 - Certificats : QR code + code unique, vérification publique `/verify/:code` et saisie manuelle `/verify`.
 - Événements : vue calendrier/tableau, progression, Kanban de tâches (responsable choisi parmi les utilisateurs, priorités colorées, filtres), affiche d'inscription imprimable, programme et présentations ordonnées par jour (intervenants), programme `.docx` joint au paquet.
-- Retirés : Clerk, OnlyOffice (alternative d'édition en ligne à choisir, Collabora en piste principale), GuideHub, monitoring Prometheus/Grafana, pages Référentiels et Stockage.
+- Retirés : Clerk, GuideHub, monitoring Prometheus/Grafana, pages Référentiels et Stockage.
 
 ## Templates documentaires
 

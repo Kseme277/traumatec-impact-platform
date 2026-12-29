@@ -599,3 +599,45 @@ body.dark-mode [class*='tip-bg-'] { box-shadow: 0 0 0 1px rgba(255,255,255,.06);
 .tip-review-textarea { resize: vertical; min-height: 64px; }
 .tip-review-remark { white-space: pre-wrap; padding: 8px 10px; border-radius: 4px; background: var(--tip-surface-2); font-size: .9rem; }
 @media (max-width: 575px) { .tip-review-head { flex-wrap: wrap; } }
+
+/* Aperçu des badges = image réelle du badge (même modèle que Word/PDF). Impression : taille carte CR80 54 x 85 mm. */
+.tip-bimg-sheet { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.tip-bimg { position: relative; width: 200px; margin: 0; }
+.tip-bimg img { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--tip-border); background: #fff; aspect-ratio: 54 / 85; object-fit: cover; }
+.tip-bimg-check { position: absolute; top: 8px; right: 8px; width: 18px; height: 18px; z-index: 2; }
+.tip-bimg figcaption { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; font-size: .85rem; font-weight: 600; }
+@media print {
+  .tip-bimg-sheet { gap: 4mm; justify-content: center; }
+  .tip-bimg { width: 54mm; page-break-inside: avoid; break-inside: avoid; }
+  .tip-bimg img { width: 54mm; height: 85mm; border: 0; border-radius: 0; }
+}
+
+/* Éditeur de documents (ONLYOFFICE) */
+.tip-doc-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+.tip-doc-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tip-doc-actions { display: flex; gap: 6px; }
+.tip-oo { position: relative; min-height: 420px; border: 1px solid var(--tip-border); border-radius: 4px; overflow: hidden; background: #fff; }
+.tip-oo-loading { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.85); color: #6c757d; }
+.tip-doc-fs { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; padding: 8px 12px; background: var(--tip-surface-2, #f4f6f9); }
+body.tip-doc-fs-open { overflow: hidden; }
+body.tip-doc-fs-open .swal2-container { z-index: 3000 !important; }
+
+/* Pointage de présence — version téléphone (plein écran, caméra d'abord) */
+.tip-att-m { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #0f1d24; color: #fff; overflow-y: auto; }
+.tip-att-m-head { display: flex; align-items: center; gap: 10px; }
+.tip-att-m-title { flex: 1; min-width: 0; font-weight: 700; font-size: .95rem; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tip-att-m-count { font-size: 1.4rem; white-space: nowrap; } .tip-att-m-count span { opacity: .7; font-size: 1rem; }
+.tip-att-m-day { display: flex; gap: 8px; }
+.tip-att-m-cam { position: relative; flex: 0 0 auto; width: 100%; aspect-ratio: 1 / 1; max-height: 46vh; background: #000; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.tip-att-m-cam video { width: 100%; height: 100%; object-fit: cover; }
+.tip-att-m-frame { position: absolute; inset: 18%; border: 3px solid rgba(149,193,37,.95); border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 999px rgba(0,0,0,.28); }
+.tip-att-m-wait { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: .85rem; opacity: .85; }
+.tip-att-m-fb { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 12px; font-size: 1rem; }
+.tip-att-m-fb > i { font-size: 2.4rem; }
+.tip-att-m-fb-title { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; opacity: .9; }
+.tip-att-m-fb-text { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
+.tip-att-m-fb-success { background: #1e8a3c; } .tip-att-m-fb-warning { background: #e0a100; color: #1f2d3d; } .tip-att-m-fb-danger { background: #c0392b; } .tip-att-m-fb-idle { background: rgba(255,255,255,.08); justify-content: center; color: rgba(255,255,255,.75); }
+.tip-att-m-manual summary { cursor: pointer; color: rgba(255,255,255,.8); }
+.tip-att-m-recent { list-style: none; margin: 0; padding: 0; }
+.tip-att-m-recent li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.1); font-size: .9rem; }
+.tip-att-m-recent li small { margin-left: auto; opacity: .7; }

@@ -14,12 +14,43 @@ from app.models.teacher import Teacher
 from tip_common.security import AuthenticatedUser
 
 
+_STOPWORDS = frozenset(
+    """le la les un une des du de d l et ou à a au aux en dans sur pour par avec sans ce cet cette ces mon ma mes ton ta
+    tes son sa ses notre nos votre vos leur leurs je tu il elle on nous vous ils elles me te se y qui que quoi dont où
+    est sont suis es être avoir ai as ont fait faire peux peut peuvent veux veut dis donne montre affiche liste lister
+    quels quelle quelles quel combien comment pourquoi quand tous toutes tout toute plus moins très pas ne non oui
+    the of and to in on for with is are what which show list give me my how many please svp stp merci yo salut
+    bonjour hello hi coucou événement événements evenement evenements event events séminaire séminaires cours""".split()
+)
+
+# Noms de pays/villes français → anglais (la base stocke les pays en anglais).
+_FR_EN = {
+    "cameroun": "cameroon", "éthiopie": "ethiopia", "ethiopie": "ethiopia", "népal": "nepal", "ouganda": "uganda",
+    "tanzanie": "tanzania", "kenya": "kenya", "malawi": "malawi", "zambie": "zambia", "mozambique": "mozambique",
+    "afrique du sud": "south africa", "nigéria": "nigeria", "nigeria": "nigeria", "sénégal": "senegal",
+    "côte d'ivoire": "ivory coast", "birmanie": "myanmar", "cambodge": "cambodia", "viêt nam": "vietnam",
+    "vietnam": "vietnam", "inde": "india", "chine": "china", "indonésie": "indonesia", "philippines": "philippines",
+    "yaoundé": "yaounde", "douala": "douala", "addis-abeba": "addis ababa",
+}
+
+
 def _tokens(message: str) -> list[str]:
-    return [part for part in message.lower().split() if len(part) >= 2][:12]
+    """Mots utiles pour la recherche : sans mots vides ni mots trop courts (évite « yo » → Thyolo)."""
+    words = [w.strip(".,;:!?()[]«»\"'") for w in message.lower().split()]
+    out: list[str] = []
+    for w in words:
+        if len(w) < 3 or w in _STOPWORDS:
+            continue
+        out.append(w)
+        if w in _FR_EN:
+            out.append(_FR_EN[w])
+    return out[:10]
 
 
 async def _search_events(db: AsyncSession, message: str, *, limit: int = 8) -> list[dict[str, Any]]:
     tokens = _tokens(message)
+    if not tokens:
+        return []
     query = select(Event).order_by(Event.start_date.desc().nullslast()).limit(limit)
     if tokens:
         clauses = []
@@ -90,6 +121,8 @@ async def _search_users(db: AsyncSession, message: str, *, limit: int = 6) -> li
 
 async def _search_teachers(db: AsyncSession, message: str, *, limit: int = 6) -> list[dict[str, Any]]:
     tokens = _tokens(message)
+    if not tokens:
+        return []
     query = select(Teacher).where(Teacher.is_active.is_(True)).order_by(Teacher.last_name).limit(limit)
     if tokens:
         clauses = []
@@ -122,6 +155,8 @@ async def _search_teachers(db: AsyncSession, message: str, *, limit: int = 6) ->
 
 async def _search_nationals(db: AsyncSession, message: str, *, limit: int = 6) -> list[dict[str, Any]]:
     tokens = _tokens(message)
+    if not tokens:
+        return []
     query = select(NationalContact).where(NationalContact.is_active.is_(True)).limit(limit)
     if tokens:
         clauses = []
@@ -144,6 +179,95 @@ async def _search_nationals(db: AsyncSession, message: str, *, limit: int = 6) -
             "phone": row.phone,
         }
         for row in rows
+    ]
+
+
+async def _my_events(db: AsyncSession, user: AuthenticatedUser, *, limit: int = 8) -> list[dict[str, Any]]:
+    """Événements dont l'utilisateur est responsable organisation, les prochains d'abord."""
+    today = date.today()
+    rows = (
+        await db.execute(
+            select(Event)
+            .where(Event.organizer_responsible_user_id == user.id)
+            .order_by((func.coalesce(Event.end_date, Event.start_date) >= today).desc(), Event.start_date.asc().nullslast())
+            .limit(limit)
+        )
+    ).scalars().all()
+    return [
+        {
+            "project_number": e.project_number,
+            "title": e.title,
+            "city": e.city,
+            "country": e.country,
+            "start_date": e.start_date.isoformat() if e.start_date else None,
+            "status": e.project_status,
+        }
+        for e in rows
+    ]
+
+
+async def _my_tasks(db: AsyncSession, user: AuthenticatedUser, *, limit: int = 10) -> list[dict[str, Any]]:
+    """Tâches Kanban non terminées qui lui sont assignées."""
+    result = await db.execute(
+        text(
+            """
+            SELECT t.title, t.status, t.priority, t.due_date::text AS due_date, e.title AS event_title, e.project_number
+            FROM events.event_tasks t
+            JOIN events.events e ON e.id = t.event_id
+            WHERE t.assignee_user_id = :uid AND t.status <> 'done'
+            ORDER BY t.due_date NULLS LAST, t.position
+            LIMIT :lim
+            """
+        ),
+        {"uid": user.id, "lim": limit},
+    )
+    return [dict(row) for row in result.mappings().all()]
+
+
+async def _my_workflow(db: AsyncSession, user: AuthenticatedUser) -> dict[str, Any]:
+    """Paquets à traiter par l'utilisateur selon son rôle (file de contrôle / validation / suivi)."""
+    out: dict[str, Any] = {}
+    queries = {
+        "controle_procedure": ("a_relire_controle", "('submitted','under_procedure_review')", "AND (j.assigned_reviewer_id IS NULL OR j.assigned_reviewer_id = :uid)"),
+        "validateur": ("en_attente_validation", "('under_final_validation')", "AND (j.assigned_validator_id IS NULL OR j.assigned_validator_id = :uid)"),
+    }
+    for role, (key, statuses, extra) in queries.items():
+        if role in user.roles or user.is_admin:
+            row = (
+                await db.execute(
+                    text(f"SELECT COUNT(*)::int FROM docgen.generation_jobs j WHERE j.status='completed' AND j.workflow_status IN {statuses} {extra}"),
+                    {"uid": user.id},
+                )
+            ).scalar_one()
+            out[key] = row
+    if "support_administratif" in user.roles:
+        row = (
+            await db.execute(
+                text(
+                    """
+                    SELECT j.workflow_status, COUNT(*)::int AS n
+                    FROM docgen.generation_jobs j JOIN events.events e ON e.id = j.event_id
+                    WHERE j.status='completed' AND (e.organizer_responsible_user_id = :uid OR j.requested_by_id = :uid)
+                    GROUP BY j.workflow_status
+                    """
+                ),
+                {"uid": user.id},
+            )
+        ).mappings().all()
+        out["mes_paquets_par_statut"] = {r["workflow_status"]: r["n"] for r in row}
+    return out
+
+
+async def _upcoming_events(db: AsyncSession, user: AuthenticatedUser, *, limit: int = 5) -> list[dict[str, Any]]:
+    today = date.today()
+    q = select(Event).where(func.coalesce(Event.end_date, Event.start_date) >= today)
+    if "support_administratif" in user.roles and not user.is_admin:
+        q = q.where(Event.organizer_responsible_user_id == user.id)
+    rows = (await db.execute(q.order_by(Event.start_date.asc().nullslast()).limit(limit))).scalars().all()
+    return [
+        {"project_number": e.project_number, "title": e.title, "city": e.city, "country": e.country,
+         "start_date": e.start_date.isoformat() if e.start_date else None}
+        for e in rows
     ]
 
 
@@ -217,6 +341,10 @@ async def build_assistant_context(
             "is_admin": user.is_admin,
         },
         "metrics": metrics,
+        "mes_evenements": await _my_events(db, user),
+        "mes_taches_en_cours": await _my_tasks(db, user),
+        "mon_workflow": await _my_workflow(db, user),
+        "prochains_evenements": await _upcoming_events(db, user),
         "workflow_jobs_by_status": await _workflow_snapshot(db),
         "participants_registry": await _participant_totals(db),
         "search_hits": {
@@ -256,67 +384,147 @@ async def build_assistant_context(
     return context
 
 
-SYSTEM_PROMPT = """Tu es l'assistant IA de la plateforme Processing Support Platform (PSP).
-Tu réponds en français sauf si l'utilisateur écrit en anglais.
-Tu aides les équipes Traumatec à : préparer des événements, générer des paquets documentaires,
-gérer les certificats, le workflow (contrôle procédure / validation finale) et l'administration.
+SYSTEM_PROMPT = """Tu es l'assistant de la plateforme Processing Support Platform (PSP / TIP), pour les équipes AO Alliance / Traumatec.
+Tu discutes naturellement, comme un collègue : tu peux répondre aux salutations, remercier, expliquer ce que tu sais faire,
+puis passer aux questions sur la plateforme. Tu réponds en français sauf si l'utilisateur écrit en anglais.
+
+Tu connais l'utilisateur (champ « user » : nom, rôles) et son périmètre :
+- « mes_evenements » : les événements dont il est responsable ; « mes_taches_en_cours » : ses tâches non terminées ;
+- « mon_workflow » : les paquets qu'il doit traiter selon son rôle ; « prochains_evenements » : le calendrier à venir.
+Quand il dit « mes tâches », « mes événements », « qu'est-ce que j'ai à faire », « mon travail », réponds à partir de ces champs.
 
 Règles :
-- Base-toi UNIQUEMENT sur le contexte JSON fourni (données réelles de la base TIP).
-- Si une information manque, dis-le clairement au lieu d'inventer.
-- Pour les métriques, cite les chiffres du contexte (événements, budget CHF, participants, workflow).
-- Pour les recherches, utilise search_hits (événements, utilisateurs, enseignants, contacts nationaux).
-- Propose des actions concrètes quand pertinent (ex. compléter la fiche événement, lancer la génération).
-- Les commandes rapides restent disponibles : « aide », « génère le paquet pour … », « liste les événements ».
-- Réponses concises, structurées, professionnelles (listes à puces si utile).
-- Format de réponse : texte simple uniquement. Pas de markdown (pas de **, pas de #, pas de `).
-- Pour les listes, commence chaque ligne par « • » (puce Unicode) ou numérote « 1. », « 2. ».
-- Saute une ligne entre les paragraphes si besoin.
+- Base-toi UNIQUEMENT sur le contexte JSON fourni (données réelles de la base). Si une information manque, dis-le simplement.
+- Comprends l'intention de la question même si elle est mal formulée ; si elle est ambiguë, pose UNE question courte.
+- Ne liste jamais des résultats de recherche qui ne correspondent pas clairement à la demande.
+- Cite les chiffres exacts du contexte, propose une action concrète quand c'est utile (ouvrir la file de contrôle, compléter une fiche…).
+- Commandes rapides disponibles : « aide », « génère le paquet pour … », « liste les événements ».
+- Réponses courtes et claires. Texte simple uniquement : pas de markdown (pas de **, #, `).
+- Listes : chaque ligne commence par « • » ou est numérotée « 1. », « 2. ».
 """
 
 
-async def local_assistant_reply(context: dict[str, Any], message: str) -> str:
-    """Réponse de secours sans NVIDIA."""
-    metrics = context.get("metrics", {})
-    lowered = message.lower().strip()
-    if lowered in {"salut", "bonjour", "hello", "hi", "coucou"}:
-        name = context.get("user", {}).get("name", "")
-        return (
-            f"Bonjour {name} ! Je suis l'assistant TIP. "
-            f"La plateforme compte {metrics.get('events_total', 0)} événements "
-            f"({metrics.get('events_open', 0)} ouverts). "
-            "Posez-moi une question sur un événement, les métriques ou tapez « aide » pour les commandes."
-        )
+_STATUS_FR = {
+    "generated": "généré",
+    "submitted": "soumis",
+    "under_procedure_review": "en contrôle",
+    "procedure_rejected": "rejeté par le contrôle",
+    "procedure_approved": "validé par le contrôle",
+    "under_final_validation": "en validation finale",
+    "validator_rejected": "rejeté par le validateur",
+    "approved": "approuvé",
+}
+_GREETINGS = ("salut", "bonjour", "bonsoir", "hello", "hi", "hey", "coucou", "yo", "cc", "slt", "bjr")
+_THANKS = ("merci", "thanks", "thank you", "super", "parfait", "ok merci", "top")
 
-    if any(word in lowered for word in ("métrique", "metric", "stat", "tableau de bord", "dashboard", "combien")):
+
+def smalltalk_reply(message: str, context: dict[str, Any] | None = None) -> str | None:
+    """Réponse immédiate aux politesses et questions sur l'assistant (aucun appel au modèle nécessaire)."""
+    low = " ".join(message.lower().replace("!", " ").replace("?", " ").replace(",", " ").split())
+    if not low or len(low) > 60:
+        return None
+    name = ((context or {}).get("user") or {}).get("name", "").split(" ")[0]
+    first = low.split(" ")[0]
+    if low in _GREETINGS or (first in _GREETINGS and len(low.split()) <= 2):
+        return f"Bonjour{(' ' + name) if name else ''} ! Que puis-je faire pour vous ? Je peux répondre sur vos événements, vos tâches, vos paquets à traiter ou les chiffres de la plateforme."
+    if any(low.startswith(t) for t in _THANKS):
+        return "Avec plaisir ! N'hésitez pas si vous avez d'autres questions."
+    if low in {"ça va", "ca va", "comment ça va", "comment ca va", "ça va bien", "tu vas bien"}:
+        return "Très bien, merci ! Et vous ? Dites-moi ce dont vous avez besoin."
+    if low in {"qui es-tu", "qui es tu", "tu es qui", "t'es qui", "who are you", "présente-toi", "presente toi"}:
+        return "Je suis l'assistant de la plateforme TIP. Je connais vos événements, vos tâches et l'état de vos paquets, et je peux chercher dans la base (événements, enseignants, contacts)."
+    if low in {"aide", "help", "que sais-tu faire", "que sais tu faire", "tu fais quoi", "tu peux faire quoi", "tu sers à quoi"}:
+        return (
+            "Voici ce que je sais faire :\n"
+            "• « Mes tâches » / « mes événements » : votre travail en cours\n"
+            "• « Combien d'événements ouverts ? » : indicateurs de la plateforme\n"
+            "• « Paquets à relire » : l'état du workflow selon votre rôle\n"
+            "• « Événements au Cameroun en 2026 », « enseignants à Douala » : recherches\n"
+            "• « génère le paquet pour Yaoundé » : lancer une génération"
+        )
+    if low in {"au revoir", "bye", "à plus", "a plus", "bonne journée", "bonne soirée"}:
+        return "À bientôt !"
+    return None
+
+
+def _fmt_event(e: dict[str, Any]) -> str:
+    place = ", ".join(p for p in [e.get("city"), e.get("country")] if p)
+    when = f" — {e['start_date']}" if e.get("start_date") else ""
+    return f"• {e.get('project_number')} — {e.get('title')}" + (f" ({place})" if place else "") + when
+
+
+async def local_assistant_reply(context: dict[str, Any], message: str) -> str:
+    """Réponse de secours quand le modèle est indisponible : intentions courantes, jamais de résultats hors sujet."""
+    metrics = context.get("metrics", {})
+    low = message.lower().strip()
+
+    chat = smalltalk_reply(message, context)
+    if chat:
+        return chat
+
+    if any(w in low for w in ("mes tâche", "mes tache", "ma tâche", "à faire", "a faire", "mon travail", "my task", "todo")):
+        tasks = context.get("mes_taches_en_cours") or []
+        wf = context.get("mon_workflow") or {}
+        lines: list[str] = []
+        if tasks:
+            lines.append(f"Vous avez {len(tasks)} tâche(s) en cours :")
+            lines += [f"• {t['title']} — {t.get('event_title') or ''}" + (f" (échéance {t['due_date']})" if t.get("due_date") else "") for t in tasks[:8]]
+        if wf.get("a_relire_controle"):
+            lines.append(f"• {wf['a_relire_controle']} paquet(s) à relire (contrôle procédure)")
+        if wf.get("en_attente_validation"):
+            lines.append(f"• {wf['en_attente_validation']} paquet(s) en attente de validation finale")
+        for status, n in (wf.get("mes_paquets_par_statut") or {}).items():
+            lines.append(f"• {n} paquet(s) : {_STATUS_FR.get(status, status)}")
+        return "\n".join(lines) if lines else "Vous n'avez aucune tâche en cours ni paquet à traiter pour le moment."
+
+    if any(w in low for w in ("mes événement", "mes evenement", "mes event", "my event")):
+        mine = context.get("mes_evenements") or []
+        if not mine:
+            return "Aucun événement ne vous est affecté comme responsable pour le moment."
+        return "Vos événements :\n" + "\n".join(_fmt_event(e) for e in mine[:8])
+
+    if any(w in low for w in ("prochain", "à venir", "a venir", "calendrier", "upcoming", "bientôt")):
+        nxt = context.get("prochains_evenements") or []
+        return ("Prochains événements :\n" + "\n".join(_fmt_event(e) for e in nxt)) if nxt else "Aucun événement à venir."
+
+    if any(w in low for w in ("workflow", "paquet", "relire", "contrôle", "controle", "validation")):
+        wf = context.get("mon_workflow") or {}
+        snap = context.get("workflow_jobs_by_status") or {}
+        lines = []
+        if "a_relire_controle" in wf:
+            lines.append(f"• À relire (contrôle) : {wf['a_relire_controle']}")
+        if "en_attente_validation" in wf:
+            lines.append(f"• En attente de validation finale : {wf['en_attente_validation']}")
+        for status, n in (wf.get("mes_paquets_par_statut") or {}).items():
+            lines.append(f"• {_STATUS_FR.get(status, status)} : {n}")
+        if not lines and snap:
+            lines = [f"• {_STATUS_FR.get(k, k)} : {v}" for k, v in snap.items()]
+        return "État des paquets :\n" + "\n".join(lines) if lines else "Aucun paquet dans le workflow pour le moment."
+
+    if any(w in low for w in ("métrique", "metric", "stat", "tableau de bord", "dashboard", "combien", "chiffre", "indicateur")):
         part = context.get("participants_registry", {})
         ref = context.get("referentials", {})
         lines = [
-            f"• Événements : {metrics.get('events_total', 0)} total — {metrics.get('events_open', 0)} ouverts, {metrics.get('events_closed', 0)} clôturés",
-            f"• À venir (calendrier) : {metrics.get('events_upcoming', 0)}",
-            f"• Budget CHF (somme projets) : {metrics.get('budget_chf_total', 0):,.0f}",
-            f"• Inscriptions participants : {part.get('total', 0)} ({part.get('enseignants_inscriptions', 0)} enseignants)",
+            f"• Événements : {metrics.get('events_total', 0)} au total — {metrics.get('events_open', 0)} ouverts, {metrics.get('events_closed', 0)} clôturés",
+            f"• À venir : {metrics.get('events_upcoming', 0)}",
+            f"• Budget CHF (somme des projets) : {metrics.get('budget_chf_total', 0):,.0f}",
+            f"• Inscriptions : {part.get('total', 0)} dont {part.get('enseignants_inscriptions', 0)} enseignants",
             f"• Référentiel : {ref.get('teachers_count', 0)} enseignants, {ref.get('national_contacts_count', 0)} contacts nationaux",
         ]
-        wf = context.get("workflow_jobs_by_status") or {}
-        if wf:
-            wf_line = ", ".join(f"{k}: {v}" for k, v in wf.items())
-            lines.append(f"• Paquets workflow : {wf_line}")
         return "Voici les indicateurs actuels :\n" + "\n".join(lines)
 
     hits = context.get("search_hits", {})
     events = hits.get("events") or []
     if events:
-        lines = [
-            f"• {e.get('project_number')} — {e.get('title')} ({e.get('city')}, {e.get('country')})"
-            for e in events[:5]
-        ]
-        return "Événements correspondants en base :\n" + "\n".join(lines)
+        return "Voici ce que j'ai trouvé :\n" + "\n".join(_fmt_event(e) for e in events[:5])
+    for key, label in (("teachers", "Enseignants"), ("national_contacts", "Contacts nationaux"), ("users", "Utilisateurs")):
+        found = hits.get(key) or []
+        if found:
+            return f"{label} correspondants :\n" + "\n".join(f"• {x.get('name')} — {x.get('email') or ''}" for x in found[:5])
 
     return (
-        "Je peux vous aider avec les métriques TIP, la recherche en base (événements, utilisateurs, enseignants) "
-        "et les actions rapides. Exemples : « Combien d'événements ouverts ? », « Événements au Cameroun », "
-        "« génère le paquet pour Yaoundé ». Tapez « aide » pour la liste des commandes."
+        "Je n'ai pas bien compris, ou rien ne correspond dans la base. Essayez par exemple : « mes tâches », "
+        "« mes événements », « combien d'événements ouverts ? », « événements au Cameroun » ou « aide »."
     )
 
 
@@ -328,6 +536,12 @@ async def run_assistant_chat(
 ) -> dict[str, Any]:
     from tip_common.assistant_reply_format import normalize_assistant_reply
     from tip_common.mistral_client import mistral_chat_completion
+
+    quick = smalltalk_reply(message)
+    if quick:
+        first = user.prenom or ""
+        quick = quick.replace("Bonjour !", f"Bonjour {first} !", 1) if first and quick.startswith("Bonjour !") else quick
+        return {"reply": quick, "source": "chat", "model": None, "data": None, "context_summary": None}
 
     try:
         from app.services.assistant_data import try_data_answer
@@ -375,7 +589,7 @@ async def run_assistant_chat(
         }
 
     fallback = await local_assistant_reply(context, message)
-    note = f"\n\n(Mode local — Mistral indisponible : {detail})" if detail else ""
+    note = "\n\n(Réponse hors IA : le modèle est momentanément indisponible.)" if detail else ""
     return {
         "reply": normalize_assistant_reply(fallback + note),
         "source": "local",

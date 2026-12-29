@@ -15,6 +15,10 @@ class Settings(BaseServiceSettings):
     zip_name_pattern: str = "{project_number}_{event_name}_{city}_{country}_{date}"
     docgen_internal_url: str = "http://docgen:8004"
     app_public_url: str = "http://localhost:5173"
+    onlyoffice_public_url: str = "http://localhost:9980"
+    onlyoffice_internal_url: str = "http://onlyoffice"
+    onlyoffice_file_secret: str = "change-me-onlyoffice-file-secret"
+    onlyoffice_token_ttl_seconds: int = 7200
     smtp_enabled: bool = False
     smtp_host: str = "mailpit"
     smtp_port: int = 1025

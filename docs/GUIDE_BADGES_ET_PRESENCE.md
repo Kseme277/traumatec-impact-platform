@@ -20,7 +20,7 @@ API : `GET /api/v1/events/{id}/badges.docx?participant_ids=&role=&size=cr80|larg
 (défaut : `size=cr80`, `layout=sheet` ; `format=a6` reste accepté et vaut `large`) et
 `GET /api/v1/events/{id}/participants/{pid}/badge.docx?size=&layout=` (défaut : `large`, `card`).
 
-## Modèle du badge (style « badge de salon », sans QR code)
+## Modèle du badge (style « badge de salon », avec QR code)
 
 Badge portrait sur fond beige clair avec formes organiques abstraites (image de fond générée par Pillow, texte
 Word entièrement modifiable). De haut en bas : logo AO Alliance, **titre lisible de l'événement** (le formateur
@@ -29,11 +29,11 @@ du traitement non opératoire des fractures… »), **ville, pays** en lettres e
 (« DU 18 AU 19 DÉCEMBRE » + année en gras), **lieu** (hôpital ou salle, si `metadata_json.venue` de l'événement
 est renseigné), **nom du participant** en grand (NOM, puis prénom, puis organisation ; réduction automatique de
 la taille et retour à la ligne pour les noms longs), **numéro du badge** en petit (« N° UL9RV2YRVL ») et
-**bandeau du rôle** : participant vert-pétrole `#4D7A7E`, enseignant marine `#0D416B`, responsable /
-organisateur vert AO `#95C125`.
+**bandeau du rôle** : participant vert AO `#95C125`, enseignant marine `#0D416B`, responsable / organisateur marine foncé `#072642`
+(texte vert).
 
-**Il n'y a plus de QR code ni de photo sur le badge.** Le numéro sert à la saisie manuelle de la présence (voir
-plus bas). Polices : Arial Narrow (titres) et Calibri (texte) dans Word, avec repli automatique ; le PNG embarque
+Un **QR code** (valeur = numéro du badge) figure sous le nom, à côté du numéro : il sert au pointage de la
+présence (voir plus bas). Pas de photo ni de prix sur le badge. Polices : Arial Narrow (titres) et Calibri (texte) dans Word, avec repli automatique ; le PNG embarque
 Ubuntu Sans (police libre, `services/events/app/assets/UbuntuSans-VF.ttf`).
 
 Le même modèle est utilisé par le badge Word, le badge PNG (`GET /api/v1/events/{id}/participants/{pid}/badge.png`
@@ -76,18 +76,73 @@ Test local sans vrai SMTP : démarrer Mailpit (`docker compose --profile mail up
 temporairement `SMTP_ENABLED=true SMTP_HOST=mailpit` pour le service `events` (fichier compose d'override, à ne
 pas committer), envoyer puis consulter http://localhost:8025 ; annuler l'override ensuite.
 
-## Pointage de présence
+## Pointage de présence pendant les séminaires
 
-Les badges ne portent plus de QR code : la présence se pointe à partir du **numéro du badge** (« N° UL9RV2YRVL »)
-ou du **nom**. Ouvrir la page **Présence** de l'événement, choisir la **journée**, puis au choix :
+### Principe
 
-- **Saisie du numéro** : taper le numéro lisible sur le badge dans le champ « Numéro du badge », puis Entrée.
-  Un lecteur USB / Bluetooth qui « tape » un code dans ce champ fonctionne aussi.
-- **Recherche du nom** : dans la liste de présence en bas de page, filtrer par nom ou organisation puis cliquer sur
-  la coche verte (pointer) ou la croix rouge (annuler).
-- **Caméra** (bouton « Ancien badge QR ») : conservée pour d'éventuels anciens badges portant un QR code. Le
-  navigateur doit être en HTTPS (ou localhost).
+Chaque badge porte un **QR code** (valeur = numéro du badge, ex. `UL9RV2YRVL`) et ce numéro en clair. À l'accueil
+(et à l'entrée de chaque salle, chaque jour), un membre de l'équipe **scanne le badge avec son téléphone** : la
+présence du participant est enregistrée pour la **journée** choisie. Un participant ne peut être pointé qu'une
+fois par jour (contrainte d'unicité en base) ; un second scan affiche « déjà pointé » sans créer de doublon.
 
-Retour immédiat (couleur, bip, vibration) : carte **verte** « Présent : Nom — Rôle », **orange** si le
-participant est déjà pointé ce jour, **rouge** si le badge est inconnu, appartient à un autre événement ou si la
-journée est hors période. Le compteur du jour et la liste des derniers pointages se mettent à jour.
+### Mise en place (avant le séminaire)
+
+1. Vérifier les dates de l'événement : la liste des journées de pointage en découle (un séminaire de 3 jours = 3
+   journées).
+2. Imprimer les badges (Word ou PDF, voir plus haut) et les remettre aux participants ; ceux qui se sont inscrits
+   en ligne les ont déjà reçus par e-mail en PDF.
+3. Donner un **compte TIP** (rôle support administratif ou administrateur) aux personnes qui scannent. Voir
+   `docs/COMPTES_TEST.md` pour les comptes de démonstration.
+4. Tester **la veille** avec un badge de test, sur le téléphone et le réseau qui seront utilisés.
+
+### Version mobile (scan au téléphone)
+
+- **Ouverture** : sur l'ordinateur, page **Présence** de l'événement, carte **Pointer avec un téléphone** : scanner
+  le QR code affiché avec le téléphone, ou ouvrir directement `https://<plateforme>/presence/<id-événement>`.
+  Se connecter à TIP si demandé.
+- **Écran plein format pour téléphone** : en-tête avec le nom de l'événement et le compteur **présents / inscrits**,
+  choix de la **journée** (aujourd'hui sélectionnée par défaut), bouton son, **caméra qui démarre toute seule**
+  avec un cadre de visée, puis un grand bandeau de résultat :
+  - **vert** « Présent : Nom — Rôle » ;
+  - **orange** « Déjà pointé » ;
+  - **rouge** badge inconnu, d'un autre événement ou journée hors période.
+  Chaque résultat s'accompagne d'une vibration et d'un bip (désactivable). Les derniers pointages sont listés en
+  dessous.
+- **Secours** : zone dépliable « Saisir un numéro de badge » (badge abîmé ou caméra indisponible) ; le lien
+  **Quitter** ramène à la page complète avec la liste des participants (recherche par nom, coche verte pour
+  pointer à la main, croix rouge pour annuler).
+- **Lecteurs** : un lecteur de codes USB/Bluetooth « clavier » fonctionne sur la page complète (le champ numéro
+  reste actif).
+
+### Conditions techniques
+
+- **HTTPS obligatoire** pour la caméra du téléphone (sauf `localhost`). En production la plateforme est servie en
+  HTTPS. En développement, depuis un téléphone, utiliser un tunnel HTTPS (par ex. `cloudflared`/`ngrok`) ou le
+  certificat local de Vite ; en dernier recours, saisir le numéro du badge.
+- **Réseau** : chaque scan est un appel à l'API (`POST /api/v1/events/{id}/attendance/check-in`). Prévoir une
+  connexion mobile stable. **Il n'y a pas de mode hors ligne** : si le réseau tombe, passer au papier (liste
+  imprimée) et saisir ensuite les présences via la liste (coche verte). Une évolution possible est une file
+  d'attente locale avec synchronisation au retour du réseau.
+- **Navigateurs** : Chrome / Safari récents. Le décodage utilise `BarcodeDetector` quand il existe, sinon une
+  bibliothèque JavaScript de repli.
+- **Plusieurs scanneurs en parallèle** : possible (plusieurs téléphones, même événement) ; les doublons sont
+  ignorés côté serveur.
+
+### Après le séminaire
+
+- Le **taux de présence** apparaît sur le tableau de bord et la page statistiques (présents / attendus, par
+  événement et global).
+- Les pointages sont enregistrés dans la table `events.attendance` (une ligne par participant et par jour, avec
+  l'identifiant de la personne qui a scanné et la méthode « scan » ou « manuel »).
+- La génération des certificats se fait pour les inscrits (filtres Tous / Participants / Enseignants) ; le filtre
+  « présents uniquement » n'existe pas encore (évolution possible).
+
+### Déroulé conseillé le jour J
+
+1. Ouvrir `/presence/<id>` sur les téléphones de l'accueil, vérifier la **journée** affichée.
+2. Scanner chaque badge à l'arrivée ; une personne sans badge est retrouvée par son nom sur la page complète.
+3. Fin de journée : relever le compteur, traiter les absents éventuels, puis répéter le lendemain avec la
+   journée suivante.
+
+API : `POST /api/v1/events/{id}/attendance/check-in` (corps `{ "badge_code": "...", "day": "YYYY-MM-DD" }`),
+`POST /api/v1/events/{id}/attendance/manual`, `GET /api/v1/events/{id}/attendance?day=YYYY-MM-DD`.

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
+import { QRCodeSVG } from "qrcode.react";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
 import Card from "../components/adminlte/Card";
 import SmallBox from "../components/adminlte/SmallBox";
@@ -69,7 +70,8 @@ function beep(kind: "success" | "warning" | "danger", enabled: boolean) {
   }
 }
 
-export default function EventAttendancePage() {
+/** `mobile` : version plein écran pour téléphone (caméra d'abord), ouverte via /presence/:id. */
+export default function EventAttendancePage({ mobile = false }: { mobile?: boolean }) {
   const { id = "" } = useParams();
   const { t, localeTag } = useTranslation();
   const { getToken } = useAuth();
@@ -245,6 +247,10 @@ export default function EventAttendancePage() {
     };
   }, [scanning, t]);
 
+  useEffect(() => {
+    if (mobile && day && hasCamera) setScanning(true);
+  }, [mobile, day, hasCamera]);
+
   const submitCodeRef = useRef(submitCode);
   useEffect(() => {
     submitCodeRef.current = submitCode;
@@ -261,6 +267,100 @@ export default function EventAttendancePage() {
   };
 
   const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(localeTag, { weekday: "short", day: "2-digit", month: "short" });
+
+  if (mobile) {
+    const kindIcon = (k: string) => (k === "success" ? "fa-check-circle" : k === "warning" ? "fa-exclamation-circle" : "fa-times-circle");
+    return (
+      <div className="tip-att-m">
+        <PageMeta title={t("attendance.pageTitle")} description={t("attendance.pageDesc")} />
+        <header className="tip-att-m-head">
+          <Link to={`/evenements/${id}/presence`} className="btn btn-sm btn-outline-light">
+            <i className="fas fa-times mr-1" />
+            {t("attendance.mobileExit")}
+          </Link>
+          <div className="tip-att-m-title">{event?.title ?? t("attendance.pageTitle")}</div>
+          <div className="tip-att-m-count">
+            <strong>{presentCount}</strong>
+            <span> / {total}</span>
+          </div>
+        </header>
+
+        <div className="tip-att-m-day">
+          <select className="form-control" aria-label={t("attendance.day")} value={day} onChange={(e) => setDay(e.target.value)}>
+            {days.map((d) => (
+              <option key={d} value={d}>
+                {fmtDay(d)}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="btn btn-outline-light" onClick={() => setSoundOn((v) => !v)} aria-label={t("attendance.sound")}>
+            <i className={`fas ${soundOn ? "fa-volume-up" : "fa-volume-mute"}`} />
+          </button>
+        </div>
+
+        <div className="tip-att-m-cam">
+          {scanning ? (
+            <>
+              <video ref={videoRef} playsInline muted />
+              <div className="tip-att-m-frame" aria-hidden />
+              {cameraStarting ? <div className="tip-att-m-wait">{t("attendance.cameraStarting")}</div> : null}
+            </>
+          ) : (
+            <button type="button" className="btn btn-tip btn-lg" disabled={!day || !hasCamera} onClick={() => setScanning(true)}>
+              <i className="fas fa-camera mr-2" />
+              {hasCamera ? t("attendance.cameraRetry") : t("attendance.noScanner")}
+            </button>
+          )}
+        </div>
+
+        {feedback ? (
+          <div className={`tip-att-m-fb tip-att-m-fb-${feedback.kind}`} role="status">
+            <i className={`fas ${kindIcon(feedback.kind)}`} />
+            <div>
+              <div className="tip-att-m-fb-title">{feedback.title}</div>
+              <div className="tip-att-m-fb-text">{feedback.text}</div>
+              {feedback.sub ? <div className="small">{feedback.sub}</div> : null}
+            </div>
+          </div>
+        ) : (
+          <div className="tip-att-m-fb tip-att-m-fb-idle">{t("attendance.cameraHint")}</div>
+        )}
+
+        <details className="tip-att-m-manual">
+          <summary>{t("attendance.mobileManual")}</summary>
+          <input
+            className="form-control form-control-lg mt-2"
+            value={manualCode}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            placeholder={t("attendance.readerPlaceholder")}
+            onChange={(e) => setManualCode(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                const code = manualCode;
+                setManualCode("");
+                void submitCode(code);
+              }
+            }}
+          />
+        </details>
+
+        <ul className="tip-att-m-recent">
+          {recent.slice(0, 6).map((r, i) => (
+            <li key={`${r.at.getTime()}-${i}`}>
+              <span className={`badge badge-${r.kind}`}>
+                <i className={`fas ${r.kind === "success" ? "fa-check" : r.kind === "warning" ? "fa-redo" : "fa-times"}`} />
+              </span>
+              <span className="text-truncate">{r.label}</span>
+              <small>{r.at.toLocaleTimeString(localeTag, { hour: "2-digit", minute: "2-digit" })}</small>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -295,6 +395,21 @@ export default function EventAttendancePage() {
           />
         </div>
       </div>
+
+      <Card title={t("attendance.mobileOpen")}>
+        <div className="d-flex flex-wrap align-items-center" style={{ gap: 16 }}>
+          <div style={{ background: "#fff", padding: 8, lineHeight: 0 }}>
+            <QRCodeSVG value={`${window.location.origin}/presence/${id}`} size={112} marginSize={0} />
+          </div>
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <p className="text-muted small mb-2">{t("attendance.mobileHint")}</p>
+            <Link to={`/presence/${id}`} className="btn btn-sm btn-default">
+              <i className="fas fa-mobile-alt mr-1" />
+              {t("attendance.mobileOpen")}
+            </Link>
+          </div>
+        </div>
+      </Card>
 
       <Card title={t("attendance.scanTitle")}>
         <p className="text-muted small">{t("attendance.scanHowTo")}</p>

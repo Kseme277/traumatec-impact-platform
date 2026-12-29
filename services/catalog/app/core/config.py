@@ -9,6 +9,11 @@ class Settings(BaseServiceSettings):
     port: int = 8003
     db_schema: str = "catalog"
 
+    onlyoffice_public_url: str = "http://localhost:9980"
+    catalog_internal_url: str = "http://catalog:8003"
+    onlyoffice_file_secret: str = "change-me-onlyoffice-file-secret"
+    onlyoffice_token_ttl_seconds: int = 7200
+
 
 
 @lru_cache

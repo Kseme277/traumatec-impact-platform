@@ -3,117 +3,110 @@ import SmallBox from "../../components/adminlte/SmallBox";
 import DashboardAdmin from "./DashboardAdmin";
 import RecentGenerationsPanel from "./RecentGenerationsPanel";
 import RecentWorkflowHistoryPanel from "./RecentWorkflowHistoryPanel";
-import { fetchWorkflowStats } from "../../api/workflow";
-import { workflowStatusLabel } from "../auth/types";
+import WorkflowStatusChart from "./WorkflowStatusChart";
+import { fetchWorkflowStats, type WorkflowStats } from "../../api/workflow";
+import type { WorkflowStatus } from "../documents/types";
 import { useTranslation } from "../../i18n/useTranslation";
 import { useTipSWR } from "../../lib/swr";
 
-function useWorkflowStats(role: "support" | "controle" | "validateur" | "admin") {
-  const { data } = useTipSWR(
-    ["workflow-stats", role] as const,
-    (token) => fetchWorkflowStats(token, role),
-  );
+type WfRole = "support" | "controle" | "validateur" | "admin";
+
+function useWorkflowStats(role: WfRole): WorkflowStats | null {
+  const { data } = useTipSWR(["workflow-stats", role] as const, (token) => fetchWorkflowStats(token, role));
   return data ?? null;
 }
+
+const col = "col-12 col-sm-6 col-lg-3";
+const v = (n: number | undefined) => n ?? "—";
+const sum = (...n: (number | undefined)[]) => n.reduce<number>((a, b) => a + (b ?? 0), 0);
+
+/** Statuts affichés dans le graphique selon le rôle. */
+const SUPPORT_STATUSES: WorkflowStatus[] = ["generated", "submitted", "under_procedure_review", "under_final_validation", "procedure_rejected", "validator_rejected", "approved"];
+const CONTROLE_STATUSES: WorkflowStatus[] = ["submitted", "under_procedure_review", "procedure_rejected", "under_final_validation", "approved"];
+const VALIDATEUR_STATUSES: WorkflowStatus[] = ["under_final_validation", "validator_rejected", "approved"];
 
 export function DashboardSupportAdmin() {
   const { t } = useTranslation();
   const stats = useWorkflowStats("support");
-
   return (
-    <DashboardAdmin>
-      <div className="row">
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfToSubmit")} value={stats?.generated ?? "—"} icon="fas fa-paper-plane" color="info" to="/documents/generation" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfSubmitted")} value={stats?.submitted ?? "—"} icon="fas fa-tasks" color="primary" to="/workflow/controle" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfRejected")} value={(stats?.procedure_rejected ?? 0) + (stats?.validator_rejected ?? 0)} icon="fas fa-exclamation-triangle" color="danger" to="/documents/generation" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfInValidation")} value={stats?.under_final_validation ?? "—"} icon="fas fa-hourglass-half" color="warning" to="/workflow/validation" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfOverdue")} value={stats?.overdue ?? "—"} icon="fas fa-exclamation-triangle" color="danger" to="/documents/generation" /></div>
-      </div>
-      <div>
-        <RecentGenerationsPanel scope="mine" limit={6} />
-      </div>
-      <div className="d-flex flex-wrap mb-3" style={{ gap: ".5rem" }}>
-        <Link to="/documents/generation" className="btn btn-success btn-sm">{t("nav.generation")}</Link>
-        <Link to="/evenements" className="btn btn-default btn-sm">{t("nav.events")}</Link>
-      </div>
-    </DashboardAdmin>
+    <DashboardAdmin
+      kpis={
+        <div className="row">
+          <div className={col}><SmallBox label={t("dashboard.wfToSubmit")} value={v(stats?.generated)} icon="fas fa-paper-plane" color="info" to="/documents/generation" /></div>
+          <div className={col}><SmallBox label={t("dashboard.wfSubmitted")} value={v(stats?.submitted)} icon="fas fa-tasks" color="primary" to="/workflow/controle" /></div>
+          <div className={col}><SmallBox label={t("dashboard.wfRejected")} value={sum(stats?.procedure_rejected, stats?.validator_rejected)} icon="fas fa-times-circle" color="danger" to="/documents/generation" /></div>
+          <div className={col}><SmallBox label={t("dashboard.wfOverdue")} value={v(stats?.overdue)} icon="fas fa-exclamation-triangle" color="warning" to="/documents/generation" /></div>
+        </div>
+      }
+      aside={<WorkflowStatusChart stats={stats} statuses={SUPPORT_STATUSES} />}
+      panel={<RecentGenerationsPanel scope="mine" limit={6} />}
+      actions={<Link to="/documents/generation" className="btn btn-success btn-sm">{t("nav.generation")}</Link>}
+    />
   );
 }
 
 export function DashboardControleProcedure() {
   const { t } = useTranslation();
   const stats = useWorkflowStats("controle");
-
   return (
-    <DashboardAdmin>
-      <div className="row">
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfToReview")} value={stats?.submitted ?? "—"} icon="fas fa-paper-plane" color="info" to="/workflow/controle" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfAssignedToMe")} value={stats?.assigned_to_me ?? "—"} icon="fas fa-hourglass-half" color="purple" to="/workflow/controle" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfInProgress")} value={stats?.under_procedure_review ?? "—"} icon="fas fa-tasks" color="warning" to="/workflow/controle" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfForwarded")} value={stats?.under_final_validation ?? "—"} icon="fas fa-check" color="success" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfRejected")} value={stats?.procedure_rejected ?? "—"} icon="fas fa-exclamation-triangle" color="danger" to="/workflow/controle?scope=history" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfOverdue")} value={stats?.overdue ?? "—"} icon="fas fa-exclamation-triangle" color="danger" to="/workflow/controle" /></div>
-      </div>
-      <div>
-        <RecentWorkflowHistoryPanel role="controle" limit={8} />
-      </div>
-      <div className="d-flex flex-wrap mb-3" style={{ gap: ".5rem" }}>
-        <Link to="/workflow/controle" className="btn btn-success btn-sm">{t("dashboard.openControleQueue")}</Link>
-        <Link to="/workflow/controle?scope=history" className="btn btn-default btn-sm">{t("dashboard.viewAllHistory")}</Link>
-      </div>
-    </DashboardAdmin>
+    <DashboardAdmin
+      kpis={
+        <div className="row">
+          <div className={col}><SmallBox label={t("dashboard.wfToReview")} value={v(stats?.submitted)} icon="fas fa-inbox" color="info" to="/workflow/controle" /></div>
+          <div className={col}><SmallBox label={t("dashboard.wfAssignedToMe")} value={v(stats?.assigned_to_me)} icon="fas fa-user-check" color="purple" to="/workflow/controle" /></div>
+          <div className={col}><SmallBox label={t("dashboard.wfRejected")} value={v(stats?.procedure_rejected)} icon="fas fa-times-circle" color="danger" to="/workflow/controle?scope=history" /></div>
+          <div className={col}><SmallBox label={t("dashboard.wfOverdue")} value={v(stats?.overdue)} icon="fas fa-exclamation-triangle" color="warning" to="/workflow/controle" /></div>
+        </div>
+      }
+      aside={<WorkflowStatusChart stats={stats} statuses={CONTROLE_STATUSES} />}
+      panel={<RecentWorkflowHistoryPanel role="controle" limit={6} />}
+      actions={<Link to="/workflow/controle" className="btn btn-success btn-sm">{t("dashboard.openControleQueue")}</Link>}
+    />
   );
 }
 
 export function DashboardControleValidateur() {
   const { t } = useTranslation();
-  const controleStats = useWorkflowStats("controle");
-  const validateurStats = useWorkflowStats("validateur");
-
+  const controle = useWorkflowStats("controle");
+  const validateur = useWorkflowStats("validateur");
   return (
-    <DashboardAdmin>
-      <p className="text-muted text-uppercase font-weight-bold small mb-2">
-        {t("nav.workflowControle")}
-      </p>
-      <div className="row">
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfToReview")} value={(controleStats?.submitted ?? 0) + (controleStats?.under_procedure_review ?? 0)} icon="fas fa-paper-plane" color="info" to="/workflow/controle" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfRejected")} value={controleStats?.procedure_rejected ?? "—"} icon="fas fa-exclamation-triangle" color="danger" to="/workflow/controle?scope=history" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfForwarded")} value={controleStats?.under_final_validation ?? "—"} icon="fas fa-check" color="success" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfOverdue")} value={controleStats?.overdue ?? "—"} icon="fas fa-exclamation-triangle" color="danger" to="/workflow/controle" /></div>
-      </div>
-      <p className="text-muted text-uppercase font-weight-bold small mb-2">
-        {t("nav.workflowValidation")}
-      </p>
-      <div className="row">
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfPending")} value={validateurStats?.under_final_validation ?? "—"} icon="fas fa-hourglass-half" color="warning" to="/workflow/validation" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfApproved")} value={validateurStats?.approved ?? "—"} icon="fas fa-check" color="success" to="/workflow/validation" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfRejected")} value={validateurStats?.validator_rejected ?? "—"} icon="fas fa-exclamation-triangle" color="danger" to="/workflow/validation" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfOverdue")} value={validateurStats?.overdue ?? "—"} icon="fas fa-exclamation-triangle" color="danger" to="/workflow/validation" /></div>
-      </div>
-      <div className="d-flex flex-wrap mb-3" style={{ gap: ".5rem" }}>
-        <Link to="/workflow/controle" className="btn btn-success btn-sm">{t("dashboard.openControleQueue")}</Link>
-        <Link to="/workflow/validation" className="btn btn-default btn-sm">{t("dashboard.openValidationQueue")}</Link>
-      </div>
-    </DashboardAdmin>
+    <DashboardAdmin
+      kpis={
+        <div className="row">
+          <div className={col}><SmallBox label={t("dashboard.wfToReview")} value={sum(controle?.submitted, controle?.under_procedure_review)} icon="fas fa-inbox" color="info" to="/workflow/controle" /></div>
+          <div className={col}><SmallBox label={t("dashboard.wfPending")} value={v(validateur?.under_final_validation)} icon="fas fa-hourglass-half" color="warning" to="/workflow/validation" /></div>
+          <div className={col}><SmallBox label={t("dashboard.wfApproved")} value={v(validateur?.approved)} icon="fas fa-check-circle" color="success" to="/workflow/validation" /></div>
+          <div className={col}><SmallBox label={t("dashboard.wfOverdue")} value={sum(controle?.overdue, validateur?.overdue)} icon="fas fa-exclamation-triangle" color="danger" to="/workflow/controle" /></div>
+        </div>
+      }
+      aside={<WorkflowStatusChart stats={controle} statuses={CONTROLE_STATUSES} />}
+      panel={<RecentWorkflowHistoryPanel role="controle" limit={6} />}
+      actions={
+        <>
+          <Link to="/workflow/controle" className="btn btn-success btn-sm">{t("dashboard.openControleQueue")}</Link>
+          <Link to="/workflow/validation" className="btn btn-default btn-sm">{t("dashboard.openValidationQueue")}</Link>
+        </>
+      }
+    />
   );
 }
 
 export function DashboardValidateur() {
   const { t } = useTranslation();
   const stats = useWorkflowStats("validateur");
-
   return (
-    <DashboardAdmin>
-      <div className="row">
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfPending")} value={stats?.under_final_validation ?? "—"} icon="fas fa-hourglass-half" color="warning" to="/workflow/validation" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfApproved")} value={stats?.approved ?? "—"} icon="fas fa-check" color="success" to="/workflow/validation" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfRejected")} value={stats?.validator_rejected ?? "—"} icon="fas fa-exclamation-triangle" color="danger" to="/workflow/validation" /></div>
-        <div className="col-12 col-sm-6 col-lg"><SmallBox label={t("dashboard.wfOverdue")} value={stats?.overdue ?? "—"} icon="fas fa-exclamation-triangle" color="danger" to="/workflow/validation" /></div>
-      </div>
-      <Link to="/workflow/validation" className="btn btn-success btn-sm">{t("dashboard.openValidationQueue")}</Link>
-      <p className="mt-3 small text-muted">
-        {workflowStatusLabel("approved", t)} — {t("nav.workflowValidation")}
-      </p>
-    </DashboardAdmin>
+    <DashboardAdmin
+      kpis={
+        <div className="row">
+          <div className={col}><SmallBox label={t("dashboard.wfPending")} value={v(stats?.under_final_validation)} icon="fas fa-hourglass-half" color="warning" to="/workflow/validation" /></div>
+          <div className={col}><SmallBox label={t("dashboard.wfApproved")} value={v(stats?.approved)} icon="fas fa-check-circle" color="success" to="/workflow/validation" /></div>
+          <div className={col}><SmallBox label={t("dashboard.wfRejected")} value={v(stats?.validator_rejected)} icon="fas fa-times-circle" color="danger" to="/workflow/validation" /></div>
+          <div className={col}><SmallBox label={t("dashboard.wfOverdue")} value={v(stats?.overdue)} icon="fas fa-exclamation-triangle" color="orange" to="/workflow/validation" /></div>
+        </div>
+      }
+      aside={<WorkflowStatusChart stats={stats} statuses={VALIDATEUR_STATUSES} />}
+      panel={<RecentWorkflowHistoryPanel role="validateur" limit={6} />}
+      actions={<Link to="/workflow/validation" className="btn btn-success btn-sm">{t("dashboard.openValidationQueue")}</Link>}
+    />
   );
 }

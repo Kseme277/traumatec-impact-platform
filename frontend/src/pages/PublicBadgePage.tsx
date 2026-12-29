@@ -3,7 +3,7 @@ import { useParams } from "react-router";
 import PageMeta from "../components/common/PageMeta";
 import PublicLayout from "../layout/PublicLayout";
 import { ApiError } from "../api/client";
-import { fetchPublicBadge, publicBadgePngUrl, type PublicBadge } from "../api/registration";
+import { fetchPublicBadge, publicBadgePdfUrl, publicBadgePngUrl, type PublicBadge } from "../api/registration";
 import { useRoleLabel } from "../features/participants/RoleSelect";
 import { useTranslation } from "../i18n/useTranslation";
 
@@ -97,7 +97,7 @@ export default function PublicBadgePage() {
           </div>
           <p className="text-muted small mt-2 mb-0 tip-no-print">{t("myBadge.showHint")}</p>
           <div className="mt-3 tip-no-print">
-            <a href={publicBadgePngUrl(code)} download={`badge-${code}.png`} className="btn btn-tip btn-lg">
+            <a href={publicBadgePdfUrl(code)} download={`badge-${code}.pdf`} className="btn btn-tip btn-lg">
               <i className="fas fa-download mr-2" />
               {t("myBadge.download")}
             </a>

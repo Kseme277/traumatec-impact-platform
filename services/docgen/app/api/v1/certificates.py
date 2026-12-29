@@ -13,10 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.schemas.certificate import (
+    CertificateEditorConfigResponse,
     CertificateGenerationListResponse,
     CertificateGenerationResponse,
     CertificateTitleSuggestionResponse,
 )
+from app.services.certificate_onlyoffice import build_certificate_editor_config, verify_access_token
 from app.services.certificate_files import (
     DOCX_CONTENT_TYPE,
     ZIP_CONTENT_TYPE,
@@ -28,7 +30,7 @@ from app.services.docgen.certificate_pipeline import (
     generate_certificates_docx,
 )
 from tip_common.audit import record_audit_event
-from tip_common.security import AuthenticatedUser, require_support_or_admin
+from tip_common.security import AuthenticatedUser, get_current_user, require_support_or_admin
 from tip_common.storage import get_object_storage
 
 router = APIRouter()
@@ -58,6 +60,14 @@ def _download_content_type(filename: str) -> str:
     if filename.lower().endswith(".zip"):
         return ZIP_CONTENT_TYPE
     return DOCX_CONTENT_TYPE
+
+
+def _preview_file_row(row: dict) -> tuple[str, str]:
+    preview_key = row.get("preview_storage_key")
+    preview_name = row.get("preview_filename")
+    if preview_key:
+        return preview_key, preview_name or row["filename"]
+    return row["storage_key"], row["filename"]
 
 
 def _row_to_response(row: dict) -> CertificateGenerationResponse:
@@ -571,4 +581,30 @@ async def download_certificate_generation(
         content=data,
         media_type=_download_content_type(row["filename"]),
         headers={"Content-Disposition": f'attachment; filename="{row["filename"]}"'},
+    )
+
+
+@router.get("/generations/{generation_id}/editor-config", response_model=CertificateEditorConfigResponse)
+async def certificate_editor_config(
+    generation_id: UUID,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> CertificateEditorConfigResponse:
+    settings = get_settings()
+    row = await _get_generation_row(db, generation_id)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Génération introuvable")
+
+    _, preview_filename = _preview_file_row(row)
+    payload = build_certificate_editor_config(
+        settings,
+        generation_id=generation_id,
+        filename=preview_filename,
+        created_at=row["created_at"],
+        user_id=str(user.id),
+        user_name=f"{user.prenom} {user.nom}".strip(),
+    )
+    return CertificateEditorConfigResponse(
+        document_server_url=payload["document_server_url"],
+        config=payload["config"],
     )

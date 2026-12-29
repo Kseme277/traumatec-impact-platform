@@ -18,7 +18,7 @@ from app.core.database import get_db
 from app.models.event import Event
 from app.models.event_presentation import EventPresentation
 from app.models.participant import Participant
-from app.services.badge_image import event_venue, render_badge_png
+from app.services.badge_image import event_venue, png_to_pdf, render_badge_png
 
 router = APIRouter()
 
@@ -153,5 +153,32 @@ async def get_public_badge_png(code: str, db: AsyncSession = Depends(get_db)) ->
         headers={
             "Cache-Control": "private, max-age=300",
             "Content-Disposition": f'inline; filename="badge-{participant.badge_code}.png"',
+        },
+    )
+
+
+@router.get("/badges/{code}/badge.pdf")
+async def get_public_badge_pdf(code: str, db: AsyncSession = Depends(get_db)) -> Response:
+    participant, event = await _load(db, code)
+    png = render_badge_png(
+        badge_code=participant.badge_code or "",
+        full_name=participant.full_name,
+        role=participant.certificate_role,
+        institution=participant.hospital,
+        event_title=event.title,
+        start_date=event.start_date,
+        end_date=event.end_date,
+        city=event.city,
+        country=event.country,
+        first_name=participant.first_name,
+        last_name=participant.last_name,
+        venue=event_venue(event),
+    )
+    return Response(
+        content=png_to_pdf(png),
+        media_type="application/pdf",
+        headers={
+            "Cache-Control": "private, max-age=300",
+            "Content-Disposition": f'inline; filename="badge-{participant.badge_code}.pdf"',
         },
     )

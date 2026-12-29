@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { apiFetch } from "../../api/client";
 import PageMeta from "../../components/common/PageMeta";
@@ -31,14 +31,6 @@ interface PublicStats {
 
 const CODE_RE = /^[A-Za-z0-9]{8,16}$/;
 
-/** Extrait un code d'un QR : URL /verify/<code> ou code brut. */
-function codeFromQr(raw: string): string | null {
-  const v = raw.trim();
-  const m = v.match(/\/verify\/([A-Za-z0-9]{8,16})(?:[/?#]|$)/);
-  if (m) return m[1].toUpperCase();
-  return CODE_RE.test(v) ? v.toUpperCase() : null;
-}
-
 const fmtDate = (d: string | null | undefined, locale: string) =>
   d ? new Date(d).toLocaleDateString(locale === "fr" ? "fr-FR" : "en-GB") : "";
 
@@ -49,26 +41,6 @@ function IllusSearch() {
       <path d="M17 20h20M17 28h20M17 36h12" stroke="#2f5566" strokeWidth="2.5" strokeLinecap="round" />
       <circle cx="42" cy="42" r="10" fill="#fff" stroke="#2f5566" strokeWidth="3" />
       <path d="M49 49l8 8" stroke="#2f5566" strokeWidth="4" strokeLinecap="round" />
-    </svg>
-  );
-}
-function IllusQr() {
-  return (
-    <svg viewBox="0 0 64 64" aria-hidden="true">
-      <g fill="none" stroke="#2f5566" strokeWidth="3">
-        <rect x="8" y="8" width="18" height="18" rx="2" />
-        <rect x="38" y="8" width="18" height="18" rx="2" />
-        <rect x="8" y="38" width="18" height="18" rx="2" />
-      </g>
-      <g fill="#487a91">
-        <rect x="14" y="14" width="6" height="6" />
-        <rect x="44" y="14" width="6" height="6" />
-        <rect x="14" y="44" width="6" height="6" />
-        <rect x="38" y="38" width="7" height="7" />
-        <rect x="49" y="38" width="7" height="7" />
-        <rect x="38" y="49" width="7" height="7" />
-        <rect x="49" y="49" width="7" height="7" fill="#8fb3c4" />
-      </g>
     </svg>
   );
 }
@@ -115,11 +87,6 @@ export default function VerifyCertificate() {
   const [hint, setHint] = useState("");
   const [picked, setPicked] = useState<SearchItem | null>(null);
   const [fullCode, setFullCode] = useState("");
-  const [scanning, setScanning] = useState(false);
-  const [scanMsg, setScanMsg] = useState("");
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-
   useEffect(() => {
     apiFetch<PublicStats>("/v1/certificates/public-stats", null).then(setStats).catch(() => undefined);
   }, []);
@@ -146,55 +113,6 @@ export default function VerifyCertificate() {
       cancelled = true;
     };
   }, [code]);
-
-  const stopScan = useCallback(() => {
-    streamRef.current?.getTracks().forEach((tr) => tr.stop());
-    streamRef.current = null;
-    setScanning(false);
-  }, []);
-  useEffect(() => stopScan, [stopScan]);
-
-  const startScan = async () => {
-    setScanMsg("");
-    const Detector = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> } }).BarcodeDetector;
-    if (!Detector || !navigator.mediaDevices?.getUserMedia) {
-      setScanMsg(t("verifyPortal.scanUnsupported"));
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-      streamRef.current = stream;
-      setScanning(true);
-      const detector = new Detector({ formats: ["qr_code"] });
-      const loop = async () => {
-        const video = videoRef.current;
-        if (!streamRef.current) return;
-        if (video && video.readyState >= 2) {
-          try {
-            const found = await detector.detect(video);
-            const c = found.map((f) => codeFromQr(f.rawValue)).find(Boolean);
-            if (c) {
-              stopScan();
-              navigate(`/verify/${c}`);
-              return;
-            }
-          } catch {
-            /* image non prête */
-          }
-        }
-        window.setTimeout(loop, 300);
-      };
-      window.setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          void videoRef.current.play();
-        }
-        void loop();
-      }, 50);
-    } catch {
-      setScanMsg(t("verifyPortal.scanDenied"));
-    }
-  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -253,17 +171,6 @@ export default function VerifyCertificate() {
                 {searching ? t("verifyPortal.searching") : t("verifyPortal.search")}
               </button>
             </form>
-            <button type="button" className="tip-portal-scanbtn" onClick={scanning ? stopScan : startScan}>
-              <i className="fas fa-qrcode mr-2" />
-              {scanning ? t("verifyPortal.scanStop") : t("verifyPortal.scan")}
-            </button>
-            {scanning ? (
-              <div className="tip-portal-scanbox">
-                <video ref={videoRef} muted playsInline />
-                <p className="small text-muted mt-2 mb-0">{t("verifyPortal.scanning")}</p>
-              </div>
-            ) : null}
-            {scanMsg ? <p className="small text-muted mt-2 mb-0">{scanMsg}</p> : null}
             {hint ? <p className="small text-danger mt-3 mb-0">{hint}</p> : null}
 
             {code ? (
@@ -359,9 +266,6 @@ export default function VerifyCertificate() {
             <div className="tip-portal-cards">
               <div className="tip-portal-card" onClick={focusSearch}>
                 <IllusSearch /><h3>{t("verifyPortal.c1t")}</h3><p>{t("verifyPortal.c1d")}</p>
-              </div>
-              <div className="tip-portal-card" onClick={() => { focusSearch(); void startScan(); }}>
-                <IllusQr /><h3>{t("verifyPortal.c2t")}</h3><p>{t("verifyPortal.c2d")}</p>
               </div>
               <div className="tip-portal-card" onClick={focusSearch}>
                 <IllusPerson /><h3>{t("verifyPortal.c3t")}</h3><p>{t("verifyPortal.c3d")}</p>

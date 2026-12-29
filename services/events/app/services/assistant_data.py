@@ -62,6 +62,22 @@ def _norm(text: str) -> str:
     return text.replace("’", "'")
 
 
+# La base stocke pays et villes en anglais : les noms français sont ajoutés à la question avant la recherche.
+FR_EN_PLACES = {
+    "cameroun": "cameroon", "ethiopie": "ethiopia", "nepal": "nepal", "ouganda": "uganda", "tanzanie": "tanzania",
+    "zambie": "zambia", "afrique du sud": "south africa", "nigeria": "nigeria", "senegal": "senegal",
+    "cote d'ivoire": "ivory coast", "birmanie": "myanmar", "cambodge": "cambodia", "vietnam": "vietnam",
+    "viet nam": "vietnam", "inde": "india", "chine": "china", "indonesie": "indonesia", "laos": "laos",
+    "zimbabwe": "zimbabwe", "malawi": "malawi", "ghana": "ghana", "mali": "mali", "kenya": "kenya",
+    "yaounde": "yaounde", "addis-abeba": "addis ababa", "addis abeba": "addis ababa",
+}
+
+
+def _with_english_places(norm_msg: str) -> str:
+    extra = [en for fr, en in FR_EN_PLACES.items() if re.search(rf"(?<![a-z0-9]){re.escape(fr)}(?![a-z0-9])", norm_msg)]
+    return norm_msg + (" " + " ".join(extra) if extra else "")
+
+
 _TEACHER_RE = re.compile(r"\b(enseignant|enseignante|enseignants|enseignantes|teacher|teachers|formateur|formateurs|professeur|professeurs)\b")
 _PARTICIPANT_RE = re.compile(r"\b(participant|participante|participants|participantes|apprenant|apprenants|stagiaire|stagiaires|inscrit|inscrits|attendee|attendees|learner|learners|trainee|trainees)\b")
 _EVENT_RE = re.compile(r"\b(evenement|evenements|event|events|formation|formations|atelier|ateliers|workshop|workshops)\b")
@@ -116,8 +132,9 @@ def extract_filters_rules(
     else:
         entity = "evenements"
 
-    city = _find_place(m, cities or [])
-    country = _find_place(m, countries or [])
+    m_places = _with_english_places(m)
+    city = _find_place(m_places, cities or [])
+    country = _find_place(m_places, countries or [])
     year_match = _YEAR_RE.search(m)
     year = int(year_match.group(1)) if year_match else None
 
@@ -251,8 +268,8 @@ async def resolve_filters(db: AsyncSession, message: str) -> DataFilters | None:
         return by_rules  # règles prioritaires si elles ont détecté une requête
     if by_rules is None:
         # normalise ville/pays sur les valeurs connues
-        m_city = _find_place(_norm(by_llm.city or ""), cities) if by_llm.city else None
-        m_country = _find_place(_norm(by_llm.country or ""), countries) if by_llm.country else None
+        m_city = _find_place(_with_english_places(_norm(by_llm.city or "")), cities) if by_llm.city else None
+        m_country = _find_place(_with_english_places(_norm(by_llm.country or "")), countries) if by_llm.country else None
         updates: dict[str, Any] = {}
         if m_city:
             updates["city"] = m_city

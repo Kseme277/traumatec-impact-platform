@@ -23,7 +23,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import String, cast, extract, func, select
+from sqlalchemy import String, cast, extract, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -115,17 +115,35 @@ class GlobalParticipantStats(BaseModel):
     recent_registrations: list[RecentRegistration]
 
 
+def _event_scope(user: AuthenticatedUser):
+    """Périmètre du tableau de bord selon le rôle : admin = tout ; support = ses événements (responsable
+    organisation) ; contrôle / validation = événements ayant un paquet documentaire dans le workflow."""
+    if user.is_admin:
+        return None
+    conds = []
+    if "support_administratif" in user.roles:
+        conds.append(Event.organizer_responsible_user_id == user.id)
+    if "controle_procedure" in user.roles or "validateur" in user.roles:
+        conds.append(text("events.events.id IN (SELECT event_id FROM docgen.generation_jobs WHERE status = 'completed')"))
+    if not conds:
+        return Event.id.is_(None)  # aucun rôle reconnu : rien
+    return or_(*conds) if len(conds) > 1 else conds[0]
+
+
 @router.get("/stats", response_model=GlobalParticipantStats)
 async def global_participant_stats(
     year: int | None = Query(None, ge=1900, le=2200),
     country: str | None = Query(None, max_length=128),
-    _: AuthenticatedUser = Depends(get_current_user),  # tableau de bord de tous les rôles
+    user: AuthenticatedUser = Depends(get_current_user),  # tableau de bord de tous les rôles
     db: AsyncSession = Depends(get_db),
 ) -> GlobalParticipantStats:
     today = datetime.now(timezone.utc).date()
     country_f = country.strip().lower() if country and country.strip() else None
 
     ev_filters = []
+    scope = _event_scope(user)
+    if scope is not None:
+        ev_filters.append(scope)
     if country_f:
         ev_filters.append(func.lower(Event.country) == country_f)
     filters = list(ev_filters)

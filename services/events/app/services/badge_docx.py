@@ -342,13 +342,16 @@ def _fill_badge(cell, badge: BadgeData, event, title: str, venue: str, fmt: Badg
     kind, rest = bi.split_title(title)
     where = ", ".join(x for x in [event.city, event.country] if x).upper()
     avail_pt = heights[0] / 25.4 * 72 - h * 0.035 * 2.83 - 1 - (w * 0.40 * 220 / 718) / 25.4 * 72 - (11 * s if where else 4) - 4
-    if kind:
-        ksz = 17 * s
-        q = _line(c, False, space_before=3 * s, line_pt=ksz * 1.05)
-        _text(q, kind.upper(), ksz, TITLE, head=True)
-        avail_pt -= ksz * 1.05 + 3 * s
+    if kind:  # mot-clé du type (« COURS ») : petit repère au-dessus du titre
+        ksz = 6.6 * s
+        q = _line(c, False, space_before=3 * s, line_pt=ksz * 1.2)
+        _text(q, kind.upper(), ksz, GREEN_DARK, spacing=2.6 * s)
+        avail_pt -= ksz * 1.2 + 3 * s
     pt_w = safe / 25.4 * 72  # largeur disponible en points
-    for sizes, max_lines in (([11 * s, 10 * s, 9 * s, 8 * s, 7.4 * s], 3), ([7 * s, 6.4 * s, 5.8 * s, 5.2 * s], 4)):
+    for sizes, max_lines in (
+        ([17 * s, 15.5 * s, 14 * s, 12.5 * s, 11 * s, 10 * s, 9 * s, 8 * s], 3),
+        ([7.4 * s, 6.8 * s, 6.2 * s, 5.6 * s, 5.0 * s], 4),
+    ):
         size, lines = bi.fit_text((rest or title).upper(), sizes, pt_w, max_lines, narrow=True)
         if len(lines) * size * 1.1 <= avail_pt:
             break

@@ -123,7 +123,7 @@ TIP n'est pas un outil isolé. Elle complète l'écosystème Traumatec.
 #### Exclus ou non prioritaires
 
 - Espace participant connecté, paiements en ligne (voir EVOLUTIONS_V3)
-- Édition en ligne des documents (OnlyOffice retiré ; Collabora à l'étude)
+- Édition en ligne des documents (ONLYOFFICE)
 - Chatbot métier dédié, signature électronique qualifiée (eIDAS)
 - Envoi automatique serveur du paquet au responsable national (remplacé par mailto + notifications)
 - Génération PDF systématique (les PDF existants sont copiés ; la sortie principale est Office)
@@ -216,7 +216,7 @@ Les besoins fonctionnels (BF) sont numérotés selon l'ordre d'utilisation. La p
 | BF-27 | Modèles Excel téléchargeables (événements, participants) | Élevée | ✅ Livré |
 | BF-28 | Assistant IA (commandes naturelles, analyse) | Moyenne | ✅ Livré |
 | BF-29 | Référentiels responsables nationaux et enseignants | Élevée | ✅ Livré |
-| BF-30 | Édition en ligne des templates et certificats (OnlyOffice retiré ; Collabora à l'étude, correction par téléchargement/téléversement en attendant) | Élevée | Retiré |
+| BF-30 | Édition en ligne des templates et certificats (ONLYOFFICE) | Élevée | Fait |
 | BF-31 | Connexion identifiant + mot de passe, « rester connecté », mot de passe oublié, Google Identity | Critique | ✅ Livré |
 | BF-36 | Inscription publique par lien d'événement (`/inscription/:eventId`), anti-doublons e-mail/téléphone | Critique | ✅ Livré |
 | BF-42 | Badges QR et présence par jour ; badges Word à la taille nette (1 par page) ou en planche A4 ; envoi des badges par e-mail (individuel et groupé) | Élevée | ✅ Livré |

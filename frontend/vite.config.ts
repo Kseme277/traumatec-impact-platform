@@ -90,6 +90,13 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
+      "/onlyoffice": {
+        target: isDockerDev
+          ? "http://onlyoffice:80"
+          : (process.env.VITE_ONLYOFFICE_URL ?? "http://127.0.0.1:9980"),
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/onlyoffice/, ""),
+      },
       ...apiProxies,
     },
   },

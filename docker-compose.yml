@@ -163,6 +163,16 @@ services:
       minio:
         condition: service_started
 
+  onlyoffice:
+    image: onlyoffice/documentserver:8.0.1
+    environment:
+      JWT_ENABLED: "false"
+      # Autorise catalog:8003 / minio (réseau Docker) — sinon « Échec du téléchargement »
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
+      ALLOW_META_IP_ADDRESS: "true"
+    ports:
+      - "${ONLYOFFICE_PORT:-9980}:80"
+
   catalog:
     build:
       context: .
@@ -188,6 +198,9 @@ services:
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
       MINIO_BUCKET: ${MINIO_BUCKET:-tip-documents}
       SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:?SESSION_JWT_SECRET requis (voir .env.example)}
+      ONLYOFFICE_PUBLIC_URL: ${ONLYOFFICE_PUBLIC_URL:-http://localhost:9980}
+      CATALOG_INTERNAL_URL: http://catalog:8003
+      ONLYOFFICE_FILE_SECRET: ${ONLYOFFICE_FILE_SECRET:-change-me-onlyoffice-file-secret}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       NVIDIA_API_BASE_URL: ${NVIDIA_API_BASE_URL:-https://integrate.api.nvidia.com/v1}
       NVIDIA_CLASSIFIER_MODEL: ${NVIDIA_CLASSIFIER_MODEL:-meta/llama-3.3-70b-instruct}
@@ -255,6 +268,9 @@ services:
       NVIDIA_CLASSIFIER_MAX_TOKENS: ${NVIDIA_CLASSIFIER_MAX_TOKENS:-256}
       DOCGEN_INTERNAL_URL: http://docgen:8004
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
+      ONLYOFFICE_PUBLIC_URL: ${ONLYOFFICE_PUBLIC_URL:-http://localhost:9980}
+      ONLYOFFICE_INTERNAL_URL: http://onlyoffice
+      ONLYOFFICE_FILE_SECRET: ${ONLYOFFICE_FILE_SECRET:-change-me-onlyoffice-file-secret}
       PYTHONPATH: /packages/tip-common
     volumes:
       - ./services/docgen/app:/app/app

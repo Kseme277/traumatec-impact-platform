@@ -194,3 +194,7 @@ class PackageCatalogResponse(BaseModel):
     categories: list[dict]
     types: dict[str, list[dict]]
 
+
+class TemplateEditorConfigResponse(BaseModel):
+    document_server_url: str
+    config: dict

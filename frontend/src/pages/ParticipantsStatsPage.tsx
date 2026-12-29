@@ -439,23 +439,15 @@ export default function ParticipantsStatsPage() {
       </h2>
       <div className="row">
         <Kpi color="info" icon="fas fa-users" value={num(ov?.registered)} label={t("pStats.kpiRegistered")} />
-        <Kpi color="info" icon="fas fa-user" value={num(ov?.participants)} label={t("pStats.kpiParticipants")} />
-        <Kpi color="info" icon="fas fa-chalkboard-teacher" value={num(ov?.teachers)} label={t("pStats.kpiTeachers")} />
         <Kpi color="success" icon="fas fa-user-check" value={ov ? `${num(ov.present)} (${ov.attendance_rate}%)` : "—"} label={t("pStats.kpiPresentRate")} />
-        <Kpi color="info" icon="fas fa-globe-africa" value={num(ov?.countries)} label={t("pStats.kpiCountries")} />
-      </div>
-      <div className="row">
-        <Kpi color="info" icon="fas fa-city" value={num(ov?.cities)} label={t("pStats.kpiCities")} />
-        <Kpi color="info" icon="fas fa-calendar-alt" value={num(ov?.events)} label={t("pStats.kpiEvents")} />
+        <Kpi color="info" icon="fas fa-chalkboard-teacher" value={num(ov?.teachers)} label={t("pStats.kpiTeachers")} />
         <Kpi color="success" icon="fas fa-award" value={num(ov?.certified)} label={t("pStats.kpiCertified")} />
-        <Kpi color="info" icon="fas fa-envelope" value={num(ov?.with_email)} label={t("pStats.kpiEmails")} />
-        <Kpi color="danger" icon="fas fa-envelope-open" value={num(ov?.without_email)} label={t("pStats.kpiNoEmail")} />
-        <Kpi color="warning" icon="fas fa-user-plus" value={num(ov?.new_this_month)} label={t("pStats.kpiNewMonth")} />
       </div>
       <div className="row">
-        <Kpi color="info" icon="fas fa-venus" value={num(ov?.women)} label={t("pStats.kpiWomen")} />
-        <Kpi color="info" icon="fas fa-mars" value={num(ov?.men)} label={t("pStats.kpiMen")} />
-        <Kpi color="info" icon="fas fa-percentage" value={ov ? `${ov.women_rate}%` : "—"} label={t("pStats.kpiWomenRate")} />
+        <Kpi color="info" icon="fas fa-calendar-alt" value={num(ov?.events)} label={t("pStats.kpiEvents")} />
+        <Kpi color="info" icon="fas fa-globe-africa" value={num(ov?.countries)} label={t("pStats.kpiCountries")} />
+        <Kpi color="info" icon="fas fa-venus" value={ov ? `${ov.women_rate}%` : "—"} label={t("pStats.kpiWomenRate")} />
+        <Kpi color="danger" icon="fas fa-envelope-open" value={num(ov?.without_email)} label={t("pStats.kpiNoEmail")} />
       </div>
 
       <Card
@@ -572,14 +564,8 @@ export default function ParticipantsStatsPage() {
         <Kpi color="success" icon="fas fa-user-check" value={num(k?.present)} label={t("pStats.kpiPresent")} />
         <Kpi color="info" icon="fas fa-percentage" value={k ? `${k.attendance_rate}%` : "—"} label={t("pStats.kpiRate")} />
         <Kpi color="info" icon="fas fa-chalkboard-teacher" value={num(k?.teachers)} label={t("pStats.kpiTeachers")} />
-        <Kpi color="info" icon="fas fa-globe-africa" value={num(k?.countries)} label={t("pStats.kpiCountries")} />
-        <Kpi color="info" icon="fas fa-calendar-alt" value={num(k?.events)} label={t("pStats.kpiEvents")} />
         <Kpi color="success" icon="fas fa-award" value={num(k?.certified)} label={t("pStats.kpiCertified")} />
-        <Kpi color="info" icon="fas fa-envelope" value={num(k?.with_email)} label={t("pStats.kpiEmails")} />
-        <Kpi color="danger" icon="fas fa-envelope-open" value={num(k?.without_email)} label={t("pStats.kpiNoEmail")} />
-        <Kpi color="info" icon="fas fa-venus" value={num(k?.women)} label={t("pStats.kpiWomen")} />
-        <Kpi color="info" icon="fas fa-mars" value={num(k?.men)} label={t("pStats.kpiMen")} />
-        <Kpi color="info" icon="fas fa-percentage" value={k ? `${k.women_rate}%` : "—"} label={t("pStats.kpiWomenRate")} />
+        <Kpi color="info" icon="fas fa-venus" value={k ? `${k.women_rate}%` : "—"} label={t("pStats.kpiWomenRate")} />
       </div>
 
       <div className="row">

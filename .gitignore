@@ -39,3 +39,8 @@ htmlcov/
 Packages/*/
 package-zips/
 
+
+# Dossiers de travail / références locales (non versionnés)
+admin/
+out/
+TIP screenshot/

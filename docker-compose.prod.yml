@@ -49,6 +49,9 @@ services:
   docgen-gc:
     volumes: []
 
+  onlyoffice:
+    ports: !reset []
+
   frontend:
     build:
       context: ./frontend

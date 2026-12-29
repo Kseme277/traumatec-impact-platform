@@ -61,7 +61,7 @@ flowchart TB
 
 ## Services retirés
 
-Clerk (remplacé par Google + identifiant/mot de passe), OnlyOffice (édition en ligne retirée ; alternative à choisir, **Collabora** en piste principale), GuideHub (autonome), monitoring Prometheus / Grafana / cAdvisor, pages Référentiels et Stockage du frontend. Stockage consultable via la console MinIO. Un démarrage léger est fourni (`docker-compose.lite.yml`, sans `analytics` ni `nginx`).
+Clerk (remplacé par Google + identifiant/mot de passe), GuideHub (autonome), monitoring Prometheus / Grafana / cAdvisor, pages Référentiels et Stockage du frontend. Stockage consultable via la console MinIO. Un démarrage léger est fourni (`docker-compose.lite.yml`, sans `analytics` ni `nginx`).
 
 ```mermaid
 flowchart LR

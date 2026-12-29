@@ -16,7 +16,7 @@ from html import escape
 from app.core.config import Settings, get_settings
 from app.models.event import Event
 from app.models.participant import Participant
-from app.services.badge_image import NAVY, GREEN, badge_title, event_venue, format_dates, render_badge_png
+from app.services.badge_image import NAVY, GREEN, badge_title, event_venue, format_dates, png_to_pdf, render_badge_png
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ def build_badge_message(settings: Settings, event: Event, participant: Participa
 <div style="color:#cbd5e1;font-size:13px;margin-top:4px;">{details}</div></td></tr>
 <tr><td style="padding:28px;">
 <p style="margin:0 0 12px;font-size:16px;">Bonjour {name},</p>
-<p style="margin:0 0 20px;font-size:14px;line-height:1.5;">Votre inscription est enregistrée. Voici votre badge : présentez-le (sur votre téléphone ou imprimé) à l'accueil de l'événement ; votre présence sera enregistrée à partir de votre nom ou du numéro inscrit sur le badge. Il est aussi joint à ce message au format PNG.</p>
+<p style="margin:0 0 20px;font-size:14px;line-height:1.5;">Votre inscription est enregistrée. Voici votre badge : présentez-le (sur votre téléphone ou imprimé) à l'accueil de l'événement ; votre présence sera enregistrée à partir de votre nom ou du numéro inscrit sur le badge. Il est aussi joint à ce message au format PDF (à imprimer ou à conserver sur votre téléphone).</p>
 <div style="text-align:center;margin:0 0 20px;"><img src="cid:{cid[1:-1]}" alt="Badge {escape(participant.badge_code or '')}" width="300" style="max-width:100%;height:auto;border:1px solid #e2e8f0;border-radius:12px;"></div>
 <div style="text-align:center;margin:0 0 20px;"><a href="{escape(link)}" style="display:inline-block;background:{_NAVY};color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 26px;border-radius:8px;border-bottom:3px solid {_GREEN};">Voir mon badge et le programme</a></div>
 <p style="margin:0;font-size:12px;color:#64748b;text-align:center;">Numéro de badge : <b>{escape(participant.badge_code or '')}</b></p>
@@ -67,7 +67,7 @@ def build_badge_message(settings: Settings, event: Event, participant: Participa
 </table></td></tr></table></body></html>"""
     message.add_alternative(html, subtype="html")
     message.get_payload()[1].add_related(png, "image", "png", cid=cid)
-    message.add_attachment(png, maintype="image", subtype="png", filename=f"badge-{participant.badge_code}.png")
+    message.add_attachment(png_to_pdf(png), maintype="application", subtype="pdf", filename=f"badge-{participant.badge_code}.pdf")
     return message
 
 

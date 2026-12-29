@@ -88,6 +88,7 @@ export default function App() {
               <Route path="/participants/:participantId" element={<ParticipantDetailPage />} />
               <Route path="/evenements/:id/participants" element={<EventParticipantsPage />} />
               <Route path="/evenements/:id/presence" element={<EventAttendancePage />} />
+              <Route path="/presence/:id" element={<EventAttendancePage mobile />} />
               <Route path="/evenements/:id/badges" element={<EventBadgesPage />} />
               <Route path="/documents/generation" element={<DocumentsGenerationPage />} />
               <Route path="/documents/generation/:eventId" element={<DocumentsGenerationDetailPage />} />

@@ -172,7 +172,7 @@ docker compose up --build
 
 > **Google en dev** : l'origine de la page doit figurer dans les **origines JavaScript autorisées** (`http://localhost:5173`, `http://localhost:8080`). Évitez **`https://localhost:5173`** : Vite n'a pas de certificat TLS sur ce port. Nginx route `/api/auth/` vers identity et sa CSP autorise `accounts.google.com/gsi`.
 
-> **Monitoring** : il n'y a plus de Prometheus / Grafana / cAdvisor ; l'espace de stockage se consulte via la console MinIO (`:9001`) ; la page admin *Stockage* n'existe plus. Pas d'OnlyOffice : l'édition en ligne est retirée (alternative Collabora à l'étude).
+> **Monitoring** : il n'y a plus de Prometheus / Grafana / cAdvisor ; l'espace de stockage se consulte via la console MinIO (`:9001`) ; la page admin *Stockage* n'existe plus. Édition en ligne : ONLYOFFICE (`ONLYOFFICE_PORT`, `ONLYOFFICE_PUBLIC_URL`, `ONLYOFFICE_FILE_SECRET`).
 
 ### MinIO (stockage documents)
 
@@ -301,4 +301,4 @@ La documentation et les guides procédures sont hébergés dans l'application Gu
 | `MINIO_*` | catalog, events, docgen | Connexion bucket documents |
 | `MINIO_CONSOLE_PORT` | docker | Console MinIO (9001) |
 
-Variables supprimées (monitoring, OnlyOffice, Clerk, GuideHub) : `GUIDES_*`, `VITE_GUIDES_*`, `INFRA_BASIC_AUTH_*`, `PROMETHEUS_PORT`, `GRAFANA_*`, `CADVISOR_PORT`, `CLERK_*`, `VITE_CLERK_*`, `BOOTSTRAP_ADMIN_CLERK_ID`, `CLERK_WEBHOOK_SECRET`, `INVITATION_SMTP_FALLBACK`.
+Variables supprimées (monitoring, Clerk, GuideHub) : `GUIDES_*`, `VITE_GUIDES_*`, `INFRA_BASIC_AUTH_*`, `PROMETHEUS_PORT`, `GRAFANA_*`, `CADVISOR_PORT`, `CLERK_*`, `VITE_CLERK_*`, `BOOTSTRAP_ADMIN_CLERK_ID`, `CLERK_WEBHOOK_SECRET`, `INVITATION_SMTP_FALLBACK`.

@@ -1,4 +1,4 @@
-import type { EditorKind } from "../../api/docEdit";
+import type { EditorKind } from "../../api/onlyoffice";
 
 /** Extensions pour lesquelles l'éditeur en ligne est proposé (.doc affiche un message explicite). */
 export function canOpenInEditor(path: string | null | undefined): boolean {

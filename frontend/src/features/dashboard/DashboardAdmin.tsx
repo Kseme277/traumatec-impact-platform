@@ -12,10 +12,8 @@ import { useTheme } from "../../context/ThemeContext";
 import { useTranslation } from "../../i18n/useTranslation";
 import { apexThemeOptions, chartGridColor, chartMutedTextColor, CHART_COLORS } from "../../lib/chartTheme";
 import { formatRelativeTime } from "../../lib/formatRelativeTime";
-import { useEvents } from "../events/useEvents";
 import { useRoleLabel } from "../participants/RoleSelect";
-import { Knob, StatBox } from "./DashboardBoxes";
-import MiniCalendarCard from "./MiniCalendarCard";
+import { StatBox } from "./DashboardBoxes";
 import { useParticipantStats } from "./useParticipantStats";
 
 const DASH = "—";
@@ -29,17 +27,35 @@ function initials(name: string): string {
     .join("");
 }
 
-/** `children` : bloc propre au rôle (file de travail, workflow), affiché sous l'en-tête avant les statistiques communes. */
-export default function DashboardAdmin({ children }: { children?: ReactNode } = {}) {
+export interface DashboardLayoutProps {
+  /** Indicateurs clés propres au rôle (remplacent les 4 tuiles globales). */
+  kpis?: ReactNode;
+  /** Graphique propre au rôle (statut des paquets), à côté du graphique des inscriptions. */
+  aside?: ReactNode;
+  /** Liste de travail du rôle (derniers paquets, historique). */
+  panel?: ReactNode;
+  /** Boutons d'accès rapide. */
+  actions?: ReactNode;
+}
+
+/**
+ * Tableau de bord, organisé du plus synthétique au plus détaillé :
+ * 1. indicateurs clés (4 tuiles) ; 2. graphiques (tendance + répartition) ; 3. listes d'action.
+ * Admin : tuiles globales, graphique d'inscriptions + carte, à préparer + dernières inscriptions.
+ * Autres rôles : tuiles du rôle, inscriptions + statut des paquets, liste de travail + à préparer / pays.
+ */
+export default function DashboardAdmin({ kpis, aside, panel, actions }: DashboardLayoutProps = {}) {
   const { t, localeTag } = useTranslation();
-  const { tipUser } = useTipAuth();
+  const { tipUser, hasRole } = useTipAuth();
+  const isAdmin = hasRole("administrateur");
+  const canPrepare = isAdmin || hasRole("support_administratif");
+  const scopeNote = isAdmin ? null : hasRole("support_administratif") ? t("dashStats.scopeSupport") : t("dashStats.scopeReview");
   const { theme } = useTheme();
   const isDark = theme === "dark";
   const roleLabel = useRoleLabel();
   const [year, setYear] = useState("");
   const [tab, setTab] = useState<"area" | "donut">("area");
   const { stats, isLoading, error } = useParticipantStats(year);
-  const { stats: eventStats } = useEvents({ withStats: true });
 
   const currentYear = new Date().getFullYear();
   const yearOptions = useMemo(() => {
@@ -59,10 +75,7 @@ export default function DashboardAdmin({ children }: { children?: ReactNode } = 
   const num = (n: number | undefined) => (stats && n !== undefined ? n.toLocaleString(localeTag) : DASH);
 
   const roleCount = (role: string) => stats?.by_role.find((r) => r.role === role)?.count ?? 0;
-  const learners = stats ? stats.by_role.filter((r) => r.role !== "enseignant").reduce((a, r) => a + r.count, 0) : 0;
   const teachers = roleCount("enseignant");
-  const total = stats?.total ?? 0;
-  const pct = (n: number, d: number) => (d > 0 ? (n / d) * 100 : 0);
 
   const months = useMemo(() => {
     const fmt = new Intl.DateTimeFormat(localeTag, { month: "short" });
@@ -101,30 +114,178 @@ export default function DashboardAdmin({ children }: { children?: ReactNode } = 
     legend: { position: "bottom" },
   };
 
-  const evolutionOptions: ApexOptions = {
-    chart: {
-      type: "line",
-      fontFamily: "Source Sans Pro, sans-serif",
-      foreColor: "rgba(255,255,255,.85)",
-      toolbar: { show: false },
-      background: "transparent",
-    },
-    theme: { mode: "dark" },
-    tooltip: { theme: "dark" },
-    colors: ["#ffffff"],
-    stroke: { curve: "smooth", width: 3 },
-    dataLabels: { enabled: false },
-    grid: { borderColor: "rgba(255,255,255,.25)", strokeDashArray: 4 },
-    xaxis: { categories: months, axisBorder: { show: false }, axisTicks: { show: false } },
-    yaxis: { labels: { formatter: (v) => String(Math.round(v)) } },
-  };
-
   const cityMarkers = useCityMarkers(stats?.by_city);
   const countryMarkers = cityMarkers.length > 0 ? cityMarkers : (stats?.by_country ?? []).flatMap((c) => {
     const latLng = resolveCoords(c.country);
     return latLng ? [{ latLng, name: `${c.country} (${c.count})` }] : [];
   });
   const attendanceValue = stats && stats.attendance.expected > 0 ? `${stats.attendance.rate}` : null;
+
+  const hasRoleView = Boolean(kpis);
+  const cardReg = (
+  <div className="card">
+    <div className="card-header d-flex align-items-center">
+      <h3 className="card-title">
+        <i className="fas fa-chart-pie mr-1" />
+        {t("dashStats.registrations")}
+        {stats ? ` ${stats.months_year}` : ""}
+      </h3>
+      <ul className="nav nav-pills ml-auto">
+        <li className="nav-item">
+          <button type="button" className={`nav-link${tab === "area" ? " active" : ""}`} onClick={() => setTab("area")}>
+            {t("dashStats.area")}
+          </button>
+        </li>
+        <li className="nav-item">
+          <button type="button" className={`nav-link${tab === "donut" ? " active" : ""}`} onClick={() => setTab("donut")}>
+            {t("dashStats.donut")}
+          </button>
+        </li>
+      </ul>
+    </div>
+    <div className="card-body">
+      {isLoading || error || !stats ? (
+        <div className="text-center text-muted py-5">{DASH}</div>
+      ) : tab === "area" ? (
+        <Chart
+          key={`area-${theme}`}
+          options={areaOptions}
+          type="area"
+          height={300}
+          series={[
+            { name: t("dashStats.learners"), data: stats.by_month.map((m) => m.participants) },
+            { name: t("dashStats.teachers"), data: stats.by_month.map((m) => m.enseignants) },
+          ]}
+        />
+      ) : stats.by_role.length === 0 ? (
+        <div className="text-center text-muted py-5">{DASH}</div>
+      ) : (
+        <Chart
+          key={`donut-${theme}`}
+          options={donutOptions}
+          type="donut"
+          height={300}
+          series={stats.by_role.map((r) => r.count)}
+        />
+      )}
+    </div>
+  </div>
+  );
+  const cardCountry = (
+  <div className="card bg-gradient-primary">
+    <div className="card-header border-0">
+      <h3 className="card-title">
+        <i className="fas fa-map-marker-alt mr-1" />
+        {t("dashStats.byCountry")}
+      </h3>
+    </div>
+    <div className="card-body">
+      {(stats?.by_country ?? []).length === 0 ? (
+        <div className="text-center py-3">{DASH}</div>
+      ) : (
+        <>
+          <div style={{ height: 230 }}>
+            <VectorMap
+              key={countryMarkers.length}
+              map={worldMill}
+              backgroundColor="transparent"
+              zoomOnScroll={false}
+              markersSelectable={false}
+              markers={countryMarkers}
+              regionStyle={{ initial: { fill: "rgba(255,255,255,.85)", stroke: "none" } }}
+              markerStyle={{ initial: { fill: "#2f5566", stroke: "#fff", "stroke-width": 1, r: 6 } as Record<string, string | number> }}
+            />
+          </div>
+          <div className="mt-2">
+            {stats!.by_country.slice(0, 5).map((c) => (
+              <div key={c.country} className="d-flex justify-content-between small">
+                <span>{c.country}</span>
+                <strong>{c.count.toLocaleString(localeTag)}</strong>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  </div>
+  );
+  const cardUpcoming = (
+  <div className="card">
+    <div className="card-header">
+      <h3 className="card-title">
+        <i className="ion ion-clipboard mr-1" />
+        {t("dashStats.toPrepare")}
+      </h3>
+    </div>
+    <div className="card-body p-0">
+      <ul className="todo-list list-unstyled mb-0">
+        {(stats?.upcoming ?? []).map((ev) => {
+          const color = ev.days_left <= 3 ? "danger" : ev.days_left <= 14 ? "warning" : "info";
+          const badge =
+            ev.days_left === 0
+              ? t("dashStats.today")
+              : ev.days_left === 1
+                ? t("dashStats.tomorrow")
+                : t("dashStats.daysLeft").replace("{n}", String(ev.days_left));
+          return (
+            <li key={ev.event_id} className="d-flex align-items-center px-3 py-2 border-bottom">
+              <i className="far fa-calendar-alt text-muted mr-3" />
+              <Link to={`/evenements/${ev.event_id}`} className="text">
+                {ev.title}
+                {ev.city ? <small className="text-muted"> — {ev.city}</small> : null}
+              </Link>
+              <small className={`badge badge-${color} ml-auto`}>
+                <i className="far fa-clock mr-1" />
+                {badge}
+              </small>
+            </li>
+          );
+        })}
+        {!stats || stats.upcoming.length === 0 ? (
+          <li className="px-3 py-3 text-muted text-center">{DASH}</li>
+        ) : null}
+      </ul>
+    </div>
+  </div>
+  );
+  const cardRecent = (
+  <div className="card">
+    <div className="card-header">
+      <h3 className="card-title">
+        <i className="fas fa-user-plus mr-1" />
+        {t("dashStats.recent")}
+      </h3>
+    </div>
+    <div className="card-body p-0">
+      <ul className="list-unstyled mb-0">
+        {(stats?.recent_registrations ?? []).map((r) => (
+          <li key={r.participant_id} className="d-flex align-items-center px-3 py-2 border-bottom">
+            <span
+              className="d-inline-flex align-items-center justify-content-center rounded-circle bg-info mr-3 flex-shrink-0"
+              style={{ width: "2.2rem", height: "2.2rem", fontSize: ".8rem", fontWeight: 700 }}
+            >
+              {initials(r.full_name)}
+            </span>
+            <div className="min-w-0">
+              <Link to={`/participants/${r.participant_id}`} className="font-weight-bold">
+                {r.full_name}
+              </Link>
+              <div className="text-muted small text-truncate">
+                {roleLabel(r.role)} · {r.event_title}
+              </div>
+            </div>
+            <small className="text-muted ml-auto pl-2 text-nowrap">
+              {formatRelativeTime(r.created_at, localeTag)}
+            </small>
+          </li>
+        ))}
+        {!stats || stats.recent_registrations.length === 0 ? (
+          <li className="px-3 py-3 text-muted text-center">{DASH}</li>
+        ) : null}
+      </ul>
+    </div>
+  </div>
+  );
 
   return (
     <>
@@ -133,24 +294,34 @@ export default function DashboardAdmin({ children }: { children?: ReactNode } = 
         <h1 className="h4 mb-0">
           {t("dashboard.greeting")}, {tipUser?.prenom}
         </h1>
-        <select
-          className="form-control form-control-sm w-auto"
-          aria-label={t("dashStats.year")}
-          value={year}
-          onChange={(e) => setYear(e.target.value)}
-        >
-          <option value="">{t("dashStats.allYears")}</option>
-          {yearOptions.map((y) => (
-            <option key={y.value} value={y.value}>
-              {y.label}
-            </option>
-          ))}
-        </select>
+        <div className="d-flex align-items-center" style={{ gap: ".5rem" }}>
+          {actions}
+          <select
+            className="form-control form-control-sm w-auto"
+            aria-label={t("dashStats.year")}
+            value={year}
+            onChange={(e) => setYear(e.target.value)}
+          >
+            <option value="">{t("dashStats.allYears")}</option>
+            {yearOptions.map((y) => (
+              <option key={y.value} value={y.value}>
+                {y.label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      {children}
+      {scopeNote ? (
+        <p className="small text-muted mb-3">
+          <i className="fas fa-filter mr-1" />
+          {scopeNote}
+        </p>
+      ) : null}
 
-      <div className="row">
+      {/* 1. Indicateurs clés */}
+      {hasRoleView ? kpis : (
+<div className="row">
         <div className="col-lg-3 col-6">
           <StatBox
             color="info"
@@ -208,213 +379,18 @@ export default function DashboardAdmin({ children }: { children?: ReactNode } = 
           />
         </div>
       </div>
+      )}
 
+      {/* 2. Graphiques */}
       <div className="row">
-        <section className="col-lg-7">
-          <div className="card">
-            <div className="card-header d-flex align-items-center">
-              <h3 className="card-title">
-                <i className="fas fa-chart-pie mr-1" />
-                {t("dashStats.registrations")}
-                {stats ? ` ${stats.months_year}` : ""}
-              </h3>
-              <ul className="nav nav-pills ml-auto">
-                <li className="nav-item">
-                  <button type="button" className={`nav-link${tab === "area" ? " active" : ""}`} onClick={() => setTab("area")}>
-                    {t("dashStats.area")}
-                  </button>
-                </li>
-                <li className="nav-item">
-                  <button type="button" className={`nav-link${tab === "donut" ? " active" : ""}`} onClick={() => setTab("donut")}>
-                    {t("dashStats.donut")}
-                  </button>
-                </li>
-              </ul>
-            </div>
-            <div className="card-body">
-              {isLoading || error || !stats ? (
-                <div className="text-center text-muted py-5">{DASH}</div>
-              ) : tab === "area" ? (
-                <Chart
-                  key={`area-${theme}`}
-                  options={areaOptions}
-                  type="area"
-                  height={300}
-                  series={[
-                    { name: t("dashStats.learners"), data: stats.by_month.map((m) => m.participants) },
-                    { name: t("dashStats.teachers"), data: stats.by_month.map((m) => m.enseignants) },
-                  ]}
-                />
-              ) : stats.by_role.length === 0 ? (
-                <div className="text-center text-muted py-5">{DASH}</div>
-              ) : (
-                <Chart
-                  key={`donut-${theme}`}
-                  options={donutOptions}
-                  type="donut"
-                  height={300}
-                  series={stats.by_role.map((r) => r.count)}
-                />
-              )}
-            </div>
-          </div>
+        <div className="col-lg-8">{cardReg}</div>
+        <div className="col-lg-4">{hasRoleView ? aside : cardCountry}</div>
+      </div>
 
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">
-                <i className="ion ion-clipboard mr-1" />
-                {t("dashStats.toPrepare")}
-              </h3>
-            </div>
-            <div className="card-body p-0">
-              <ul className="todo-list list-unstyled mb-0">
-                {(stats?.upcoming ?? []).map((ev) => {
-                  const color = ev.days_left <= 3 ? "danger" : ev.days_left <= 14 ? "warning" : "info";
-                  const badge =
-                    ev.days_left === 0
-                      ? t("dashStats.today")
-                      : ev.days_left === 1
-                        ? t("dashStats.tomorrow")
-                        : t("dashStats.daysLeft").replace("{n}", String(ev.days_left));
-                  return (
-                    <li key={ev.event_id} className="d-flex align-items-center px-3 py-2 border-bottom">
-                      <i className="far fa-calendar-alt text-muted mr-3" />
-                      <Link to={`/evenements/${ev.event_id}`} className="text">
-                        {ev.title}
-                        {ev.city ? <small className="text-muted"> — {ev.city}</small> : null}
-                      </Link>
-                      <small className={`badge badge-${color} ml-auto`}>
-                        <i className="far fa-clock mr-1" />
-                        {badge}
-                      </small>
-                    </li>
-                  );
-                })}
-                {!stats || stats.upcoming.length === 0 ? (
-                  <li className="px-3 py-3 text-muted text-center">{DASH}</li>
-                ) : null}
-              </ul>
-            </div>
-          </div>
-
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">
-                <i className="fas fa-user-plus mr-1" />
-                {t("dashStats.recent")}
-              </h3>
-            </div>
-            <div className="card-body p-0">
-              <ul className="list-unstyled mb-0">
-                {(stats?.recent_registrations ?? []).map((r) => (
-                  <li key={r.participant_id} className="d-flex align-items-center px-3 py-2 border-bottom">
-                    <span
-                      className="d-inline-flex align-items-center justify-content-center rounded-circle bg-info mr-3 flex-shrink-0"
-                      style={{ width: "2.2rem", height: "2.2rem", fontSize: ".8rem", fontWeight: 700 }}
-                    >
-                      {initials(r.full_name)}
-                    </span>
-                    <div className="min-w-0">
-                      <Link to={`/participants/${r.participant_id}`} className="font-weight-bold">
-                        {r.full_name}
-                      </Link>
-                      <div className="text-muted small text-truncate">
-                        {roleLabel(r.role)} · {r.event_title}
-                      </div>
-                    </div>
-                    <small className="text-muted ml-auto pl-2 text-nowrap">
-                      {formatRelativeTime(r.created_at, localeTag)}
-                    </small>
-                  </li>
-                ))}
-                {!stats || stats.recent_registrations.length === 0 ? (
-                  <li className="px-3 py-3 text-muted text-center">{DASH}</li>
-                ) : null}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <section className="col-lg-5">
-          <div className="card bg-gradient-primary">
-            <div className="card-header border-0">
-              <h3 className="card-title">
-                <i className="fas fa-map-marker-alt mr-1" />
-                {t("dashStats.byCountry")}
-              </h3>
-            </div>
-            <div className="card-body">
-              {(stats?.by_country ?? []).length === 0 ? (
-                <div className="text-center py-3">{DASH}</div>
-              ) : (
-                <>
-                  <div style={{ height: 230 }}>
-                    <VectorMap
-                      key={countryMarkers.length}
-                      map={worldMill}
-                      backgroundColor="transparent"
-                      zoomOnScroll={false}
-                      markersSelectable={false}
-                      markers={countryMarkers}
-                      regionStyle={{ initial: { fill: "rgba(255,255,255,.85)", stroke: "none" } }}
-                      markerStyle={{ initial: { fill: "#2f5566", stroke: "#fff", "stroke-width": 1, r: 6 } as Record<string, string | number> }}
-                    />
-                  </div>
-                  <div className="mt-2">
-                    {stats!.by_country.slice(0, 5).map((c) => (
-                      <div key={c.country} className="d-flex justify-content-between small">
-                        <span>{c.country}</span>
-                        <strong>{c.count.toLocaleString(localeTag)}</strong>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="card bg-gradient-info">
-            <div className="card-header border-0">
-              <h3 className="card-title">
-                <i className="fas fa-th mr-1" />
-                {t("dashStats.evolution")}
-              </h3>
-            </div>
-            <div className="card-body">
-              {stats ? (
-                <Chart
-                  key={`evo-${theme}`}
-                  options={evolutionOptions}
-                  type="line"
-                  height={180}
-                  series={[
-                    {
-                      name: t("dashStats.registrations"),
-                      data: stats.by_month.map((m) => m.participants + m.enseignants),
-                    },
-                  ]}
-                />
-              ) : (
-                <div className="text-center py-5">{DASH}</div>
-              )}
-            </div>
-            <div className="card-footer bg-transparent border-top-0">
-              <div className="row">
-                <div className="col-4">
-                  <Knob label={t("dashStats.learners")} percent={pct(learners, total)} />
-                </div>
-                <div className="col-4">
-                  <Knob label={t("dashStats.teachers")} percent={pct(teachers, total)} />
-                </div>
-                <div className="col-4">
-                  <Knob label={t("dashStats.payers")} percent={pct(stats?.payment.paid ?? 0, total)} />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <MiniCalendarCard calendar={eventStats?.calendar ?? []} />
-        </section>
+      {/* 3. Listes d'action */}
+      <div className="row">
+        <div className="col-lg-6">{hasRoleView ? panel : cardUpcoming}</div>
+        <div className="col-lg-6">{hasRoleView ? (canPrepare ? cardUpcoming : cardCountry) : cardRecent}</div>
       </div>
     </>
   );

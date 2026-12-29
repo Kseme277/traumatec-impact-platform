@@ -1,8 +1,9 @@
+from typing import Literal
 from uuid import UUID
 
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,8 +12,16 @@ from app.core.database import get_db
 from app.models.catalog import EventProfile, PackageTemplate
 from app.schemas.catalog import (
     PackageTemplateResponse,
+    TemplateEditorConfigResponse,
     TemplateUploadResponse,
     TemplateVariablesGuideResponse,
+)
+from app.services.onlyoffice import (
+    build_editor_config,
+    handle_onlyoffice_callback,
+    is_onlyoffice_supported,
+    onlyoffice_file_response,
+    verify_access_token,
 )
 from app.services.template_field_analysis import analyze_template_in_db
 from app.services.template_files import (
@@ -145,6 +154,99 @@ async def deactivate_template(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fichier introuvable")
     template.is_active = False
     await db.commit()
+
+
+@router.get("/{template_id}/editor-config", response_model=TemplateEditorConfigResponse)
+async def template_editor_config(
+    template_id: UUID,
+    mode: Literal["view", "edit"] = "view",
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> TemplateEditorConfigResponse:
+    settings = get_settings()
+    try:
+        template = await get_template_or_404(db, template_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    if not is_onlyoffice_supported(template):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Format non supporté. Utilisez Word (.doc, .docx, .odt) ou Excel (.xlsx, .xls).",
+        )
+    if mode == "edit" and not user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Édition réservée aux administrateurs.",
+        )
+    try:
+        payload = build_editor_config(
+            settings,
+            template,
+            mode=mode,
+            user_id=str(user.id),
+            user_name=f"{user.prenom} {user.nom}".strip(),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    return TemplateEditorConfigResponse(
+        document_server_url=payload["documentServerUrl"],
+        config=payload["config"],
+    )
+
+
+@router.get("/{template_id}/onlyoffice-file")
+async def onlyoffice_template_file(
+    template_id: UUID,
+    token: str | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    settings = get_settings()
+    if not verify_access_token(settings, template_id, "file", token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Jeton ONLYOFFICE invalide")
+
+    try:
+        template = await get_template_or_404(db, template_id)
+        data, filename, content_type = await onlyoffice_file_response(settings, template)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ClientError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Fichier absent du stockage.",
+        ) from exc
+
+    return Response(
+        content=data,
+        media_type=content_type,
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
+
+
+@router.post("/{template_id}/onlyoffice-callback")
+async def onlyoffice_template_callback(
+    template_id: UUID,
+    request: Request,
+    token: str | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> JSONResponse:
+    settings = get_settings()
+    if not verify_access_token(settings, template_id, "callback", token):
+        return JSONResponse({"error": 1}, status_code=status.HTTP_403_FORBIDDEN)
+
+    template = await get_template_or_404(db, template_id)
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": 1})
+
+    try:
+        result = await handle_onlyoffice_callback(db, settings, template, body)
+        return JSONResponse(result)
+    except Exception as exc:
+        logger = __import__("logging").getLogger(__name__)
+        logger.exception("ONLYOFFICE callback échec template=%s: %s", template_id, exc)
+        return JSONResponse({"error": 1})
 
 
 @router.get("/{template_id}/download")

@@ -32,7 +32,7 @@ Ce document décrit ce qui change par rapport à la version 2 du cahier des char
 | Invitations | Clerk envoie l'invitation, copie SMTP en secours | E-mail envoyé par TIP via Google (SMTP ou API Gmail) |
 | Cours et séminaires | Génération du paquet par événement | Listes participants/enseignants par jour d'activité, programme par intervenant |
 | Inscriptions | Pas de portail public, participants importés par Excel | Inscription autonome, badge, support numérique et programme accessibles |
-| Édition en ligne | ONLYOFFICE uniquement, problèmes de chargement | OnlyOffice retiré ; correction par téléchargement/téléversement en attendant une alternative (**Collabora**, piste principale) |
+| Édition en ligne | ONLYOFFICE uniquement, problèmes de chargement | OnlyOffice rétabli (page d'édition unique, sans édition par blocs ni aperçu PDF) |
 | Paiements | Hors périmètre | Cours gratuits ou payants, certificat téléchargeable après paiement |
 
 ---
@@ -152,7 +152,7 @@ Les e-mails de notification et de confirmation d'inscription utilisent le même 
 
 *Correspond à la section « 8. Édition de documents en ligne » de la liste modifiée.*
 
-**Décision : OnlyOffice retiré.** L'intégration ONLYOFFICE (service Document Server, routes d'édition et de prévisualisation, proxy Nginx) a été entièrement supprimée. La correction d'un fichier se fait désormais par **téléchargement, modification hors ligne, puis re-téléversement** (remplacement du fichier template, ou du fichier d'un paquet généré tant qu'il est modifiable). Une alternative d'édition en ligne reste à choisir : **Collabora Online** est la piste principale (à valider selon la charge serveur, BNF-15).
+**Décision (révisée) : OnlyOffice rétabli.** (Historique : il avait été retiré puis réintégré.) L'intégration ONLYOFFICE (service Document Server, routes d'édition et de prévisualisation, proxy Nginx) a été entièrement supprimée. La correction d'un fichier se fait désormais par **téléchargement, modification hors ligne, puis re-téléversement** (remplacement du fichier template, ou du fichier d'un paquet généré tant qu'il est modifiable). Une alternative d'édition en ligne reste à choisir : **Collabora Online** est la piste principale (à valider selon la charge serveur, BNF-15).
 
 ---
 

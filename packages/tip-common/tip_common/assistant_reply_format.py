@@ -5,6 +5,15 @@ from __future__ import annotations
 import re
 
 
+def _inline(text: str) -> str:
+    """Retire le gras/italique/code markdown sans toucher aux identifiants (ex. 2026_Course_Nepal, under_final_validation)."""
+    text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+    text = re.sub(r"(?<![\w])__(.+?)__(?![\w])", r"\1", text)
+    text = re.sub(r"\*(?!\s)(.+?)(?<!\s)\*", r"\1", text)
+    text = re.sub(r"(?<![\w])_(?!\s)(.+?)(?<!\s)_(?![\w])", r"\1", text)
+    return re.sub(r"`(.+?)`", r"\1", text)
+
+
 def normalize_assistant_reply(text: str) -> str:
     """Convertit le markdown courant en texte structuré (puces •, pas de **)."""
     if not text:
@@ -12,25 +21,18 @@ def normalize_assistant_reply(text: str) -> str:
 
     lines: list[str] = []
     for raw in text.splitlines():
-        line = raw.rstrip()
-        stripped = line.strip()
+        stripped = raw.strip()
 
         if re.match(r"^[-*+]\s+", stripped):
-            content = re.sub(r"^[-*+]\s+", "", stripped)
-            lines.append(f"• {content}")
+            lines.append("• " + _inline(re.sub(r"^[-*+]\s+", "", stripped)))
             continue
 
         if re.match(r"^\d+\.\s+", stripped):
             num, rest = re.split(r"\.\s+", stripped, maxsplit=1)
-            lines.append(f"{num}. {rest}")
+            lines.append(f"{num}. {_inline(rest)}")
             continue
 
-        cleaned = stripped
-        cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", cleaned)
-        cleaned = re.sub(r"__(.+?)__", r"\1", cleaned)
-        cleaned = re.sub(r"\*(.+?)\*", r"\1", cleaned)
-        cleaned = re.sub(r"_(.+?)_", r"\1", cleaned)
-        cleaned = re.sub(r"`(.+?)`", r"\1", cleaned)
-        lines.append(cleaned if stripped else "")
+        stripped = re.sub(r"^#{1,6}\s+", "", stripped)
+        lines.append(_inline(stripped) if stripped else "")
 
     return "\n".join(lines).strip()

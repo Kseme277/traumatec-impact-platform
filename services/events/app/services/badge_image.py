@@ -360,15 +360,16 @@ def render_badge_png(
     y = 44 + logo.height + 30
     where = ", ".join(p for p in [city, country] if p).upper()
     zone_bottom = int(H * ROW_TOP) - (62 if where else 14)
-    if kind:
-        ksize = 96
-        d.text((cx, y), kind.upper(), font=font(ksize, True), fill=TITLE, anchor="mt")
-        y += int(ksize * 1.12)
+    if kind:  # mot-clé du type (« COURS ») : petit repère au-dessus du titre, pas plus grand que lui
+        ksize = 36
+        _spaced(d, cx, y, kind.upper(), ksize, GREEN_DARK, 12, weight=700)
+        y += int(ksize * 1.5)
     avail = max(120, zone_bottom - y)
-    for sizes, lines_max in (([80, 72, 64, 58, 52], 3), ([48, 44, 40, 36, 32, 28], 4)):
+    for sizes, lines_max in (([100, 92, 84, 76, 68, 62, 56], 3), ([52, 48, 44, 40, 36, 32, 28], 4)):
         size, lines = fit_text((rest or title).upper(), sizes, inner, lines_max, narrow=True)
         if len(lines) * size * 1.08 <= avail:
             break
+    y += min(70, max(0, int((avail - len(lines) * size * 1.08) / 2)))  # titre court : centré dans la zone haute
     for line in lines:
         d.text((cx, y), line, font=font(int(size), True), fill=TITLE, anchor="mt")
         y += int(size * 1.08)
@@ -461,4 +462,13 @@ def render_badge_png(
 
     out = io.BytesIO()
     img.save(out, format="PNG", optimize=True)
+    return out.getvalue()
+
+
+def png_to_pdf(png: bytes) -> bytes:
+    """PDF à la taille d'une carte CR80 (54 x 85 mm), page = badge, sans marge (impression directe)."""
+    img = Image.open(io.BytesIO(png)).convert("RGB")
+    dpi = img.width / (54 / 25.4)  # 900 px sur 54 mm
+    out = io.BytesIO()
+    img.save(out, format="PDF", resolution=dpi, title="Badge AO Alliance", author="AO Alliance - TIP")
     return out.getvalue()
