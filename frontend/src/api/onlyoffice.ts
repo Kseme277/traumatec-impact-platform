@@ -7,6 +7,8 @@ export interface EditorTarget {
   id: string;
   /** package : identifiant (ou code) du fichier du paquet */
   file?: string | null;
+  /** certificat : nom du .docx du lot (ZIP) à ouvrir */
+  member?: string | null;
 }
 
 export interface OnlyOfficeConfig {
@@ -31,7 +33,8 @@ export function fetchEditorConfig(token: string | null, t: EditorTarget, mode: "
     return apiFetch<OnlyOfficeConfig>(`/v1/generations/${t.id}/files/${enc(t.file ?? "")}/editor-config?mode=${mode}`, token);
   }
   if (t.kind === "certificate") {
-    return apiFetch<OnlyOfficeConfig>(`/v1/certificates/generations/${t.id}/editor-config`, token);
+    const q = t.member ? `?member=${enc(t.member)}` : "";
+    return apiFetch<OnlyOfficeConfig>(`/v1/certificates/generations/${t.id}/editor-config${q}`, token);
   }
   return apiFetch<OnlyOfficeConfig>(`/v1/templates/${t.id}/editor-config?mode=${mode}`, token);
 }
@@ -44,4 +47,9 @@ export function forceSavePackageFile(token: string | null, jobId: string, file: 
 /** Le document ne peut être édité qu'à certains stades du workflow : on bascule alors en lecture. */
 export function isEditLockedError(err: unknown): boolean {
   return err instanceof ApiError && (err.status === 409 || err.status === 403);
+}
+
+/** Certificats (.docx) d'un lot de génération : on les ouvre un par un. */
+export function fetchCertificateMembers(token: string | null, generationId: string) {
+  return apiFetch<{ members: string[] }>(`/v1/certificates/generations/${generationId}/members`, token);
 }

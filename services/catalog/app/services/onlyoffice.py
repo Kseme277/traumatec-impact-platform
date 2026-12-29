@@ -22,7 +22,8 @@ ONLYOFFICE_SAVE_READY_STATUSES = frozenset({2, 6})
 
 WORD_EXTENSIONS = {".doc", ".docx", ".odt", ".rtf", ".txt", ".docm", ".dotx", ".dot"}
 SPREADSHEET_EXTENSIONS = {".xlsx", ".xls", ".ods", ".csv"}
-SUPPORTED_EXTENSIONS = WORD_EXTENSIONS | SPREADSHEET_EXTENSIONS
+PRESENTATION_EXTENSIONS = {".pptx", ".ppt", ".odp"}
+SUPPORTED_EXTENSIONS = WORD_EXTENSIONS | SPREADSHEET_EXTENSIONS | PRESENTATION_EXTENSIONS
 
 CONTENT_TYPES: dict[str, str] = {
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -31,6 +32,9 @@ CONTENT_TYPES: dict[str, str] = {
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ".xls": "application/vnd.ms-excel",
     ".ods": "application/vnd.oasis.opendocument.spreadsheet",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".ppt": "application/vnd.ms-powerpoint",
+    ".odp": "application/vnd.oasis.opendocument.presentation",
     ".csv": "text/csv",
 }
 
@@ -48,6 +52,8 @@ def _document_type_for_extension(ext: str) -> str:
     suffix = f".{ext.lower().lstrip('.')}"
     if suffix in SPREADSHEET_EXTENSIONS:
         return "cell"
+    if suffix in PRESENTATION_EXTENSIONS:
+        return "slide"
     return "word"
 
 

@@ -3,7 +3,7 @@ import type { WorkflowFileReview } from "../../api/workflow";
 import { workflowStatusLabel, type WorkflowStatus } from "../auth/types";
 import { isWorkflowRejected } from "./eventPackageLock";
 import TableIconButton from "../../components/common/TableIconButton";
-import { canOpenInEditor, editorHref } from "./docEditorLinks";
+import { canOpenInEditor, canViewInEditor, editorHref } from "./docEditorLinks";
 import PackageFileCorrectionActions from "./PackageFileCorrectionActions";
 import { useTranslation } from "../../i18n/useTranslation";
 import {
@@ -131,6 +131,14 @@ export default function PackageFileRemarksPanel({
                   {showActions && jobId ? (
                     <td className="align-top text-right">
                       <div className="d-flex flex-wrap align-items-center justify-content-end" style={{ gap: 6 }}>
+                        {canViewInEditor(filePath) ? (
+                          <TableIconButton
+                            label={t("docEditor.view")}
+                            href={editorHref("package", jobId, { file: file.id, view: true, back: backHref })}
+                          >
+                            <i className="fas fa-eye" />
+                          </TableIconButton>
+                        ) : null}
                         {canOpenInEditor(filePath) ? (
                           <TableIconButton
                             label={t("docEditor.editOnline")}

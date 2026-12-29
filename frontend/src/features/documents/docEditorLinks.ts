@@ -1,9 +1,20 @@
 import type { EditorKind } from "../../api/onlyoffice";
 
-/** Extensions pour lesquelles l'éditeur en ligne est proposé (.doc affiche un message explicite). */
+const OFFICE_EXTENSIONS = new Set(["docx", "doc", "odt", "xlsx", "xls", "ods", "pptx", "ppt", "odp"]);
+
+function extensionOf(path: string | null | undefined): string | undefined {
+  return (path ?? "").toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
+}
+
+/** Formats modifiables en ligne : Word, Excel et PowerPoint (et équivalents OpenDocument). */
 export function canOpenInEditor(path: string | null | undefined): boolean {
-  const ext = (path ?? "").toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
-  return ext === "docx" || ext === "doc";
+  const ext = extensionOf(path);
+  return !!ext && OFFICE_EXTENSIONS.has(ext);
+}
+
+/** Formats qu'on peut au moins consulter dans l'éditeur (les PDF s'ouvrent en lecture seule). */
+export function canViewInEditor(path: string | null | undefined): boolean {
+  return canOpenInEditor(path) || extensionOf(path) === "pdf";
 }
 
 export function editorHref(kind: EditorKind, id: string, opts?: { file?: string | null; member?: string | null; back?: string; view?: boolean }): string {

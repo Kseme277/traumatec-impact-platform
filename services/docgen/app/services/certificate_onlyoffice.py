@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import time
 from datetime import datetime
+from urllib.parse import quote
 from uuid import UUID
 
 from app.core.config import Settings
@@ -55,6 +56,7 @@ def build_certificate_editor_config(
     created_at: datetime,
     user_id: str,
     user_name: str,
+    member: str | None = None,
 ) -> dict:
     file_token = create_access_token(settings, generation_id, "file")
     base = settings.docgen_internal_url.rstrip("/")
@@ -63,13 +65,18 @@ def build_certificate_editor_config(
         f"{base}{prefix}/certificates/generations/{generation_id}/onlyoffice-file"
         f"?token={file_token}"
     )
+    key = document_key(generation_id, created_at)
+    if member:  # certificat précis du lot (un .docx dans le ZIP)
+        file_url += f"&member={quote(member, safe='')}"
+        key += "_" + hashlib.sha256(member.encode()).hexdigest()[:10]
+        filename = member
 
     return {
         "document_server_url": settings.onlyoffice_public_url.rstrip("/"),
         "config": {
             "document": {
                 "fileType": "docx",
-                "key": document_key(generation_id, created_at),
+                "key": key,
                 "title": filename,
                 "url": file_url,
             },

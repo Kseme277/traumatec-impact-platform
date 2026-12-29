@@ -61,8 +61,8 @@ def onlyoffice_document_meta(filename: str) -> tuple[str, str, str] | None:
         return ext.lstrip("."), "word", CONTENT_TYPES.get(ext, DOCX_FALLBACK)
     if ext in {".xlsx", ".xls"}:
         return ext.lstrip("."), "cell", CONTENT_TYPES.get(ext, XLSX_FALLBACK)
-    if ext == ".pptx":
-        return "pptx", "slide", CONTENT_TYPES[ext]
+    if ext in {".pptx", ".ppt", ".odp"}:
+        return ext.lstrip("."), "slide", CONTENT_TYPES.get(ext, "application/vnd.openxmlformats-officedocument.presentationml.presentation")
     if ext == ".pdf":
         return "pdf", "word", CONTENT_TYPES[ext]
     return None

@@ -1,4 +1,4 @@
-import { canOpenInEditor, editorHref } from "../documents/docEditorLinks";
+import { canOpenInEditor, canViewInEditor, editorHref } from "../documents/docEditorLinks";
 import { useAuth } from "../../context/AuthContext";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Badge from "../../components/ui/badge/Badge";
@@ -156,6 +156,18 @@ export default function WorkflowFileReviewList({
                 {t(`workflow.fileStatus.${file.status}`)}
               </Badge>
               <div className="tip-review-tools">
+                {canViewInEditor(file.file_path || file.template_code) ? (
+                  <TableIconButton
+                    label={t("docEditor.view")}
+                    href={editorHref("package", jobId, {
+                      file: file.id,
+                      view: true,
+                      back: `${window.location.pathname}${window.location.search}`,
+                    })}
+                  >
+                    <i className="fas fa-eye" />
+                  </TableIconButton>
+                ) : null}
                 {canOpenInEditor(file.file_path || file.template_code) ? (
                   <TableIconButton
                     label={t("docEditor.editOnline")}

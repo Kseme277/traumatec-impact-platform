@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router";
 import PageMeta from "../components/common/PageMeta";
 import SpinnerLoader from "../components/common/SpinnerLoader";
 import OnlyOfficeEditor, { type OnlyOfficeEditorHandle } from "../features/documents/OnlyOfficeEditor";
-import { fetchEditorConfig, forceSavePackageFile, isEditLockedError, type EditorKind, type EditorTarget, type OnlyOfficeConfig } from "../api/onlyoffice";
+import { fetchCertificateMembers, fetchEditorConfig, forceSavePackageFile, isEditLockedError, type EditorKind, type EditorTarget, type OnlyOfficeConfig } from "../api/onlyoffice";
 import { ApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { getApiToken } from "../lib/apiToken";
@@ -23,6 +23,7 @@ export default function DocumentEditorPage() {
 
   const kind = KINDS.find((k) => k === kindParam);
   const file = search.get("file");
+  const memberParam = search.get("member");
   const back = search.get("back") || "/documents/generation";
   const wantsView = search.get("mode") === "view";
 
@@ -33,13 +34,16 @@ export default function DocumentEditorPage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [members, setMembers] = useState<string[]>([]);
+  const [member, setMember] = useState<string | null>(memberParam);
+  const [membersReady, setMembersReady] = useState(kind !== "certificate");
 
-  const target = useMemo<EditorTarget | null>(() => (kind && id ? { kind, id, file } : null), [kind, id, file]);
+  const target = useMemo<EditorTarget | null>(() => (kind && id ? { kind, id, file, member } : null), [kind, id, file, member]);
   const canEdit = mode === "edit" && kind !== "certificate";
 
   // Chargement : édition par défaut, repli en lecture si le stade du workflow ou le rôle l'interdit.
   useEffect(() => {
-    if (!target) return;
+    if (!target || !membersReady) return;
     let cancelled = false;
     (async () => {
       setConfig(null);
@@ -73,7 +77,29 @@ export default function DocumentEditorPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, id, file, wantsView]);
+  }, [kind, id, file, member, wantsView, membersReady]);
+
+  // Certificat : la liste des certificats du lot (ZIP) pour les ouvrir un par un.
+  useEffect(() => {
+    if (kind !== "certificate" || !id) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const token = await getApiToken(getToken);
+        const res = await fetchCertificateMembers(token, id);
+        if (cancelled) return;
+        setMembers(res.members);
+        setMember((current) => current ?? res.members[0] ?? null);
+      } catch {
+        /* sans liste : on ouvre l'aperçu du lot */
+      } finally {
+        if (!cancelled) setMembersReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, id, getToken]);
 
   // Plein écran : on masque le défilement de la page.
   useEffect(() => {
@@ -149,6 +175,24 @@ export default function DocumentEditorPage() {
             {dirty ? <span className="badge badge-warning ml-2">{t("docEditor.unsaved")}</span> : null}
             {!canEdit && config ? <span className="badge badge-secondary ml-2">{t("docEditor.readOnly")}</span> : null}
           </div>
+          {members.length > 1 ? (
+            <select
+              className="form-control form-control-sm w-auto"
+              style={{ maxWidth: 260 }}
+              aria-label={t("docEditor.pickCertificate")}
+              value={member ?? ""}
+              onChange={(e) => {
+                setDirty(false);
+                setMember(e.target.value);
+              }}
+            >
+              {members.map((m) => (
+                <option key={m} value={m}>
+                  {m.replace(/\.docx$/i, "").replace(/_/g, " ")}
+                </option>
+              ))}
+            </select>
+          ) : null}
           <div className="tip-doc-actions">
             {canEdit ? (
               <button type="button" className="btn btn-primary btn-sm" disabled={!config || saving || !dirty} onClick={() => void save()}>

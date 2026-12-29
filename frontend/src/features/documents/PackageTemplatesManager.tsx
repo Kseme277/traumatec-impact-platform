@@ -312,10 +312,10 @@ export default function PackageTemplatesManager({ isAdmin }: PackageTemplatesMan
     }
   };
 
-  /** Œil : .docx/.doc -> visionneuse + éditeur ; .pdf -> nouvel onglet ; autres formats -> téléchargement. */
+  /** Œil : .docx/.doc/.xlsx/.xls -> visionneuse en lecture seule ; .pdf -> nouvel onglet ; autres formats -> téléchargement. */
   const handleViewFile = async (template: PackageTemplate) => {
     if (canOpenInEditor(template.file_path)) {
-      navigate(editorHref("template", template.id, { back: backHref }));
+      navigate(editorHref("template", template.id, { back: backHref, view: true }));
       return;
     }
     if (template.file_path.toLowerCase().endsWith(".pdf")) {

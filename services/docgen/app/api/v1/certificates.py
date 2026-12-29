@@ -70,6 +70,26 @@ def _preview_file_row(row: dict) -> tuple[str, str]:
     return row["storage_key"], row["filename"]
 
 
+def _checked_member(row: dict, member: str | None) -> str | None:
+    """Nom d'un .docx du lot (ZIP) : validé pour interdire tout chemin hors du ZIP."""
+    if not member:
+        return None
+    if not row["filename"].lower().endswith(".zip") or "/" in member or "\\" in member or ".." in member:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Certificat invalide")
+    return member
+
+
+def _read_zip_member(zip_bytes: bytes, member: str) -> bytes:
+    import io
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+        try:
+            return zf.read(member)
+        except KeyError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Certificat introuvable dans le lot") from exc
+
+
 def _row_to_response(row: dict) -> CertificateGenerationResponse:
     prenom = row.get("prenom") or ""
     nom = row.get("nom") or ""
@@ -587,6 +607,7 @@ async def download_certificate_generation(
 @router.get("/generations/{generation_id}/editor-config", response_model=CertificateEditorConfigResponse)
 async def certificate_editor_config(
     generation_id: UUID,
+    member: str | None = Query(default=None, description="Certificat précis du lot (nom du .docx dans le ZIP)"),
     user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CertificateEditorConfigResponse:
@@ -603,8 +624,66 @@ async def certificate_editor_config(
         created_at=row["created_at"],
         user_id=str(user.id),
         user_name=f"{user.prenom} {user.nom}".strip(),
+        member=_checked_member(row, member),
     )
     return CertificateEditorConfigResponse(
         document_server_url=payload["document_server_url"],
         config=payload["config"],
     )
+
+
+@router.get("/generations/{generation_id}/onlyoffice-file")
+async def certificate_onlyoffice_file(
+    generation_id: UUID,
+    token: str | None = Query(default=None),
+    member: str | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    settings = get_settings()
+    if not verify_access_token(settings, generation_id, "file", token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Jeton ONLYOFFICE invalide")
+
+    row = await _get_generation_row(db, generation_id)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Génération introuvable")
+
+    preview_key, preview_filename = _preview_file_row(row)
+    wanted = _checked_member(row, member)
+    try:
+        if wanted:
+            data = _read_zip_member(download_certificate_bytes(settings, row["storage_key"]), wanted)
+            preview_filename = wanted
+        else:
+            data = download_certificate_bytes(settings, preview_key)
+    except ClientError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Fichier absent du stockage.",
+        ) from exc
+
+    return Response(
+        content=data,
+        media_type=DOCX_CONTENT_TYPE,
+        headers={"Content-Disposition": f'inline; filename="{preview_filename}"'},
+    )
+
+
+@router.get("/generations/{generation_id}/members")
+async def certificate_members(
+    generation_id: UUID,
+    _: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Liste des certificats (.docx) d'un lot, pour les ouvrir un par un dans l'éditeur."""
+    import io
+    import zipfile
+
+    row = await _get_generation_row(db, generation_id)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Génération introuvable")
+    if not row["filename"].lower().endswith(".zip"):
+        return {"members": [row["filename"]]}
+    data = download_certificate_bytes(get_settings(), row["storage_key"])
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        names = sorted(n for n in zf.namelist() if n.lower().endswith(".docx") and "/" not in n)
+    return {"members": names}
