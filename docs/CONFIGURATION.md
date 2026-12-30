@@ -262,7 +262,7 @@ La documentation et les guides procédures sont hébergés dans l'application Gu
 | Problème | Solution |
 |----------|----------|
 | Bouton Google absent / « GOOGLE_CLIENT_ID manquant » | Renseigner `GOOGLE_CLIENT_ID` (backend) et `VITE_GOOGLE_CLIENT_ID` (frontend, `frontend/.env` ou variables Docker) puis reconstruire le frontend |
-| identity ne démarre pas / « SESSION_JWT_SECRET manquant » | Définir `SESSION_JWT_SECRET` (`openssl rand -hex 48`), identique pour tous les services |
+| identity ne démarre pas / « SESSION_JWT_SECRET manquant » ou « trop faible » | Définir `SESSION_JWT_SECRET` (`openssl rand -hex 48`, 32 caractères minimum), identique pour tous les services |
 | Erreur Google « origin_mismatch » ou bouton sans effet | Ajouter l'origine exacte (schéma + hôte + port) aux origines JavaScript autorisées de l'ID client |
 | « Aucun compte TIP pour … » | L'e-mail Google n'existe pas dans `identity.utilisateurs` : l'admin doit créer l'utilisateur avec **exactement** cette adresse |
 | « Cette invitation est destinée à … » | Le compte Google utilisé n'a pas l'e-mail invité : se reconnecter avec le bon compte Google |
@@ -282,7 +282,7 @@ La documentation et les guides procédures sont hébergés dans l'application Gu
 |----------|---------|-------------|
 | `GOOGLE_CLIENT_ID` | identity | Audience attendue de l'`id_token` Google |
 | `VITE_GOOGLE_CLIENT_ID` | frontend | ID client Google (bouton GIS) |
-| `SESSION_JWT_SECRET` | tous les services | Secret HS256 du jeton de session (requis, `openssl rand -hex 48`) |
+| `SESSION_JWT_SECRET` | tous les services | Secret HS256 du jeton de session (requis, **32 caractères minimum**, `openssl rand -hex 48`). Un secret plus court ou resté à `REMPLACEZ_…` fait échouer le démarrage hors `DEBUG=true` |
 | `SESSION_TTL_MINUTES` | identity | Durée du jeton de session (défaut 720) |
 | `INVITATION_TTL_HOURS` | identity | Validité du lien d'invitation (défaut 168) |
 | `SESSION_REMEMBER_DAYS` | identity | Durée de session avec « Rester connecté » (défaut 30 jours) |

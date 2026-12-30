@@ -5,6 +5,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from tip_common.config import BaseServiceSettings
+from tip_common.http_security import SecurityHeadersMiddleware
 
 
 def create_service_app(
@@ -32,6 +33,7 @@ def create_service_app(
         lifespan=lifespan,
     )
 
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

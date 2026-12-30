@@ -63,6 +63,14 @@ class BaseServiceSettings(BaseSettings):
     # Durée de session quand « Rester connecté » est coché (jours)
     session_remember_days: int = 30
 
+    @model_validator(mode="after")
+    def reject_weak_session_secret(self) -> Self:
+        """Un secret de session faible ou resté au modèle .env.example permettrait de forger des jetons."""
+        secret = self.session_jwt_secret
+        if secret and not self.debug and (len(secret) < 32 or secret.upper().startswith("REMPLACEZ")):
+            raise ValueError("SESSION_JWT_SECRET trop faible : 32 caractères minimum (openssl rand -hex 48)")
+        return self
+
     storage_root: Path = Path("/app/storage")
 
     # Stockage documents — MinIO (S3) ou local

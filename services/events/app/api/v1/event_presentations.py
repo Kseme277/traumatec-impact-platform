@@ -19,12 +19,24 @@ from app.schemas.event_presentation import (
     EventPresentationUpdate,
     EventSpeaker,
 )
+from tip_common.audit import record_audit_event
 from tip_common.event_scope import assert_event_access
 from tip_common.security import AuthenticatedUser, get_current_user, require_support_or_admin
 
 router = APIRouter()
 
 _ORDER = (EventPresentation.day, EventPresentation.position, EventPresentation.start_time, EventPresentation.created_at)
+
+
+async def _audit(db: AsyncSession, user: AuthenticatedUser, action: str, event_id: UUID, **payload) -> None:
+    await record_audit_event(
+        db,
+        actor_id=user.id,
+        action=action,
+        entity_type="event",
+        entity_id=str(event_id),
+        payload={**payload, "actor_name": f"{user.prenom} {user.nom}".strip()},
+    )
 
 
 async def _get_event(db: AsyncSession, event_id: UUID, user: AuthenticatedUser | None = None) -> Event:
@@ -135,6 +147,7 @@ async def create_presentation(
         notes=_clean(payload.notes),
     )
     db.add(item)
+    await _audit(db, user, "programme.create", event_id, title=title)
     await db.commit()
     await db.refresh(item)
     return item
@@ -157,6 +170,7 @@ async def reorder_presentations(
         )
     for index, pid in enumerate(payload.ids):
         by_id[pid].position = index
+    await _audit(db, user, "programme.reorder", event_id, day=payload.day.isoformat())
     await db.commit()
     return await _day_items(db, event_id, payload.day)
 
@@ -204,6 +218,7 @@ async def update_presentation(
         if old_day != new_day:
             for i, s in enumerate(await _day_items(db, event_id, old_day, exclude=item.id)):
                 s.position = i
+    await _audit(db, user, "programme.update", event_id, presentation_id=str(pid))
     await db.commit()
     await db.refresh(item)
     return item
@@ -223,5 +238,6 @@ async def delete_presentation(
     await db.flush()
     for i, s in enumerate(await _day_items(db, event_id, day)):
         s.position = i
+    await _audit(db, user, "programme.delete", event_id, presentation_id=str(pid))
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

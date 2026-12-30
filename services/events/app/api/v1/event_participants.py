@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from openpyxl import Workbook
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -52,6 +52,7 @@ from app.services.badge_email import deliver_badge
 from app.services.registration_utils import ROLE_MAP, is_valid_email, is_valid_phone, build_full_name, normalize_email, normalize_phone
 from tip_common.participant_identity import participant_identity_key
 from tip_common.audit import record_audit_event
+from tip_common.notifications import admin_user_ids, notify_grouped
 from tip_common.security import AuthenticatedUser, require_support_or_admin
 from tip_common.upload_validation import read_upload_bounded
 
@@ -564,6 +565,41 @@ async def list_badges(
 # ---------------------------------------------------------------------------
 
 
+async def _notify_checkin(
+    db: AsyncSession,
+    event: Event,
+    participant: Participant,
+    actor: AuthenticatedUser,
+    *,
+    day: date,
+    method: str,
+) -> None:
+    """Notification in-app (cloche + page Notifications) quand un participant est pointé présent.
+
+    Destinataires : administrateurs, responsable de l'événement et agent qui pointe. Pour ne pas inonder la cloche pendant
+    l'accueil, les pointages d'un même événement sont regroupés tant que la notification n'est pas lue (fenêtre de 10 min).
+    """
+    recipients = await admin_user_ids(db)
+    if event.organizer_responsible_user_id:
+        recipients.add(event.organizer_responsible_user_id)
+    recipients.add(actor.id)  # l'agent voit aussi la trace dans sa cloche (test seul, ou plusieurs postes)
+
+    agent = f"{actor.prenom} {actor.nom}".strip() or actor.email
+    how = "à la main" if method != "scan" else "par scan"
+    await notify_grouped(
+        db,
+        user_ids=recipients,
+        type="attendance.checkin",
+        group_key=str(event.id),
+        title=f"{participant.full_name} est présent",
+        body=f"{event.title} — pointé {how} par {agent}",
+        group_title="{n} présents pointés",
+        group_body=f"{event.title} — dernier : {participant.full_name} ({agent})",
+        link=f"/evenements/{event.id}/presence",
+        extra_payload={"event_id": str(event.id), "day": day.isoformat()},
+    )
+
+
 @router.post("/{event_id}/attendance/check-in", response_model=CheckInResponse)
 async def check_in(
     event_id: UUID,
@@ -590,6 +626,16 @@ async def check_in(
         .returning(Attendance.id)
     )
     already = inserted.scalar_one_or_none() is None
+    if not already:
+        await _notify_checkin(db, event, participant, user, day=day, method="scan")
+        await record_audit_event(
+            db,
+            actor_id=user.id,
+            action="attendance.check_in",
+            entity_type="event",
+            entity_id=str(event_id),
+            payload={"participant_id": str(participant.id), "day": day.isoformat(), "method": "scan", "actor_name": f"{user.prenom} {user.nom}".strip()},
+        )
     await db.commit()
     return CheckInResponse(participant=_att_participant(participant), day=day, already_checked_in=already)
 
@@ -605,7 +651,7 @@ async def manual_attendance(
     participant = await _get_participant(db, event_id, payload.participant_id)
     _assert_day_in_event(event, payload.day)
     if payload.present:
-        await db.execute(
+        inserted = await db.execute(
             pg_insert(Attendance)
             .values(
                 event_id=event_id,
@@ -615,7 +661,18 @@ async def manual_attendance(
                 method="manual",
             )
             .on_conflict_do_nothing(constraint="uq_events_attendance_participant_day")
+            .returning(Attendance.id)
         )
+        if inserted.scalar_one_or_none() is not None:
+            await _notify_checkin(db, event, participant, user, day=payload.day, method="manual")
+            await record_audit_event(
+                db,
+                actor_id=user.id,
+                action="attendance.check_in",
+                entity_type="event",
+                entity_id=str(event_id),
+                payload={"participant_id": str(participant.id), "day": payload.day.isoformat(), "method": "manual", "actor_name": f"{user.prenom} {user.nom}".strip()},
+            )
     else:
         await db.execute(
             delete(Attendance).where(
@@ -688,6 +745,146 @@ async def list_attendance(
     return AttendanceListResponse(day=effective_day, days=days, summary=summary, items=items)
 
 
+@router.get("/{event_id}/attendance/roster")
+async def attendance_roster(
+    event_id: UUID,
+    _: AuthenticatedUser = Depends(require_support_or_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Liste complète d'un événement : participant, badge, paiement, jours de présence, certificat émis."""
+    event = await _get_event(db, event_id)
+    has_certs = (await db.execute(text("SELECT to_regclass('docgen.issued_certificates') IS NOT NULL"))).scalar_one()
+    cert_join = (
+        "LEFT JOIN LATERAL (SELECT c.code, c.revoked_at FROM docgen.issued_certificates c "
+        "WHERE c.event_id = p.event_id AND lower(c.full_name) = lower(p.full_name) "
+        "ORDER BY c.issued_at DESC LIMIT 1) cert ON TRUE"
+        if has_certs
+        else "LEFT JOIN LATERAL (SELECT NULL::text AS code, NULL::timestamptz AS revoked_at) cert ON TRUE"
+    )
+    rows = (
+        await db.execute(
+            text(
+                f"""
+                SELECT p.id, p.full_name, p.certificate_role AS role, p.hospital AS institution, p.email, p.phone,
+                       p.gender, p.payment_status, p.badge_code, p.badge_sent_at,
+                       COALESCE(att.days, 0) AS days_present, att.last_at,
+                       cert.code AS certificate_code, (cert.revoked_at IS NOT NULL) AS certificate_revoked
+                FROM events.participants p
+                LEFT JOIN (SELECT participant_id, COUNT(*) AS days, MAX(checked_in_at) AS last_at
+                           FROM events.attendance WHERE event_id = :e GROUP BY participant_id) att
+                       ON att.participant_id = p.id
+                {cert_join}
+                WHERE p.event_id = :e
+                ORDER BY p.full_name
+                """
+            ),
+            {"e": event_id},
+        )
+    ).mappings().all()
+    return {
+        "days_count": len(_event_days(event)),
+        "items": [
+            {
+                **{k: (str(v) if k == "id" else v) for k, v in dict(r).items() if k not in {"badge_sent_at", "last_at"}},
+                "badge_sent_at": r["badge_sent_at"].isoformat() if r["badge_sent_at"] else None,
+                "last_checkin": r["last_at"].isoformat() if r["last_at"] else None,
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/{event_id}/attendance/stats")
+async def attendance_stats(
+    event_id: UUID,
+    _: AuthenticatedUser = Depends(require_support_or_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Métriques d'un événement : inscrits, présents par jour / rôle / institution, qui a pointé, rythme d'arrivée."""
+    event = await _get_event(db, event_id)
+    p = {"e": event_id}
+
+    async def rows(sql: str) -> list[dict]:
+        return [dict(r) for r in (await db.execute(text(sql), p)).mappings().all()]
+
+    total = (await rows("SELECT COUNT(*) AS n FROM events.participants WHERE event_id = :e"))[0]["n"]
+    days = _event_days(event)
+    per_day = {r["day"]: r["n"] for r in await rows(
+        "SELECT day, COUNT(*) AS n FROM events.attendance WHERE event_id = :e GROUP BY day")}
+    sessions = {r["day"]: r["n"] for r in await rows(
+        "SELECT day, COUNT(*) AS n FROM events.event_presentations WHERE event_id = :e GROUP BY day")}
+    all_days = sorted(set(days) | set(per_day))
+    by_day = [
+        {
+            "day": d.isoformat(),
+            "present": per_day.get(d, 0),
+            "total": total,
+            "rate": round(100 * per_day.get(d, 0) / total, 1) if total else 0.0,
+            "sessions": sessions.get(d, 0),
+        }
+        for d in all_days
+    ]
+
+    unique = (await rows(
+        "SELECT COUNT(DISTINCT participant_id) AS n FROM events.attendance WHERE event_id = :e"))[0]["n"]
+    n_days = max(len(days), 1)
+    all_days_present = (await rows(
+        "SELECT COUNT(*) AS n FROM (SELECT participant_id FROM events.attendance WHERE event_id = :e "
+        "GROUP BY participant_id HAVING COUNT(DISTINCT day) >= " + str(n_days) + ") t"))[0]["n"]
+
+    by_role = await rows(
+        """SELECT p.certificate_role AS key, COUNT(*) AS total,
+                  COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM events.attendance a WHERE a.participant_id = p.id)) AS present
+           FROM events.participants p WHERE p.event_id = :e GROUP BY p.certificate_role ORDER BY total DESC""")
+    by_gender = await rows(
+        """SELECT COALESCE(NULLIF(p.gender, ''), '?') AS key, COUNT(*) AS total,
+                  COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM events.attendance a WHERE a.participant_id = p.id)) AS present
+           FROM events.participants p WHERE p.event_id = :e GROUP BY 1 ORDER BY total DESC""")
+    by_institution = await rows(
+        """SELECT COALESCE(NULLIF(TRIM(p.hospital), ''), '—') AS key, COUNT(*) AS total,
+                  COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM events.attendance a WHERE a.participant_id = p.id)) AS present
+           FROM events.participants p WHERE p.event_id = :e GROUP BY 1 ORDER BY total DESC, key LIMIT 8""")
+    payment = {r["key"]: r["n"] for r in await rows(
+        "SELECT payment_status AS key, COUNT(*) AS n FROM events.participants WHERE event_id = :e GROUP BY 1")}
+    methods = {r["key"]: r["n"] for r in await rows(
+        "SELECT method AS key, COUNT(*) AS n FROM events.attendance WHERE event_id = :e GROUP BY 1")}
+    scanners = await rows(
+        """SELECT a.checked_in_by AS user_id,
+                  COALESCE(NULLIF(TRIM(CONCAT(u.prenom, ' ', u.nom)), ''), 'Inconnu') AS name,
+                  COUNT(*) AS total,
+                  COUNT(*) FILTER (WHERE a.method = 'scan') AS scans,
+                  COUNT(*) FILTER (WHERE a.method <> 'scan') AS manual,
+                  MAX(a.checked_in_at) AS last_at
+           FROM events.attendance a LEFT JOIN identity.utilisateurs u ON u.id = a.checked_in_by
+           WHERE a.event_id = :e GROUP BY a.checked_in_by, u.prenom, u.nom ORDER BY total DESC""")
+    hourly = await rows(
+        """SELECT EXTRACT(HOUR FROM checked_in_at AT TIME ZONE 'UTC')::int AS hour, COUNT(*) AS n
+           FROM events.attendance WHERE event_id = :e GROUP BY 1 ORDER BY 1""")
+    bounds = (await rows(
+        "SELECT MIN(checked_in_at) AS first_at, MAX(checked_in_at) AS last_at FROM events.attendance WHERE event_id = :e"))[0]
+
+    return {
+        "total": total,
+        "present_unique": unique,
+        "present_all_days": all_days_present,
+        "days_count": len(days),
+        "rate": round(100 * unique / total, 1) if total else 0.0,
+        "by_day": by_day,
+        "by_role": by_role,
+        "by_gender": by_gender,
+        "by_institution": by_institution,
+        "payment": payment,
+        "methods": methods,
+        "scanners": [
+            {**r, "last_at": r["last_at"].isoformat() if r["last_at"] else None} for r in scanners
+        ],
+        "hourly": hourly,
+        "first_checkin": bounds["first_at"].isoformat() if bounds["first_at"] else None,
+        "last_checkin": bounds["last_at"].isoformat() if bounds["last_at"] else None,
+        "sessions_total": sum(sessions.values()),
+    }
+
+
 # ---------------------------------------------------------------------------
 # Export
 # ---------------------------------------------------------------------------
@@ -706,7 +903,7 @@ async def export_participants(
     event_id: UUID,
     format: str = Query("csv", pattern="^(csv|xlsx)$"),
     role: str | None = Query(None, pattern="^(participant|apprenant|enseignant|responsable)$"),
-    _: AuthenticatedUser = Depends(require_support_or_admin),
+    user: AuthenticatedUser = Depends(require_support_or_admin),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     await _get_event(db, event_id)
@@ -714,6 +911,16 @@ async def export_participants(
     if role:
         query = query.where(Participant.certificate_role == ROLE_MAP[role])
     participants = (await db.execute(query.order_by(Participant.full_name.asc()))).scalars().all()
+    # Export de données personnelles : toujours tracé (qui, quel événement, combien de personnes).
+    await record_audit_event(
+        db,
+        actor_id=user.id,
+        action="participant.export",
+        entity_type="event",
+        entity_id=str(event_id),
+        payload={"format": format, "role": role, "count": len(participants), "actor_name": f"{user.prenom} {user.nom}".strip()},
+    )
+    await db.commit()
 
     rows = [
         [

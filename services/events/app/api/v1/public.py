@@ -7,6 +7,9 @@ import time
 from collections import defaultdict, deque
 from uuid import UUID
 
+from tip_common.audit import record_audit_event
+from tip_common.http_security import rate_limit
+from tip_common.notifications import admin_user_ids, notify_grouped
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,10 +39,9 @@ _attempts: dict[str, deque[float]] = defaultdict(deque)
 
 
 def _client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:64]
-    return request.client.host if request.client else "unknown"
+    from tip_common.http_security import client_ip
+
+    return client_ip(request)
 
 
 def _check_rate_limit(ip: str) -> None:
@@ -59,7 +61,7 @@ def _check_rate_limit(ip: str) -> None:
             _attempts.pop(key, None)
 
 
-@router.get("/events/{event_id}", response_model=PublicEventResponse)
+@router.get("/events/{event_id}", response_model=PublicEventResponse, dependencies=[Depends(rate_limit(60, 60))])
 async def get_public_event(event_id: UUID, db: AsyncSession = Depends(get_db)) -> PublicEventResponse:
     event = await db.get(Event, event_id)
     if event is None:
@@ -133,6 +135,29 @@ async def register_to_event(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Déjà inscrit") from None
 
     await refresh_participants_real(db, event)
+    await record_audit_event(
+        db,
+        actor_id=None,
+        action="participant.self_registered",
+        entity_type="event",
+        entity_id=str(event_id),
+        payload={"participant_id": str(participant.id), "name": participant.full_name, "role": payload.role},
+    )
+    recipients = await admin_user_ids(db)
+    if event.organizer_responsible_user_id:
+        recipients.add(event.organizer_responsible_user_id)
+    await notify_grouped(
+        db,
+        user_ids=recipients,
+        type="registration.new",
+        group_key=str(event_id),
+        title=f"Nouvelle inscription : {participant.full_name}",
+        body=f"{event.title} — inscription en ligne",
+        group_title="{n} nouvelles inscriptions",
+        group_body=f"{event.title} — dernière : {participant.full_name}",
+        link=f"/evenements/{event_id}?tab=participants",
+        extra_payload={"event_id": str(event_id)},
+    )
     await db.commit()
     logger.info("Inscription publique enregistrée (event=%s, participant=%s)", event_id, participant.id)
 

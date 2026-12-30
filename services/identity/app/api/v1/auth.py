@@ -229,7 +229,9 @@ async def accept_invitation(
 
 
 def _client_key(request: Request, identifier: str) -> tuple[str, str]:
-    ip = request.client.host if request.client else "?"
+    from tip_common.http_security import client_ip
+
+    ip = client_ip(request)
     return f"id:{identifier}", f"ip:{ip}"
 
 
@@ -242,7 +244,14 @@ async def login_with_password(
 ) -> SessionResponse:
     identifier = payload.identifier.strip().lower()
     keys = _client_key(request, identifier)
+    from tip_common.http_security import client_ip
+
     if any(_login_limiter.blocked(k) for k in keys):
+        await record_audit_event(
+            db, actor_id=None, action="auth.login_blocked", entity_type="user", entity_id=identifier,
+            payload={"ip": client_ip(request)},
+        )
+        await db.commit()
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Trop de tentatives. Réessayez dans quelques minutes.",
@@ -258,6 +267,28 @@ async def login_with_password(
     if not ok or utilisateur is None:
         for k in keys:
             _login_limiter.record(k)
+        # Échec tracé (sans le mot de passe) ; un compte réel ciblé alerte les administrateurs (regroupé).
+        await record_audit_event(
+            db, actor_id=utilisateur.id if utilisateur else None, action="auth.login_failed",
+            entity_type="user", entity_id=str(utilisateur.id) if utilisateur else identifier,
+            payload={"identifier": identifier, "ip": client_ip(request)},
+        )
+        if utilisateur is not None:
+            from tip_common.notifications import admin_user_ids, notify_grouped
+
+            await notify_grouped(
+                db,
+                user_ids=await admin_user_ids(db),
+                type="security.login_failed",
+                group_key=str(utilisateur.id),
+                title=f"Échec de connexion : {utilisateur.email}",
+                body=f"Mot de passe incorrect depuis {client_ip(request)}",
+                group_title="{n} échecs de connexion : " + utilisateur.email,
+                group_body=f"Dernier essai depuis {client_ip(request)}",
+                link="/admin/audit",
+                window_minutes=30,
+            )
+        await db.commit()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Identifiant ou mot de passe incorrect.")
 
     for k in keys:

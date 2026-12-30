@@ -41,6 +41,17 @@ from tip_common.security import AuthenticatedUser, get_current_user, require_adm
 router = APIRouter()
 
 
+async def _audit(db, user, action: str, entity_id: str, **payload) -> None:
+    await record_audit_event(
+        db,
+        actor_id=user.id,
+        action=action,
+        entity_type="catalog",
+        entity_id=entity_id,
+        payload={**payload, "actor_name": f"{user.prenom} {user.nom}".strip()},
+    )
+
+
 @router.get("/variables-guide", response_model=TemplateVariablesGuideResponse)
 async def template_variables_guide(
     locale: str = Query(default="fr", description="fr | en"),
@@ -146,13 +157,14 @@ async def analyze_template_fields_endpoint(
 @router.delete("/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def deactivate_template(
     template_id: UUID,
-    _: AuthenticatedUser = Depends(require_admin),
+    user: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> None:
     template = await db.get(PackageTemplate, template_id)
     if template is None or not template.is_active:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fichier introuvable")
     template.is_active = False
+    await _audit(db, user, "catalog.template_deactivate", str(template_id))
     await db.commit()
 
 

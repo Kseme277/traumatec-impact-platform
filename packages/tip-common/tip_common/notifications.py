@@ -77,3 +77,74 @@ async def notify_users_with_role(
             payload=payload,
         )
     return len(user_ids)
+
+
+async def notify_grouped(
+    db: AsyncSession,
+    *,
+    user_ids: set[int] | list[int],
+    type: str,
+    group_key: str,
+    title: str,
+    body: str,
+    group_title: str,
+    group_body: str,
+    link: str | None = None,
+    window_minutes: int = 10,
+    extra_payload: dict[str, Any] | None = None,
+) -> None:
+    """Crée une notification, ou met à jour la non lue du même groupe (même type + `group_key`, fenêtre glissante).
+
+    Évite d'inonder la cloche quand une action se répète (pointages, inscriptions). `group_title` peut contenir {n}.
+    """
+    for uid in set(user_ids):
+        row = (
+            await db.execute(
+                text(
+                    """
+                    SELECT id, COALESCE((payload_json->>'count')::int, 1) AS n FROM identity.notifications
+                    WHERE user_id = :u AND type = :t AND read_at IS NULL
+                      AND payload_json->>'group_key' = :g
+                      AND created_at > now() - make_interval(mins => :w)
+                    ORDER BY created_at DESC LIMIT 1
+                    """
+                ),
+                {"u": uid, "t": type, "g": group_key, "w": window_minutes},
+            )
+        ).first()
+        if row is None:
+            await create_notification(
+                db,
+                user_id=uid,
+                type=type,
+                title=title,
+                body=body,
+                link=link,
+                payload={**(extra_payload or {}), "group_key": group_key, "count": 1},
+            )
+        else:
+            n = int(row.n) + 1
+            await db.execute(
+                text(
+                    """
+                    UPDATE identity.notifications
+                    SET title = :title, body = :body, created_at = now(),
+                        payload_json = jsonb_set(COALESCE(payload_json, '{}'::jsonb), '{count}', to_jsonb(CAST(:n AS int)))
+                    WHERE id = :id
+                    """
+                ),
+                {"id": row.id, "n": n, "title": group_title.replace("{n}", str(n)), "body": group_body},
+            )
+
+
+async def admin_user_ids(db: AsyncSession) -> set[int]:
+    rows = await db.execute(
+        text(
+            """
+            SELECT DISTINCT u.id FROM identity.utilisateurs u
+            JOIN identity.user_roles ur ON ur.user_id = u.id
+            WHERE ur.role = 'administrateur' AND u.est_actif = TRUE
+            """
+        )
+    )
+    return {r[0] for r in rows.all()}

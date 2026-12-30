@@ -8,6 +8,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tip_common.audit import record_audit_event
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.models.catalog import PackageActivityCategory, PackageBundle, PackageTypeDefinition
@@ -48,6 +49,17 @@ from tip_common.upload_validation import read_validated_zip
 router = APIRouter()
 
 
+async def _audit(db, user, action: str, entity_id: str, **payload) -> None:
+    await record_audit_event(
+        db,
+        actor_id=user.id,
+        action=action,
+        entity_type="catalog",
+        entity_id=entity_id,
+        payload={**payload, "actor_name": f"{user.prenom} {user.nom}".strip()},
+    )
+
+
 @router.get("/types", response_model=PackageCatalogResponse)
 async def list_event_package_types(
     _: AuthenticatedUser = Depends(get_current_user),
@@ -68,7 +80,7 @@ async def list_package_activity_categories(
 @router.post("/categories", response_model=PackageActivityCategoryResponse, status_code=status.HTTP_201_CREATED)
 async def create_package_activity_category(
     payload: PackageActivityCategoryCreate,
-    _: AuthenticatedUser = Depends(require_admin),
+    user: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> PackageActivityCategory:
     code = normalize_category_code(payload.code)
@@ -93,6 +105,7 @@ async def create_package_activity_category(
         sort_order=payload.sort_order,
     )
     db.add(row)
+    await _audit(db, user, "catalog.category_create", code)
     await db.commit()
     await db.refresh(row)
     return row
@@ -101,7 +114,7 @@ async def create_package_activity_category(
 @router.delete("/categories/{code}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_package_activity_category(
     code: str,
-    _: AuthenticatedUser = Depends(require_admin),
+    user: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> None:
     normalized = normalize_category_code(code)
@@ -124,6 +137,7 @@ async def delete_package_activity_category(
         )
 
     await db.delete(row)
+    await _audit(db, user, "catalog.category_delete", code)
     await db.commit()
 
 
@@ -138,7 +152,7 @@ async def list_custom_package_type_definitions(
 @router.post("/types", response_model=PackageTypeDefinitionResponse, status_code=status.HTTP_201_CREATED)
 async def create_package_type_definition(
     payload: PackageTypeDefinitionCreate,
-    _: AuthenticatedUser = Depends(require_admin),
+    user: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> PackageTypeDefinition:
     code = payload.code.strip().upper().replace("-", "_").replace(" ", "_")
@@ -170,6 +184,7 @@ async def create_package_type_definition(
         sort_order=payload.sort_order,
     )
     db.add(defn)
+    await _audit(db, user, "catalog.package_type_create", code)
     await db.commit()
     await db.refresh(defn)
     return defn
@@ -179,7 +194,7 @@ async def create_package_type_definition(
 async def update_package_type_definition(
     code: str,
     payload: PackageTypeDefinitionUpdate,
-    _: AuthenticatedUser = Depends(require_admin),
+    user: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> PackageTypeDefinition:
     normalized = code.strip().upper().replace("-", "_")
@@ -205,6 +220,7 @@ async def update_package_type_definition(
         if isinstance(value, str):
             value = value.strip()
         setattr(defn, key, value)
+    await _audit(db, user, "catalog.package_type_update", code)
     await db.commit()
     await db.refresh(defn)
     return defn
@@ -213,7 +229,7 @@ async def update_package_type_definition(
 @router.delete("/types/{code}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_package_type_definition(
     code: str,
-    _: AuthenticatedUser = Depends(require_admin),
+    user: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> None:
     normalized = code.strip().upper().replace("-", "_")
@@ -229,6 +245,7 @@ async def delete_package_type_definition(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Type introuvable.")
 
     await db.delete(defn)
+    await _audit(db, user, "catalog.package_type_delete", code)
     await db.commit()
 
 
@@ -396,7 +413,7 @@ async def download_bundle_zip(
 @router.post("/bundles/{bundle_id}/activate", response_model=PackageBundleResponse)
 async def activate_bundle(
     bundle_id: UUID,
-    _: AuthenticatedUser = Depends(require_admin),
+    user: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> PackageBundle:
     settings = get_settings()
@@ -404,13 +421,15 @@ async def activate_bundle(
         bundle = await activate_package_bundle(db, settings, bundle_id)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    await _audit(db, user, "catalog.bundle_activate", str(bundle_id))
+    await db.commit()
     return bundle
 
 
 @router.delete("/bundles/{bundle_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_bundle(
     bundle_id: UUID,
-    _: AuthenticatedUser = Depends(require_admin),
+    user: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> None:
     settings = get_settings()
@@ -418,3 +437,5 @@ async def remove_bundle(
         await delete_package_bundle(db, settings, bundle_id)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    await _audit(db, user, "catalog.bundle_delete", str(bundle_id))
+    await db.commit()

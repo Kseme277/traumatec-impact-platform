@@ -4,6 +4,7 @@ from collections import defaultdict, deque
 from uuid import UUID, uuid4
 
 from botocore.exceptions import ClientError
+from tip_common.http_security import rate_limit
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -397,6 +398,28 @@ class IssuedCertificateItem(BaseModel):
     revoked: bool = False
 
 
+@router.get("/events/{event_id}/issued")
+async def list_event_certificates(
+    event_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    _user: AuthenticatedUser = Depends(require_support_or_admin),
+) -> dict:
+    """Certificats émis pour un événement (code de vérification, personne, rôle, date, statut)."""
+    rows = (
+        await db.execute(
+            text(
+                """
+                SELECT code, full_name, role, issued_at::text AS issued_at, revoked_at IS NOT NULL AS revoked
+                FROM docgen.issued_certificates WHERE event_id = :e ORDER BY full_name
+                """
+            ),
+            {"e": event_id},
+        )
+    ).mappings().all()
+    items = [dict(r) for r in rows]
+    return {"items": items, "total": len(items), "revoked": sum(1 for i in items if i["revoked"])}
+
+
 @router.get("/issued", response_model=list[IssuedCertificateItem])
 async def list_issued_certificates(
     full_name: str = Query(..., min_length=2),
@@ -465,7 +488,9 @@ def _mask_code(code: str) -> str:
 
 
 def _rate_limit(request: Request) -> None:
-    ip = request.client.host if request.client else "unknown"
+    from tip_common.http_security import client_ip
+
+    ip = client_ip(request)
     now = time.monotonic()
     hits = _search_hits[ip]
     while hits and now - hits[0] > _SEARCH_WINDOW_S:
@@ -541,7 +566,7 @@ async def public_stats(db: AsyncSession = Depends(get_db)) -> PublicStatsRespons
     return data
 
 
-@router.get("/verify/{code}", response_model=CertificateVerificationResponse)
+@router.get("/verify/{code}", response_model=CertificateVerificationResponse, dependencies=[Depends(rate_limit(30, 60))])
 async def verify_certificate(code: str, db: AsyncSession = Depends(get_db)) -> CertificateVerificationResponse:
     """Vérification publique (sans authentification) d'un certificat via son QR code."""
     normalized = code.strip().upper()

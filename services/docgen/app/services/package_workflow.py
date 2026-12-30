@@ -12,6 +12,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tip_common.audit import record_audit_event
 from tip_common.notifications import create_notification, notify_users_with_role
 from tip_common.roles import can_review_procedure, can_submit_packages, can_validate_final
 from tip_common.event_scope import assert_event_access
@@ -209,6 +210,18 @@ async def _append_step(
             "actor_name": actor_name,
             "comment": comment,
         },
+    )
+    # Chaque étape du circuit est aussi tracée dans le journal d'audit global.
+    event_id = (
+        await db.execute(text("SELECT event_id FROM docgen.generation_jobs WHERE id = :j"), {"j": str(job_id)})
+    ).scalar_one_or_none()
+    await record_audit_event(
+        db,
+        actor_id=actor_id,
+        action=f"workflow.{step if action == 'reject' else action}",
+        entity_type="event" if event_id else "generation_job",
+        entity_id=str(event_id or job_id),
+        payload={"job_id": str(job_id), "step": step, "comment": (comment or "")[:300], "actor_name": actor_name},
     )
 
 
@@ -802,6 +815,8 @@ async def list_workflow_queue(
     elif role_filter == "validateur":
         if queue_scope == "delivery":
             statuses = ("approved",)
+        elif queue_scope == "history":
+            statuses = ("approved", "validator_rejected")
         else:
             statuses = ("under_final_validation", "validator_rejected")
     elif role_filter == "support":

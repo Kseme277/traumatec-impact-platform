@@ -14,6 +14,7 @@ from app.schemas.generation import (
     GenerationNotificationResponse,
     GenerationStartResponse,
 )
+from tip_common.audit import record_audit_event
 from tip_common.security import AuthenticatedUser, get_current_user, require_can_generate
 from tip_common.event_scope import assert_event_access, scopes_events_to_organizer
 from tip_common.storage import get_object_storage
@@ -210,6 +211,15 @@ async def start_generation(
         status="queued",
     )
     db.add(job)
+    await db.flush()
+    await record_audit_event(
+        db,
+        actor_id=user.id,
+        action="package.generate",
+        entity_type="event",
+        entity_id=str(event_id),
+        payload={"job_id": str(job.id), "project_number": event.project_number, "actor_name": f"{user.prenom} {user.nom}".strip()},
+    )
     await db.commit()
     await db.refresh(job)
 

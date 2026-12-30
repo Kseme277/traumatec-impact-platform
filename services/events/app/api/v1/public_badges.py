@@ -9,6 +9,7 @@ import re
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from tip_common.http_security import rate_limit
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -86,7 +87,7 @@ def _support_links(event: Event) -> list[PublicSupportLink]:
     return links
 
 
-@router.get("/badges/{code}", response_model=PublicBadgeResponse)
+@router.get("/badges/{code}", response_model=PublicBadgeResponse, dependencies=[Depends(rate_limit(30, 60))])
 async def get_public_badge(code: str, db: AsyncSession = Depends(get_db)) -> PublicBadgeResponse:
     participant, event = await _load(db, code)
     rows = (
@@ -130,7 +131,7 @@ async def get_public_badge(code: str, db: AsyncSession = Depends(get_db)) -> Pub
     )
 
 
-@router.get("/badges/{code}/badge.png")
+@router.get("/badges/{code}/badge.png", dependencies=[Depends(rate_limit(20, 60))])
 async def get_public_badge_png(code: str, db: AsyncSession = Depends(get_db)) -> Response:
     participant, event = await _load(db, code)
     png = render_badge_png(
@@ -157,7 +158,7 @@ async def get_public_badge_png(code: str, db: AsyncSession = Depends(get_db)) ->
     )
 
 
-@router.get("/badges/{code}/badge.pdf")
+@router.get("/badges/{code}/badge.pdf", dependencies=[Depends(rate_limit(20, 60))])
 async def get_public_badge_pdf(code: str, db: AsyncSession = Depends(get_db)) -> Response:
     participant, event = await _load(db, code)
     png = render_badge_png(
