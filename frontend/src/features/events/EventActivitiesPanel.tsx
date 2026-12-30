@@ -14,6 +14,7 @@ import {
   type EventProviderInfo,
   type ProviderId,
 } from "../../api/integrations";
+import { CATALOG } from "../integrations/catalog";
 import { useRoleLabel } from "../participants/RoleSelect";
 import { apexThemeOptions, CHART_COLORS, chartMutedTextColor } from "../../lib/chartTheme";
 import { getApiToken } from "../../lib/apiToken";
@@ -92,7 +93,7 @@ function ProviderCard({ eventId, info, lang, onChanged }: { eventId: string; inf
     <Card
       title={
         <>
-          <i className={`${info.icon} mr-2`} />
+          <img src={CATALOG.find((c) => c.provider === info.provider)?.logo} alt="" width={22} height={22} className="mr-2" style={{ verticalAlign: "-4px" }} />
           {info.name}
           <span className={`badge ml-2 ${info.configured ? "badge-success" : "badge-secondary"}`}>{info.configured ? TXT.connected[lang] : TXT.notConfigured[lang]}</span>
         </>
@@ -135,22 +136,24 @@ function ProviderCard({ eventId, info, lang, onChanged }: { eventId: string; inf
 
         <div className="col-lg-4 mb-3">
           <div className="tip-act-stats">
-            <div className="tip-act-stat">
-              <span>{TXT.coverage[lang]}</span>
-              <strong>{m.coverage} %</strong>
-            </div>
-            <div className="tip-act-stat">
-              <span>{TXT.invited[lang]}</span>
-              <strong>{m.invited}</strong>
-            </div>
-            <div className="tip-act-stat">
-              <span>{TXT.completed[lang]}</span>
-              <strong>{m.completed}</strong>
-            </div>
-            <div className="tip-act-stat">
-              <span>{TXT.score[lang]}</span>
-              <strong>{m.avg_score ?? "—"}</strong>
-            </div>
+            {(
+              [
+                ["fas fa-user-plus", "info", TXT.coverage[lang], `${m.coverage} %`],
+                ["fas fa-paper-plane", "orange", TXT.invited[lang], m.invited],
+                ["fas fa-check-circle", "success", TXT.completed[lang], m.completed],
+                ["fas fa-star", "purple", TXT.score[lang], m.avg_score ?? "—"],
+              ] as const
+            ).map(([icon, color, label, value]) => (
+              <div className="tip-act-stat" key={label}>
+                <span className={`tip-act-icon tip-bg-${color}`}>
+                  <i className={icon} />
+                </span>
+                <div>
+                  <span className="tip-act-label">{label}</span>
+                  <strong>{value}</strong>
+                </div>
+              </div>
+            ))}
           </div>
           {info.link ? (
             <button
@@ -174,7 +177,10 @@ function ProviderCard({ eventId, info, lang, onChanged }: { eventId: string; inf
           {m.invited > 0 ? (
             <Chart type="donut" height={230} options={options} series={[m.completed, Math.max(0, m.started - m.completed), Math.max(0, m.invited - m.started)]} />
           ) : (
-            <div className="text-muted text-center d-flex align-items-center justify-content-center h-100 small">{TXT.notInvited[lang]}</div>
+            <div className="tip-act-empty">
+              <i className="far fa-paper-plane" />
+              <span>{TXT.notInvited[lang]}</span>
+            </div>
           )}
         </div>
       </div>
