@@ -31,3 +31,27 @@ Accepted
 
 `npx tsc --noEmit -p tsconfig.app.json` et `npm run build` passent. `npm run lint` signale 5 erreurs antérieures (`prefer-const`,
 espace irrégulier, `require` dans `svg.d.ts`), sans lien avec ces changements.
+
+## Documentation intégrée et visites guidées
+
+- Page `/documentation` (menu **Documentation**, ouvert à tous les rôles) : modules et sections détaillés, recherche, navigation « Sur cette page »,
+  filtrage des modules selon le rôle, FR / EN. Contenu : `frontend/src/config/docsContent.ts` (source unique).
+- Visites guidées par module (`config/tutorialSteps.ts`, `TOURS`) : événements, présence et badges, participants, certificats, documents,
+  contrôle et validation, notifications et audit, administration, plus la visite générale. `startTutorial(tourId)` ; une étape peut ouvrir une page
+  (`route`, avec `:eventId` remplacé par un événement existant) et mettre en lumière un élément `data-tour="…"`, avec nouvelle tentative pendant
+  le chargement de la page. Pour ajouter une étape : poser `data-tour` sur l'élément et décrire l'étape dans `TOURS`.
+- Export Markdown : `node scripts/export-docs.mjs` produit `docs/GUIDE_UTILISATEUR.md` et `docs/USER_GUIDE.md` (ne pas les éditer à la main).
+
+## Interface : barre latérale et déconnexion
+
+- Barre latérale élargie de 250 à 275 px pour que les libellés français (« Contrôleur de procédure ») ne débordent plus :
+  `frontend/public/adminlte/css/tip-sidebar-wide.css` redéfinit les règles d'AdminLTE concernées (généré depuis `adminlte.min.css`, remplacer 250px par 275px
+  sur les règles de la barre latérale) et se charge après lui.
+- Déconnexion sans écran de chargement : `signOut` masque l'application et pose `sessionStorage["tip.loggedOut"]` ; `index.html` retire alors le contenu de
+  son écran de démarrage (`html.tip-no-boot`).
+- Participants : vue en cartes (style AdminLTE « Contacts ») par défaut, tableau en option (mémorisé).
+
+## Intégrations et clés d'API : routage
+
+Les routes `/api/v1/integrations` et `/api/v1/api-keys` (service events) doivent être déclarées dans le proxy de Vite (`frontend/vite.config.ts`) **et** dans nginx
+(`infra/nginx/nginx.conf` et `nginx.prod.conf`) ; sans cela le navigateur reçoit `index.html` à la place du JSON et les pages d'intégrations restent vides.

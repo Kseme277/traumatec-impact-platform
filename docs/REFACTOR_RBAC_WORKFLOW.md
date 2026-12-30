@@ -174,3 +174,28 @@ Chaque file a ses sous-menus ; une page n'affiche qu'une seule liste (tri, filtr
 | | Historique | `/workflow/validation/historique` | `history` (paquets `approved` et `validator_rejected`) |
 
 Les routes statiques passent avant `/:jobId` (React Router). Le bloc d'étapes en haut des pages a été retiré pour alléger l'affichage.
+
+## Périmètre du support administratif (décembre 2026)
+
+Le support ne voit et ne modifie que les événements dont il est **responsable organisation** (`events.organizer_responsible_user_id`) ; un événement
+qu'il crée lui est attribué automatiquement. Le périmètre est appliqué côté serveur, pas seulement dans l'interface :
+
+| Où | Mécanisme |
+|---|---|
+| Événements, tâches, programme, génération et workflow des paquets | `tip_common.event_scope` (`assert_event_access`, `scopes_events_to_organizer`) |
+| Participants, badges, présence, statistiques, import / export d'un événement | `events/app/api/scope_guard.py` : garde posé sur les routeurs `participants` et `event_participants` (lit `event_id` / `participant_id` du chemin, 403 sinon) |
+| Recherche globale de participants et analyses | filtre `organizer_responsible_user_id` (recherche ; `_ALL_ROWS` des analyses via `_SCOPE`) |
+| Certificats d'un événement ou d'une génération | `docgen/app/api/scope_guard.py` sur les routes `/events/{id}/…` et `/generations/{id}/…` |
+
+Vérification rapide (comptes de `COMPTES_TEST.md`) : `demo.support1` voit 80 participants (3 événements), `demo.support2` 41, `demo.admin` 341 ;
+l'accès direct à l'événement d'un autre (`…/attendance/roster`, `/certificates/events/{id}/issued`) renvoie 403.
+
+## Périmètre du contrôleur et du validateur (décembre 2026)
+
+- **Contrôleur de procédure** : files « À contrôler » et « Historique » limitées aux paquets dont il est le contrôleur assigné (`assigned_reviewer_id`).
+- **Validateur** : files en attente, prêts pour livraison et historique limitées aux paquets qui lui sont assignés ou non assignés (`assigned_validator_id`).
+- **Administrateur** : tout. **Support** : ses événements.
+- L'ouverture directe d'un paquet (`GET /api/v1/generations/{id}/workflow`, fichiers) applique la même règle : 403 « Ce paquet ne vous est pas assigné. »
+  (`assert_job_role_scope` dans `package_workflow.py`).
+- Vérifié avec les comptes de test : `demo.controle1` voit 1 paquet à contrôler et 2 en historique (l'administrateur 4 et 3) ; il reçoit 403 sur le paquet
+  de `demo.controle2` ; `demo.validateur2` reçoit 403 sur un paquet assigné à `demo.validateur1`.

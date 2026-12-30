@@ -46,3 +46,26 @@ Les étapes du circuit passent toutes par `_append_step` (`package_workflow.py`)
 
 Tâches Kanban d'un événement, photos de participants, réglages de nettoyage du stockage (`storage_gc`), téléversements de fichiers d'un
 paquet en cours de revue, exports d'audit. Ajouter `record_audit_event` dans la route concernée suffit.
+
+## Intégrations (Moodle, SurveyMonkey)
+
+Actions d'audit : `integration.test`, `integration.link`, `integration.unlink`, `integration.invite`, `integration.participation`.
+Tables : `events.event_integrations` (lien d'un cours / d'une enquête par événement) et `events.activity_participation` (statut invité / commencé / terminé
+et note, par participant et par outil). API : `/api/v1/integrations/providers` (administrateur pour le test) et `/api/v1/events/{id}/integrations…`
+(support dans son périmètre). Interfaces : Administration → Intégrations, onglet « Activités en ligne » de la fiche événement.
+La synchronisation automatique avec les API Moodle et SurveyMonkey reste à brancher ; le suivi manuel et les métriques fonctionnent déjà.
+
+### Clés d'API et entrée externe
+
+Table `events.api_keys` (nom, préfixe `tip_live_`, 4 derniers caractères, **empreinte SHA-256**, permissions, état, dernière utilisation) ; la clé complète n'est montrée qu'à la
+création ou à la régénération. Gestion : `/api/v1/api-keys` (administrateur). Appel entrant : `POST /api/v1/integrations/inbound/participation` avec l'en-tête `X-API-Key`
+(permission `participation:write`, 120 appels/min), qui retrouve le participant par e-mail dans l'événement et met à jour son statut. Actions d'audit :
+`api_key.create|regenerate|enable|disable|delete`, `integration.toggle`, `integration.participation` (avec le nom de la clé).
+
+### Identifiants d'intégration saisis dans l'interface
+
+`PUT /api/v1/integrations/providers/{id}/credentials` (administrateur) enregistre les valeurs **chiffrées** (Fernet, clé dérivée par HKDF-SHA256 de `INTEGRATIONS_ENCRYPTION_KEY`
+ou, à défaut, `SESSION_JWT_SECRET` : `tip_common/secret_store.py`) dans `events.integration_credentials`. Elles ne sont jamais renvoyées (seuls les 4 derniers caractères).
+Une valeur saisie prime sur la variable d'environnement correspondante ; `DELETE …/credentials/{nom}` l'efface. `MOODLE_URL` doit être en http(s) et ne peut pas viser les
+adresses de métadonnées cloud (169.254.x.x). Audit : `integration.credentials`, `integration.credentials_clear` (noms des variables uniquement, jamais les valeurs).
+Si le secret serveur change, les valeurs chiffrées deviennent illisibles (badge « Illisible : ressaisir »).
