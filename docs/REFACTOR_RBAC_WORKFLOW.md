@@ -160,3 +160,17 @@ Vérifier les rôles cumulés sur le compte (`identity.user_roles`). La sidebar 
 2. Téléchargement par fichier dans les pages workflow
 3. UI admin référentiels (enseignants, contacts nationaux)
 4. Tests manuels avec 4 comptes de test (un par rôle)
+
+## Navigation des files (décembre 2026)
+
+Chaque file a ses sous-menus ; une page n'affiche qu'une seule liste (tri, filtres, pagination de 10) :
+
+| Menu | Sous-menu | Route | `queue_scope` API |
+|---|---|---|---|
+| Contrôleur de procédure | À contrôler | `/workflow/controle` | `pending` |
+| | Historique | `/workflow/controle/historique` | `history` |
+| Validation finale | En attente de validation | `/workflow/validation` | `pending` |
+| | Prêts pour livraison | `/workflow/validation/livraison` | `delivery` |
+| | Historique | `/workflow/validation/historique` | `history` (paquets `approved` et `validator_rejected`) |
+
+Les routes statiques passent avant `/:jobId` (React Router). Le bloc d'étapes en haut des pages a été retiré pour alléger l'affichage.

@@ -119,6 +119,8 @@ fois par jour (contrainte d'unicité en base) ; un second scan affiche « déjà
 - **HTTPS obligatoire** pour la caméra du téléphone (sauf `localhost`). En production la plateforme est servie en
   HTTPS. En développement, depuis un téléphone, utiliser un tunnel HTTPS (par ex. `cloudflared`/`ngrok`) ou le
   certificat local de Vite ; en dernier recours, saisir le numéro du badge.
+- **Caméra et nginx** : l'en-tête `Permissions-Policy` doit autoriser la caméra (`camera=(self)`, déjà configuré dans
+  `infra/nginx/`). Avec `camera=()` le navigateur refuse l'accès caméra et le scan ne démarre pas ; recharger nginx après modification.
 - **Réseau** : chaque scan est un appel à l'API (`POST /api/v1/events/{id}/attendance/check-in`). Prévoir une
   connexion mobile stable. **Il n'y a pas de mode hors ligne** : si le réseau tombe, passer au papier (liste
   imprimée) et saisir ensuite les présences via la liste (coche verte). Une évolution possible est une file
@@ -127,6 +129,35 @@ fois par jour (contrainte d'unicité en base) ; un second scan affiche « déjà
   bibliothèque JavaScript de repli.
 - **Plusieurs scanneurs en parallèle** : possible (plusieurs téléphones, même événement) ; les doublons sont
   ignorés côté serveur.
+
+### Notifications et traçabilité des pointages
+
+Chaque nouveau pointage (scan ou saisie manuelle, jamais un « déjà pointé ») :
+- crée une **notification in-app** (cloche + page Notifications) pour les administrateurs, le responsable de l'événement et l'agent qui
+  pointe, avec un lien vers la page Présence. Pour ne pas inonder la cloche, les pointages d'un même événement sont **regroupés** tant
+  que la notification n'est pas lue (10 min) : « 12 présents pointés — dernier : Nom (Agent) » ;
+- écrit une ligne dans le **journal d'audit** (`attendance.check_in` : agent, participant, jour, méthode) ;
+- déclenche une **notification du système** (bureau ou téléphone) si l'utilisateur l'a activée : bouton « Activer les notifications du
+  système » en bas de la cloche (le navigateur exige un clic ; fonctionne en HTTPS ou sur `localhost`). La cloche est actualisée toutes
+  les 10 s ; l'existant n'est pas notifié au chargement, seulement les nouveautés.
+
+### Fiche d'un événement : statistiques, participants, badges, certificats
+
+Onglets de `/evenements/<id>` (`?tab=stats|participants|badges|certificates`) :
+
+- **Statistiques** (rafraîchi toutes les 15 s) : tuiles (inscrits, présents, taux, présents tous les jours) et graphiques ApexCharts :
+  anneau de présence globale, présence par jour, courbe des arrivées par heure, barres présents/absents par rôle, genre et institution ;
+  tableau **qui a pointé** (agent, scans, saisies manuelles, dernier pointage) ; paiements.
+- **Participants** : liste avec recherche et filtre de rôle ; badge, jours de présence (barre), paiement, certificat (valide / révoqué).
+- **Badges** : code du badge, e-mail, envoyé / non envoyé, accès à la page des badges.
+- **Certificats** : certificats émis (nom, rôle, code de vérification, date, valide / révoqué) avec lien vers la vérification publique.
+
+API : `GET /api/v1/events/{id}/attendance/stats`, `GET /api/v1/events/{id}/attendance/roster` (events) et
+`GET /api/v1/certificates/events/{id}/issued` (docgen), réservées au support et aux administrateurs.
+La présence est enregistrée **par jour** : il n'y a pas encore de pointage par atelier.
+
+Après chaque pointage, la page Présence affiche une **fiche participant** (initiales, nom, rôle, institution, code du badge, jour, heure ;
+bordure orange si « déjà pointé ») ; les erreurs restent de petites fenêtres.
 
 ### Après le séminaire
 
@@ -146,3 +177,49 @@ fois par jour (contrainte d'unicité en base) ; un second scan affiche « déjà
 
 API : `POST /api/v1/events/{id}/attendance/check-in` (corps `{ "badge_code": "...", "day": "YYYY-MM-DD" }`),
 `POST /api/v1/events/{id}/attendance/manual`, `GET /api/v1/events/{id}/attendance?day=YYYY-MM-DD`.
+
+## Poste sans caméra
+
+Un PC fixe n'a souvent pas de webcam (le navigateur répond alors « caméra introuvable »). La page Présence propose :
+
+- **Scanner depuis une image** : choisir une photo ou une capture d'écran du QR (sur téléphone, ce bouton ouvre l'appareil photo natif,
+  même en HTTP) ;
+- **Ctrl+V** : coller une capture d'écran du badge directement sur la page ;
+- un lecteur USB/Bluetooth « clavier », ou la saisie du numéro du badge.
+
+Les messages d'erreur de la caméra distinguent : aucune caméra, accès refusé (icône caméra de la barre d'adresse), caméra occupée
+par une autre application, connexion HTTP.
+
+## QR illisible : Micro QR (corrigé)
+
+Le QR du badge était un **Micro QR** (version M4, un seul repère) : `segno` le choisit seul pour un texte court. Presque aucun lecteur
+(caméras de téléphone, `BarcodeDetector`, jsQR) ne lit ce format, d'où l'absence de détection. Le QR est désormais un QR standard
+(`micro=False`, zone de silence de 4 modules ; 3 pour le certificat). **Les badges déjà générés ou imprimés gardent l'ancien QR : les
+régénérer.** Test : `scripts/test_security.py` (`test_badge_qr_is_standard_not_micro`).
+
+## Sécurité des codes et des pages publiques
+
+- **Code du badge** : 10 caractères tirés avec `secrets` (CSPRNG) dans un alphabet de 32 signes sans ambiguïté (≈ 50 bits), unique par
+  participant. **Code de vérification des certificats** : 12 caractères (≈ 60 bits). Ils ne sont pas devinables.
+- Un QR (ou un numéro) ne doit contenir **que ce code**, jamais de donnée personnelle : le serveur le résout.
+- Le pointage (`POST …/attendance/check-in`) exige un compte support ou administrateur, refuse un code inconnu pour l'événement et
+  enregistre au plus un pointage par participant et par jour.
+- Les pages publiques sont limitées par adresse IP : badge numérique 30 requêtes/min (PNG et PDF : 20/min), vérification de certificat
+  30/min, page publique d'événement 60/min, recherche de certificats et inscription (limites propres). Au-delà : HTTP 429 + `Retry-After`.
+  Détails : [ADR-016](decisions/016-securite-http.md).
+
+## Tester le scan en réseau local (poste de développement = serveur)
+
+1. `scripts/dev-up.sh` lance les services, ONLYOFFICE et Vite ; `--no-onlyoffice` pour alléger, `--stop` pour tout arrêter.
+2. Renseigner `LAN_HOST=<IP du poste>` dans `.env` (le script affiche l'IP) puis relancer les services : le téléphone, sur le même Wi-Fi,
+   ouvre `http://<IP>:5173/presence/<id-événement>`.
+3. **Caméra = HTTPS obligatoire** : `scripts/dev-up.sh --tunnel` relance Vite (`allowedHosts` accepte `*.trycloudflare.com`), ouvre un
+   tunnel `cloudflared` et affiche l'adresse `https://….trycloudflare.com` à ouvrir sur le téléphone. Connexion e-mail + mot de passe
+   (Google refuse cette origine). L'adresse change à chaque lancement et reste **publique** tant que le tunnel tourne : arrêt avec `--stop`.
+   `cloudflared` s'installe dans `~/.local/bin` (binaire GitHub `cloudflare/cloudflared`).
+4. **QR code de la page Présence** : il encode `<adresse>/presence/<id>`. L'adresse vient, dans l'ordre, de la valeur saisie sous le QR
+   (mémorisée dans le navigateur), de `VITE_PUBLIC_URL`, de `LAN_HOST` (si la page est ouverte sur `localhost`), sinon de l'adresse
+   courante. Un avertissement rouge s'affiche si l'adresse est `localhost` (inutilisable sur un téléphone), orange si elle est en HTTP
+   (caméra refusée). Redémarrer Vite après avoir changé `LAN_HOST`.
+5. Scénario : scan → « Présent » ; même badge → « Déjà pointé » ; faux code → rouge ; second téléphone avec un autre compte pour vérifier
+   `events.attendance.checked_in_by` (qui a scanné).
