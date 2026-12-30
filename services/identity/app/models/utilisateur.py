@@ -32,6 +32,7 @@ class Utilisateur(Base):
     )
     activation_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deactivation_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sessions_valid_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_access: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     @property

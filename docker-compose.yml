@@ -9,7 +9,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tip} -d ${POSTGRES_DB:-tip}"]
       interval: 10s
@@ -18,10 +18,14 @@ services:
 
   redis:
     image: redis:7-alpine
+    # Mot de passe Redis (REDIS_PASSWORD du .env) ; vide = sans authentification (déconseillé hors poste de développement).
+    command: ["sh", "-c", "exec redis-server $${REDIS_PASSWORD:+--requirepass $$REDIS_PASSWORD}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli $${REDIS_PASSWORD:+-a $$REDIS_PASSWORD} ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -32,8 +36,8 @@ services:
     profiles: ["mail"]
     image: axllent/mailpit:v1.21
     ports:
-      - "${MAILPIT_SMTP_PORT:-1025}:1025"
-      - "${MAILPIT_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
@@ -47,8 +51,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     ports:
-      - "${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - minio_data:/data
 
@@ -93,13 +97,13 @@ services:
       SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
       PYTHONPATH: /packages/tip-common
     volumes:
       - ./services/identity/app:/app/app
       - ./packages/tip-common/tip_common:/packages/tip-common/tip_common
     ports:
-      - "${IDENTITY_PORT:-8001}:8001"
+      - "127.0.0.1:${IDENTITY_PORT:-8001}:8001"
     depends_on:
       postgres:
         condition: service_healthy
@@ -145,14 +149,14 @@ services:
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
       MISTRAL_MODEL: ${MISTRAL_MODEL:-mistral-small-2506}
       LLM_TIMEOUT: ${LLM_TIMEOUT:-30}
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       PYTHONPATH: /packages/tip-common
     volumes:
       - ./services/events/app:/app/app
       - ./packages/tip-common/tip_common:/packages/tip-common/tip_common
     ports:
-      - "${EVENTS_PORT:-8002}:8002"
+      - "127.0.0.1:${EVENTS_PORT:-8002}:8002"
     depends_on:
       postgres:
         condition: service_healthy
@@ -171,7 +175,7 @@ services:
       ALLOW_PRIVATE_IP_ADDRESS: "true"
       ALLOW_META_IP_ADDRESS: "true"
     ports:
-      - "${ONLYOFFICE_PORT:-9980}:80"
+      - "127.0.0.1:${ONLYOFFICE_PORT:-9980}:80"
 
   catalog:
     build:
@@ -208,7 +212,7 @@ services:
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
       MISTRAL_MODEL: ${MISTRAL_MODEL:-mistral-small-2506}
       LLM_TIMEOUT: ${LLM_TIMEOUT:-120}
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       PACKAGE_BOOTSTRAP_DISABLED: ${PACKAGE_BOOTSTRAP_DISABLED:-true}
       PYTHONPATH: /packages/tip-common
@@ -219,7 +223,7 @@ services:
       - ./Packages:/app/Packages:ro
       - ./scripts:/app/scripts:ro
     ports:
-      - "${CATALOG_PORT:-8003}:8003"
+      - "127.0.0.1:${CATALOG_PORT:-8003}:8003"
     restart: unless-stopped
     depends_on:
       postgres:
@@ -248,7 +252,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tip}:${POSTGRES_PASSWORD:-tip}@postgres:5432/${POSTGRES_DB:-tip}
       DB_SCHEMA: docgen
       SERVICE_NAME: docgen
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       EVENTS_SERVICE_URL: http://events:8002
       CATALOG_SERVICE_URL: http://catalog:8003
@@ -276,7 +280,7 @@ services:
       - ./services/docgen/app:/app/app
       - ./packages/tip-common/tip_common:/packages/tip-common/tip_common
     ports:
-      - "${DOCGEN_PORT:-8004}:8004"
+      - "127.0.0.1:${DOCGEN_PORT:-8004}:8004"
     depends_on:
       postgres:
         condition: service_healthy
@@ -297,7 +301,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tip}:${POSTGRES_PASSWORD:-tip}@postgres:5432/${POSTGRES_DB:-tip}
       DB_SCHEMA: docgen
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
       RQ_QUEUE_NAME: docgen
       EVENTS_SERVICE_URL: http://events:8002
       CATALOG_SERVICE_URL: http://catalog:8003
@@ -345,7 +349,7 @@ services:
       DB_SCHEMA: analytics
       SERVICE_NAME: analytics
       SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:?SESSION_JWT_SECRET requis (voir .env.example)}
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       PYTHONPATH: /packages/tip-common
     volumes:
@@ -353,7 +357,7 @@ services:
       - ./services/analytics/scripts:/app/scripts
       - ./packages/tip-common/tip_common:/packages/tip-common/tip_common
     ports:
-      - "${ANALYTICS_PORT:-8005}:8005"
+      - "127.0.0.1:${ANALYTICS_PORT:-8005}:8005"
     depends_on:
       postgres:
         condition: service_healthy

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime
 from dataclasses import dataclass
 
 import jwt
@@ -37,6 +38,17 @@ SESSION_ISSUER = "tip-identity"
 
 class SessionTokenError(Exception):
     pass
+
+
+def session_revoked(payload: dict, valid_after: datetime | None) -> bool:
+    """Vrai si le jeton a été émis au plus tard à l'instant de la dernière révocation des sessions de l'utilisateur."""
+    if valid_after is None:
+        return False
+    try:
+        issued = int(payload.get("iat", 0))
+    except (TypeError, ValueError):
+        return True
+    return issued <= int(valid_after.timestamp())
 
 
 def create_session_token(
@@ -99,6 +111,8 @@ class AuthenticatedUser:
     role: str
     roles: tuple[str, ...]
     est_actif: bool
+    # Jetons émis avant cet instant : refusés (déconnexion, changement / réinitialisation du mot de passe).
+    sessions_valid_after: datetime | None = None
 
     @property
     def is_admin(self) -> bool:
@@ -143,6 +157,7 @@ def _row_to_user(row, roles: tuple[str, ...]) -> AuthenticatedUser:
         role=primary,
         roles=roles,
         est_actif=row.est_actif,
+        sessions_valid_after=getattr(row, "sessions_valid_after", None),
     )
 
 
@@ -152,7 +167,7 @@ async def _load_user(user_id: int) -> AuthenticatedUser | None:
         result = await session.execute(
             text(
                 """
-                SELECT id, email, nom, prenom, role, est_actif
+                SELECT id, email, nom, prenom, role, est_actif, sessions_valid_after
                 FROM identity.utilisateurs
                 WHERE id = :user_id
                 """
@@ -176,7 +191,10 @@ async def get_current_user(
         )
 
     try:
-        user_id = SessionTokenVerifier(_auth_settings()).verify(credentials.credentials)
+        payload = SessionTokenVerifier(_auth_settings()).decode_payload(credentials.credentials)
+        user_id = int(payload["sub"])
+    except (TypeError, KeyError):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Jeton de session invalide") from None
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -200,6 +218,9 @@ async def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Compte désactivé. Contactez un administrateur.",
         )
+
+    if session_revoked(payload, user.sessions_valid_after):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session révoquée. Reconnectez-vous.")
 
     await _touch_user_session(user.id)
 

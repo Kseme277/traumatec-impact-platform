@@ -194,8 +194,10 @@ async function startPackageZipUpload(
   return response.json() as Promise<PackageImportJobStart>;
 }
 
-export async function fetchPackageImportProgress(jobId: string): Promise<PackageImportProgress> {
-  const response = await fetch(`${API_BASE}/v1/packages/import-jobs/${jobId}`);
+export async function fetchPackageImportProgress(jobId: string, token: string | null): Promise<PackageImportProgress> {
+  const headers = new Headers();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(`${API_BASE}/v1/packages/import-jobs/${jobId}`, { headers });
 
   if (!response.ok) {
     let detail = "Suivi d'import impossible";
@@ -244,7 +246,7 @@ export async function uploadPackageZip(
   const start = await startPackageZipUpload(token, file, options);
 
   for (;;) {
-    const progress = await fetchPackageImportProgress(start.job_id);
+    const progress = await fetchPackageImportProgress(start.job_id, token);
     options?.onProgress?.(progress);
 
     if (progress.status === "completed" && progress.result) {

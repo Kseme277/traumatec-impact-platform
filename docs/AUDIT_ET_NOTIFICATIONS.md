@@ -69,3 +69,8 @@ ou, à défaut, `SESSION_JWT_SECRET` : `tip_common/secret_store.py`) dans `event
 Une valeur saisie prime sur la variable d'environnement correspondante ; `DELETE …/credentials/{nom}` l'efface. `MOODLE_URL` doit être en http(s) et ne peut pas viser les
 adresses de métadonnées cloud (169.254.x.x). Audit : `integration.credentials`, `integration.credentials_clear` (noms des variables uniquement, jamais les valeurs).
 Si le secret serveur change, les valeurs chiffrées deviennent illisibles (badge « Illisible : ressaisir »).
+
+### Sessions
+
+`auth.logout` : déconnexion côté serveur (`POST /api/auth/logout`), qui révoque les jetons déjà émis sur tous les appareils (`sessions_valid_after`). Le changement et la
+réinitialisation du mot de passe révoquent aussi les autres sessions. Voir [SECURITE.md](SECURITE.md).

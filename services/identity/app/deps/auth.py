@@ -10,7 +10,7 @@ from app.core.database import get_db
 from app.models.utilisateur import Utilisateur
 from app.services.user_roles import load_user_roles
 from tip_common.roles import can_view_users, is_admin_roles
-from tip_common.security import SessionTokenError, SessionTokenVerifier
+from tip_common.security import SessionTokenError, SessionTokenVerifier, session_revoked
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +39,10 @@ async def get_current_utilisateur(
         )
 
     try:
-        user_id = verifier.verify(credentials.credentials)
+        payload = verifier.decode_payload(credentials.credentials)
+        user_id = int(payload["sub"])
+    except (TypeError, KeyError, ValueError):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Jeton de session invalide") from None
     except SessionTokenError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -60,6 +63,9 @@ async def get_current_utilisateur(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Compte désactivé. Contactez un administrateur.",
         )
+
+    if session_revoked(payload, utilisateur.sessions_valid_after):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session révoquée. Reconnectez-vous.")
 
     return utilisateur
 

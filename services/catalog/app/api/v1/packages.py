@@ -316,8 +316,8 @@ async def upload_package_zip(
 
 
 @router.get("/import-jobs/{job_id}", response_model=PackageImportJobProgressResponse)
-async def get_package_import_job(job_id: UUID) -> PackageImportJobProgressResponse:
-    """Suivi d'import paquet — sans auth JWT (imports longs, analyse IA)."""
+async def get_package_import_job(job_id: UUID, _: AuthenticatedUser = Depends(require_admin)) -> PackageImportJobProgressResponse:
+    """Suivi d'import paquet (administrateur)."""
     job = await package_import_job_store.get(job_id)
     if not job:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Import introuvable")

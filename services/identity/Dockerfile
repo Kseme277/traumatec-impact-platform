@@ -20,6 +20,13 @@ RUN pip install -r requirements.txt
 
 COPY services/identity/app ./app
 
+# Exécution sans privilèges (le conteneur ne tourne plus en root).
+RUN useradd --system --uid 10001 --home-dir /tmp/tip --shell /usr/sbin/nologin tip \
+    && mkdir -p /app/storage /tmp/tip \
+    && chown -R tip:tip /app /tmp/tip
+ENV HOME=/tmp/tip
+USER tip
+
 EXPOSE ${SERVICE_PORT}
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

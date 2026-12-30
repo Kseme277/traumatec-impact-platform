@@ -8,14 +8,14 @@
 services:
   postgres:
     ports: !override
-      - "${LITE_POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${LITE_POSTGRES_PORT:-5433}:5432"
   redis:
     ports: !override
-      - "${LITE_REDIS_PORT:-6380}:6379"
+      - "127.0.0.1:${LITE_REDIS_PORT:-6380}:6379"
   minio:
     # Image déjà présente localement (évite le build golang).
     build: !reset null
     image: minio/minio:latest
     ports: !override
-      - "${LITE_MINIO_API_PORT:-9100}:9000"
-      - "${LITE_MINIO_CONSOLE_PORT:-9101}:9001"
+      - "127.0.0.1:${LITE_MINIO_API_PORT:-9100}:9000"
+      - "127.0.0.1:${LITE_MINIO_CONSOLE_PORT:-9101}:9001"

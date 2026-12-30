@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
-from app.deps.auth import get_current_utilisateur
+from app.deps.auth import get_current_utilisateur, security_scheme
+from fastapi.security import HTTPAuthorizationCredentials
 from app.models.utilisateur import Utilisateur
 from app.schemas.utilisateur import UtilisateurMeResponse
 from app.services.audit_service import record_audit_event
@@ -27,13 +28,14 @@ from app.services.passwords import (
     clear_reset_token,
     hash_password,
     issue_reset_token,
+    needs_rehash,
     validate_password_strength,
     verify_password,
 )
 from app.services.user_linking import resolve_utilisateur_for_google
 from app.services.user_roles import load_user_roles
 from tip_common.roles import primary_role
-from tip_common.security import create_session_token
+from tip_common.security import SessionTokenVerifier, create_session_token
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -219,7 +221,7 @@ async def accept_invitation(
         if identity.picture:
             utilisateur.avatar_url = identity.picture
     else:
-        problem = validate_password_strength(payload.password or "")
+        problem = validate_password_strength(payload.password or "", email=utilisateur.email)
         if problem:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=problem)
         utilisateur.password_hash = hash_password(payload.password or "")
@@ -293,6 +295,8 @@ async def login_with_password(
 
     for k in keys:
         _login_limiter.reset(k)
+    if needs_rehash(utilisateur.password_hash):  # migration transparente vers les paramètres scrypt actuels
+        utilisateur.password_hash = hash_password(payload.password)
     return await _open_session(
         db, settings, utilisateur, action="auth.login_password", remember=payload.remember
     )
@@ -349,11 +353,12 @@ async def reset_password(
         raise HTTPException(
             status.HTTP_410_GONE, detail="Lien de réinitialisation invalide ou expiré. Refaites une demande."
         )
-    problem = validate_password_strength(payload.password)
+    problem = validate_password_strength(payload.password, email=utilisateur.email)
     if problem:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=problem)
 
     utilisateur.password_hash = hash_password(payload.password)
+    utilisateur.sessions_valid_after = datetime.now(timezone.utc)  # toutes les sessions ouvertes sont révoquées
     clear_reset_token(utilisateur)
     await record_audit_event(
         db,
@@ -371,6 +376,8 @@ async def reset_password(
 async def change_password(
     payload: ChangePasswordRequest,
     utilisateur: Utilisateur = Depends(get_current_utilisateur),
+    credentials: HTTPAuthorizationCredentials | None = Depends(security_scheme),
+    settings: Settings = Depends(get_settings),
     db: AsyncSession = Depends(get_db),
 ) -> MessageResponse:
     # Un compte sans mot de passe (Google uniquement) peut en définir un sans mot de passe actuel.
@@ -378,10 +385,17 @@ async def change_password(
         payload.current_password or "", utilisateur.password_hash
     ):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Mot de passe actuel incorrect.")
-    problem = validate_password_strength(payload.new_password)
+    problem = validate_password_strength(payload.new_password, email=utilisateur.email)
     if problem:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=problem)
     utilisateur.password_hash = hash_password(payload.new_password)
+    # Les autres sessions (émises avant celle-ci) sont révoquées ; la session courante reste valable.
+    try:
+        issued = int(SessionTokenVerifier(settings).decode_payload(credentials.credentials)["iat"]) if credentials else 0
+    except Exception:  # noqa: BLE001
+        issued = 0
+    # (iat - 1 s : la comparaison est « au plus tard » ; la session courante, émise à l'instant iat, reste valable)
+    utilisateur.sessions_valid_after = datetime.fromtimestamp((issued or datetime.now(timezone.utc).timestamp()) - 1, tz=timezone.utc)
     await record_audit_event(
         db,
         actor_id=utilisateur.id,
@@ -392,3 +406,17 @@ async def change_password(
     )
     await db.commit()
     return MessageResponse(message="Mot de passe modifié.")
+
+
+@router.post("/logout", response_model=MessageResponse)
+async def logout(
+    utilisateur: Utilisateur = Depends(get_current_utilisateur),
+    db: AsyncSession = Depends(get_db),
+) -> MessageResponse:
+    """Déconnexion côté serveur : les jetons émis jusqu'à maintenant (tous appareils) cessent d'être acceptés."""
+    utilisateur.sessions_valid_after = datetime.now(timezone.utc)
+    await record_audit_event(
+        db, actor_id=utilisateur.id, action="auth.logout", entity_type="user", entity_id=str(utilisateur.id), payload={}
+    )
+    await db.commit()
+    return MessageResponse(message="Déconnecté.")

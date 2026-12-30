@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import Chart from "react-apexcharts";
 import type { ApexOptions } from "apexcharts";
 import Card from "../../components/adminlte/Card";
+import { Link } from "react-router";
 import { useAuth } from "../../context/AuthContext";
+import { useTipAuth } from "../../context/TipAuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import {
   fetchEventIntegrations,
@@ -49,6 +51,12 @@ const TXT = {
   saved: { fr: "Lien enregistré", en: "Link saved" },
   invitedDone: { fr: "{n} participant(s) invité(s)", en: "{n} participant(s) invited" },
   openLink: { fr: "Ouvrir", en: "Open" },
+  disabled: { fr: "Désactivée", en: "Disabled" },
+  disabledHint: { fr: "Cette intégration est désactivée. Activez-la pour relier un cours ou une enquête à cet événement.", en: "This integration is disabled. Enable it to link a course or survey to this event." },
+  enable: { fr: "Activer", en: "Enable" },
+  manage: { fr: "Gérer les intégrations", en: "Manage integrations" },
+  more: { fr: "Autres intégrations", en: "Other integrations" },
+  soon: { fr: "Bientôt", en: "Soon" },
 } as const;
 
 const STATUS_LABEL = { invited: TXT.invited, started: TXT.started, completed: TXT.completed };
@@ -194,6 +202,7 @@ export default function EventActivitiesPanel({ eventId }: { eventId: string }) {
   const lang: "fr" | "en" = locale === "en" ? "en" : "fr";
   const { getToken } = useAuth();
   const roleLabel = useRoleLabel();
+  const { isAdmin } = useTipAuth();
   const [q, setQ] = useState("");
   const { data, mutate } = useTipSWR(["event-integrations", eventId] as const, (token) => fetchEventIntegrations(token, eventId), { refreshInterval: 30000 });
   const refresh = async () => {
@@ -222,11 +231,47 @@ export default function EventActivitiesPanel({ eventId }: { eventId: string }) {
     <>
       <p className="text-muted">{TXT.hint[lang]}</p>
       <div className="row">
-        {data.providers.filter((p) => p.enabled).map((p) => (
-          <div className="col-12" key={p.provider}>
-            <ProviderCard eventId={eventId} info={p} lang={lang} onChanged={refresh} />
-          </div>
+        {data.providers.map((p) =>
+          p.enabled ? (
+            <div className="col-12" key={p.provider}>
+              <ProviderCard eventId={eventId} info={p} lang={lang} onChanged={refresh} />
+            </div>
+          ) : (
+            <div className="col-12" key={p.provider}>
+              <div className="tip-act-off">
+                <img src={CATALOG.find((c) => c.provider === p.provider)?.logo} alt="" width={28} height={28} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <strong>{p.name}</strong>
+                  <span className="badge badge-secondary ml-2">{TXT.disabled[lang]}</span>
+                  <div className="small text-muted">{TXT.disabledHint[lang]}</div>
+                </div>
+                {isAdmin ? (
+                  <Link to="/admin/integrations" className="btn btn-default btn-sm">
+                    <i className="fas fa-cog mr-1" />
+                    {TXT.enable[lang]}
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+          ),
+        )}
+      </div>
+
+      <h6 className="text-muted text-uppercase small mt-2">{TXT.more[lang]}</h6>
+      <div className="d-flex flex-wrap mb-3" style={{ gap: ".6rem" }}>
+        {CATALOG.filter((c) => !c.provider).map((c) => (
+          <span className="tip-act-soon" key={c.id} title={c.description[lang]}>
+            <img src={c.logo} alt="" width={20} height={20} />
+            {c.name}
+            <span className="badge badge-secondary ml-2">{TXT.soon[lang]}</span>
+          </span>
         ))}
+        {isAdmin ? (
+          <Link to="/admin/integrations" className="btn btn-default btn-sm ml-auto">
+            <i className="fas fa-plug mr-1" />
+            {TXT.manage[lang]}
+          </Link>
+        ) : null}
       </div>
 
       <Card title={TXT.title[lang]}>

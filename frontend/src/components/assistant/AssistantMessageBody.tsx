@@ -111,8 +111,8 @@ function flushList(
 export default function AssistantMessageBody({ text, data }: { text: string; data?: AssistantData | null }) {
   const lines = text.split("\n");
   const blocks: ReactNode[] = [];
-  let bulletItems: string[] = [];
-  let numberedItems: string[] = [];
+  const bulletItems: string[] = [];
+  const numberedItems: string[] = [];
   let blockIndex = 0;
 
   const flushBullets = () => {

@@ -71,8 +71,8 @@ async def import_annual_plan(
 
 
 @router.get("/annual-plan/jobs/{job_id}", response_model=ImportJobProgressResponse)
-async def get_import_job_progress(job_id: UUID) -> ImportJobProgressResponse:
-    """Suivi d'import sans auth JWT — évite les erreurs CORS/token sur les imports longs."""
+async def get_import_job_progress(job_id: UUID, _: AuthenticatedUser = Depends(require_admin)) -> ImportJobProgressResponse:
+    """Suivi d'import du plan annuel (administrateur)."""
     job = await import_job_store.get(job_id)
     if not job:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Import introuvable")

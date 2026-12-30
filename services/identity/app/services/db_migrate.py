@@ -23,7 +23,8 @@ _MIGRATIONS = (
         ADD COLUMN IF NOT EXISTS phone VARCHAR(32),
         ADD COLUMN IF NOT EXISTS activation_date TIMESTAMPTZ,
         ADD COLUMN IF NOT EXISTS deactivation_date TIMESTAMPTZ,
-        ADD COLUMN IF NOT EXISTS last_access TIMESTAMPTZ;
+        ADD COLUMN IF NOT EXISTS last_access TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS sessions_valid_after TIMESTAMPTZ;
     """,
     """
     CREATE UNIQUE INDEX IF NOT EXISTS idx_identity_utilisateurs_username

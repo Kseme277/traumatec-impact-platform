@@ -790,3 +790,7 @@ body.dark-mode .tip-doc-nav-item.active { background: #4d6f80; }
 .tip-act-stat strong { font-size: 1.35rem; font-weight: 600; line-height: 1.2; }
 .tip-act-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; height: 100%; min-height: 160px; color: var(--tip-text-muted); border: 1px dashed var(--tip-border); border-radius: .6rem; font-size: .85rem; }
 .tip-act-empty i { font-size: 1.8rem; opacity: .6; }
+.tip-act-off { display: flex; align-items: center; gap: .9rem; padding: .85rem 1.1rem; margin-bottom: 1rem; border: 1px dashed var(--tip-border); border-radius: .6rem; background: var(--tip-surface); }
+.tip-act-off img { filter: grayscale(1); opacity: .65; }
+.tip-act-soon { display: inline-flex; align-items: center; gap: .5rem; padding: .35rem .75rem; border: 1px solid var(--tip-border); border-radius: 10rem; background: var(--tip-surface); font-size: .85rem; color: var(--tip-text-muted); }
+.tip-act-soon img { filter: grayscale(1); opacity: .7; }

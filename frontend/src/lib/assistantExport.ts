@@ -31,7 +31,7 @@ function csvCell(value: string | number | null | undefined): string {
 export function buildCsv(data: AssistantData): string {
   const header = data.columns.map((c) => csvCell(c.label)).join(";");
   const lines = data.rows.map((row) => data.columns.map((c) => csvCell(row[c.key])).join(";"));
-  return `﻿${[header, ...lines].join("\r\n")}\r\n`;
+  return `\uFEFF${[header, ...lines].join("\r\n")}\r\n`;
 }
 
 function slug(value: string): string {

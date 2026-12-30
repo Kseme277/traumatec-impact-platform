@@ -55,8 +55,10 @@ export async function startAnnualPlanImport(
   return response.json() as Promise<ImportJobStart>;
 }
 
-export async function fetchImportJobProgress(jobId: string): Promise<ImportJobProgress> {
-  const response = await fetch(`${API_BASE}/v1/imports/annual-plan/jobs/${jobId}`);
+export async function fetchImportJobProgress(jobId: string, token: string | null): Promise<ImportJobProgress> {
+  const headers = new Headers();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(`${API_BASE}/v1/imports/annual-plan/jobs/${jobId}`, { headers });
 
   if (!response.ok) {
     throw new ApiError(await parseApiError(response, "Suivi d'import impossible"), response.status);
@@ -113,16 +115,15 @@ export async function importAnnualPlan(
     );
   }
 
-  let jobId: string;
   const start = await startAnnualPlanImport(uploadToken, file);
-  jobId = start.job_id;
+  const jobId = start.job_id;
 
   for (;;) {
     let progress: ImportJobProgress;
     try {
-      progress = await fetchImportJobProgress(jobId);
+      progress = await fetchImportJobProgress(jobId, await getToken());
     } catch (err) {
-      const fallback = await fetchImportJobProgress(jobId).catch(() => null);
+      const fallback = await fetchImportJobProgress(jobId, await getToken()).catch(() => null);
       if (fallback?.status === "completed" && fallback.result) {
         return fallback.result;
       }

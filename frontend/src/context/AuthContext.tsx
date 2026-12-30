@@ -187,6 +187,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         /* stockage indisponible */
       }
       document.getElementById("root")?.style.setProperty("visibility", "hidden");
+      // Révocation côté serveur (meilleur effort, sans attendre) : le jeton cesse d'être accepté sur tous les appareils.
+      try {
+        const current = readSession();
+        if (current?.token) {
+          void fetch(`${import.meta.env.VITE_API_BASE_URL ?? "/api"}/auth/logout`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${current.token}` },
+            keepalive: true,
+          }).catch(() => undefined);
+        }
+      } catch {
+        /* ignore */
+      }
       applySession(null);
       window.google?.accounts.id.disableAutoSelect();
       window.location.replace(options?.redirectUrl ?? "/");

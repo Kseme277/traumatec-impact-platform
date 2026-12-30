@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +62,20 @@ def test_codes_are_random_and_long_enough() -> None:
     assert len(codes) == 2000
     assert all(len(c) == BADGE_LENGTH and set(c) <= set(BADGE_ALPHABET) for c in codes)
     assert len(BADGE_ALPHABET) ** BADGE_LENGTH >= 2**50
+
+
+def test_session_revocation_rule() -> None:
+    from datetime import datetime, timezone
+
+    from tip_common.security import session_revoked
+
+    now = int(time.time())
+    cut = datetime.fromtimestamp(now, tz=timezone.utc)
+    assert session_revoked({"iat": now - 5}, cut)  # émis avant la révocation
+    assert session_revoked({"iat": now}, cut)  # émis dans la même seconde : refusé
+    assert not session_revoked({"iat": now + 2}, cut)  # nouvelle session
+    assert not session_revoked({"iat": 1}, None)  # jamais révoqué
+    assert session_revoked({}, cut)  # jeton sans iat : refusé dès qu'une révocation existe
 
 
 def test_badge_qr_is_standard_not_micro() -> None:

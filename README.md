@@ -141,3 +141,8 @@ bash scripts/deploy-ec2.sh
 - [Schéma base de données](database/README.md)
 - [Parcours d'import](docs/import-templates-flow.md)
 - [ADR](docs/decisions/)
+
+## Sécurité
+
+Référentiels suivis (OWASP Top 10, ASVS niveau 2, NIST 800-63B), état des mesures, écarts connus et procédures d'urgence : [docs/SECURITE.md](docs/SECURITE.md).
+Contrôle automatisé de la plateforme en marche : `python scripts/check_security_live.py`.
