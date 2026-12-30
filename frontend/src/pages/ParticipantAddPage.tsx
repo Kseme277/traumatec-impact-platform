@@ -1,3 +1,4 @@
+import SearchSelect from "../components/form/SearchSelect";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
@@ -97,19 +98,14 @@ export default function ParticipantAddPage() {
               </span>
             </label>
             <div className="col-sm-9">
-              <select
+              <SearchSelect
                 id="pa-event"
-                className={`form-control${eventInvalid ? " is-invalid" : ""}`}
+                invalid={eventInvalid}
                 value={eventId}
-                onChange={(e) => setEventId(e.target.value)}
-              >
-                <option value="">{t("pm.selectEvent")}</option>
-                {events.map((ev) => (
-                  <option key={ev.id} value={ev.id}>
-                    {[ev.project_number, ev.title].filter(Boolean).join(" — ")}
-                  </option>
-                ))}
-              </select>
+                onChange={setEventId}
+                placeholder={t("pm.selectEvent")}
+                options={events.map((ev) => ({ value: String(ev.id), label: [ev.project_number, ev.title].filter(Boolean).join(" — ") }))}
+              />
               {eventInvalid ? <div className="invalid-feedback d-block">{t("registration.required")}</div> : null}
             </div>
           </div>

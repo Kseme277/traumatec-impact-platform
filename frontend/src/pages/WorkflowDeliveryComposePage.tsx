@@ -1,5 +1,6 @@
+import BackLink from "../components/common/BackLink";
 import { useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { Navigate, useNavigate, useParams } from "react-router";
 import { useAuth } from "../context/AuthContext";
 import PageMeta from "../components/common/PageMeta";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
@@ -73,9 +74,9 @@ export default function WorkflowDeliveryComposePage() {
         <p className="text-muted">
           {error instanceof ApiError ? error.message : t("workflow.packageNotFound")}
         </p>
-        <Link to={detailPath} className="btn btn-default mt-3">
+        <BackLink to={detailPath} className="btn btn-default mt-3">
           {t("workflow.backToPackage")}
-        </Link>
+        </BackLink>
       </div>
     );
   }
@@ -155,10 +156,10 @@ export default function WorkflowDeliveryComposePage() {
 
       <div className="row">
         <div className="col-md-3">
-          <Link to={detailPath} className="btn btn-primary btn-block mb-3">
+          <BackLink to={detailPath} className="btn btn-primary btn-block mb-3">
             <i className="fas fa-arrow-left mr-1" />
             {t("workflow.backToPackage")}
-          </Link>
+          </BackLink>
 
           <div className="card">
             <div className="card-header">

@@ -1,5 +1,6 @@
+import BackLink from "../components/common/BackLink";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
 import PageMeta from "../components/common/PageMeta";
 import { useTipSWR } from "../lib/swr";
@@ -63,10 +64,10 @@ export default function EventBadgesPage() {
           ]}
         />
         <div className="mb-3 d-flex flex-wrap" style={{ gap: 8 }}>
-          <Link to={`/certificats?event=${id}`} className="btn btn-default">
+          <BackLink to={`/certificats?event=${id}`} className="btn btn-default">
             <i className="fas fa-arrow-left mr-1" />
             {t("attendance.backToParticipants")}
-          </Link>
+          </BackLink>
           <button type="button" className="btn btn-tip" disabled={badges.length === 0} onClick={() => window.print()}>
             <i className="fas fa-print mr-1" />
             {t("badges.print")}

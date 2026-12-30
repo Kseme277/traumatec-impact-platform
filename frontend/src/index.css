@@ -647,3 +647,42 @@ body.tip-doc-fs-open .swal2-container { z-index: 3000 !important; }
 .tip-doc-split .tip-doc-main { flex: 1; min-width: 0; }
 .tip-review-side { flex: 0 0 320px; position: sticky; top: 8px; padding: 14px; border: 1px solid var(--tip-border); border-radius: 6px; background: var(--tip-surface); }
 @media (max-width: 991px) { .tip-doc-split { flex-direction: column; } .tip-review-side { flex-basis: auto; width: 100%; position: static; } }
+
+/* Pastille d'initiales (listes de personnes, fiches de pointage) */
+.tip-avatar-initials { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #487a91; color: #fff; font-size: .8rem; font-weight: 700; flex: none; }
+.tip-avatar-lg { width: 64px; height: 64px; font-size: 1.5rem; }
+
+/* Fiche participant affichée après un pointage */
+.tip-scan-card { display: flex; align-items: center; gap: 18px; padding: 18px 20px; border-radius: .5rem; background: var(--tip-surface, #fff); border: 1px solid var(--tip-border, #dee2e6); border-left: 6px solid #28a745; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+.tip-scan-card.is-warning { border-left-color: #f39c12; }
+.tip-scan-card .tip-scan-status { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.tip-scan-card .tip-scan-name { font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
+.tip-scan-card .tip-scan-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; font-size: .85rem; color: #6c757d; }
+
+/* --- Thème sombre : onglets, pastilles, barres de progression, boutons contour --- */
+body.dark-mode .nav-tabs .nav-link { background: transparent; border-color: transparent; }
+body.dark-mode .nav-tabs .nav-link:hover:not(.active) { background: var(--tip-surface-2); border-color: var(--tip-border) var(--tip-border) transparent; }
+body.dark-mode .nav-tabs .nav-link.active,
+body.dark-mode .nav-tabs .nav-item.show .nav-link { background: var(--tip-surface); color: var(--tip-text); border-color: var(--tip-border) var(--tip-border) var(--tip-surface); }
+body.dark-mode .tip-reg-count { background: var(--tip-surface-2); color: var(--tip-text); }
+body.dark-mode .progress { background-color: var(--tip-surface-2); }
+body.dark-mode .btn-outline-primary { color: var(--tip-link); border-color: var(--tip-link); background: transparent; }
+body.dark-mode .btn-outline-primary:hover { background: var(--tip-link); color: #1b2429; }
+body.dark-mode .btn-outline-secondary { color: var(--tip-text-muted); border-color: var(--tip-border); background: transparent; }
+body.dark-mode .btn-outline-secondary:hover { background: var(--tip-surface-2); color: var(--tip-text); }
+body.dark-mode .btn-default { background-color: var(--tip-surface-2); border-color: var(--tip-border); color: var(--tip-text); }
+body.dark-mode .btn-default:hover,
+body.dark-mode .btn-default:focus { background-color: #4b545c; color: #fff; }
+body.dark-mode .input-group-text { background-color: var(--tip-surface-2); border-color: var(--tip-border); color: var(--tip-text); }
+body.dark-mode .custom-select { background-color: var(--tip-surface-2); color: var(--tip-text); border-color: var(--tip-border); }
+body.dark-mode .table { color: var(--tip-text); }
+body.dark-mode .table-hover tbody tr:hover { background-color: rgba(255, 255, 255, .05); color: var(--tip-text); }
+body.dark-mode .table thead th { border-color: var(--tip-border); }
+body.dark-mode .table td, body.dark-mode .table th { border-color: var(--tip-border); }
+body.dark-mode .tip-scan-card { background: var(--tip-surface); border-color: var(--tip-border); }
+body.dark-mode .tip-scan-card .tip-scan-meta { color: var(--tip-text-muted); }
+body.dark-mode .info-box { background: var(--tip-surface); color: var(--tip-text); }
+body.dark-mode code { color: #f08fb4; }
+body.dark-mode .nav.nav-tabs { background-color: transparent; }
+body.dark-mode .nav.nav-tabs .nav-link:not(.active) { background-color: transparent; color: var(--tip-text-muted); }
+body.dark-mode .nav.nav-tabs .nav-link:not(.active):hover { background-color: var(--tip-surface-2); color: var(--tip-text); }

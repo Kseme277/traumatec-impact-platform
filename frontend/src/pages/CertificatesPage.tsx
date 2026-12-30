@@ -10,6 +10,7 @@ import Input from "../components/form/input/InputField";
 import TextArea from "../components/form/input/TextArea";
 import Label from "../components/form/Label";
 import Select from "../components/form/Select";
+import SearchSelect from "../components/form/SearchSelect";
 import Badge from "../components/ui/badge/Badge";
 import {
   type CertificateGeneration,
@@ -424,7 +425,7 @@ export default function CertificatesPage() {
         </div>
         <div className="form-group">
           <Label>{t("participants.selectEventLabel")}</Label>
-          <Select
+          <SearchSelect
             placeholder={
               eventsLoading
                 ? t("events.loadingList")

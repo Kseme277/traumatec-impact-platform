@@ -3,8 +3,12 @@ import { useTranslation } from "../i18n/useTranslation";
 export default function AppFooter() {
   const { t } = useTranslation();
   return (
-    <footer className="main-footer text-center text-muted small py-2">
-      {t("common.appName")} — &copy; {new Date().getFullYear()} Traumatec
+    <footer className="main-footer small">
+      <div className="float-right d-none d-sm-inline">v{__APP_VERSION__}</div>
+      <strong>
+        Copyright &copy; {new Date().getFullYear()} <a href="/">{t("common.appName")}</a>.
+      </strong>{" "}
+      All rights reserved.
     </footer>
   );
 }

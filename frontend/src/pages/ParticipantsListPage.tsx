@@ -1,3 +1,4 @@
+import SearchSelect from "../components/form/SearchSelect";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
@@ -173,14 +174,13 @@ export default function ParticipantsListPage() {
             />
           </div>
           <div className="col-md-4 mb-2">
-            <select className="form-control" aria-label={t("pm.event")} value={eventId} onChange={filter(setEventId)}>
-              <option value="">{t("pm.allEvents")}</option>
-              {events.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {eventLabel(e)}
-                </option>
-              ))}
-            </select>
+            <SearchSelect
+              ariaLabel={t("pm.event")}
+              value={eventId}
+              onChange={(v) => filter(setEventId)({ target: { value: v } } as React.ChangeEvent<HTMLSelectElement>)}
+              emptyLabel={t("pm.allEvents")}
+              options={events.map((e) => ({ value: String(e.id), label: eventLabel(e) }))}
+            />
           </div>
           <div className="col-md-4 mb-2">
             <select className="form-control" aria-label={t("pm.colRole")} value={role} onChange={filter(setRole)}>
@@ -191,14 +191,13 @@ export default function ParticipantsListPage() {
             </select>
           </div>
           <div className="col-md-4 mb-2">
-            <select className="form-control" aria-label={t("events.country")} value={country} onChange={filter(setCountry)}>
-              <option value="">{t("pm.allCountries")}</option>
-              {countries.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+            <SearchSelect
+              ariaLabel={t("events.country")}
+              value={country}
+              onChange={(v) => filter(setCountry)({ target: { value: v } } as React.ChangeEvent<HTMLSelectElement>)}
+              emptyLabel={t("pm.allCountries")}
+              options={countries.map((c) => ({ value: c, label: c }))}
+            />
           </div>
           <div className="col-md-4 mb-2">
             <select className="form-control" aria-label={t("events.dates")} value={year} onChange={filter(setYear)}>
@@ -318,14 +317,13 @@ export default function ParticipantsListPage() {
           <h5 className="modal-title">{t("pm.importTargetTitle")}</h5>
         </div>
         <div className="modal-body">
-          <select className="form-control" aria-label={t("pm.event")} value={targetEvent} onChange={(e) => setTargetEvent(e.target.value)}>
-            <option value="">{t("pm.selectEvent")}</option>
-            {events.map((e) => (
-              <option key={e.id} value={e.id}>
-                {eventLabel(e)}
-              </option>
-            ))}
-          </select>
+          <SearchSelect
+            ariaLabel={t("pm.event")}
+            value={targetEvent}
+            onChange={setTargetEvent}
+            placeholder={t("pm.selectEvent")}
+            options={events.map((e) => ({ value: String(e.id), label: eventLabel(e) }))}
+          />
         </div>
         <div className="modal-footer">
           <button type="button" className="btn btn-default" onClick={() => setTargetOpen(false)}>

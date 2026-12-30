@@ -1,3 +1,4 @@
+import BackLink from "../components/common/BackLink";
 import { fetchIssuedCertificates } from "../api/certificates";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
@@ -216,10 +217,10 @@ export default function ParticipantDetailPage() {
       ) : !p ? (
         <Card title={t("pm.detailTitle")}>
           <p className="text-muted mb-2">{t("pm.notFound")}</p>
-          <Link to="/participants" className="btn btn-default">
+          <BackLink to="/participants" className="btn btn-default">
             <i className="fas fa-arrow-left mr-1" />
             {t("pm.backToList")}
-          </Link>
+          </BackLink>
         </Card>
       ) : (
         <>
@@ -261,10 +262,10 @@ export default function ParticipantDetailPage() {
               ) : null}
             </div>
             <div className="mt-3 d-flex flex-wrap align-items-center" style={{ gap: 8 }}>
-              <Link to="/participants" className="btn btn-default">
+              <BackLink to="/participants" className="btn btn-default">
                 <i className="fas fa-arrow-left mr-1" />
                 {t("pm.backToList")}
-              </Link>
+              </BackLink>
               <button type="button" className="btn btn-tip" onClick={openEdit}>
                 <i className="fas fa-pen mr-1" />
                 {t("pm.edit")}

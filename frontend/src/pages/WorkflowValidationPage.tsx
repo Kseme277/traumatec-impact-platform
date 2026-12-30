@@ -3,7 +3,6 @@ import PageMeta from "../components/common/PageMeta";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
 import Card from "../components/adminlte/Card";
 import HelpTipAlert from "../components/common/HelpTipAlert";
-import WorkflowProcessGuide from "../features/workflow/WorkflowProcessGuide";
 import { useQueueView } from "../features/workflow/useQueueView";
 import WorkflowQueueList from "../features/workflow/WorkflowQueueList";
 import { fetchWorkflowQueue } from "../api/workflow";
@@ -12,26 +11,21 @@ import { usePagination } from "../hooks/usePagination";
 import { useTranslation } from "../i18n/useTranslation";
 import { useTipSWR } from "../lib/swr";
 
-const WORKFLOW_QUEUE_PAGE_SIZE = 8;
+const WORKFLOW_QUEUE_PAGE_SIZE = 10;
 
-export default function WorkflowValidationPage() {
+export type ValidationScope = "pending" | "delivery" | "history";
+
+export default function WorkflowValidationPage({ scope = "pending" }: { scope?: ValidationScope }) {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const legacyJobId = searchParams.get("job");
 
   const { data, isLoading, error } = useTipSWR(
-    ["workflow-queue", "validateur"] as const,
-    async (token) => {
-      const [pending, delivery] = await Promise.all([
-        fetchWorkflowQueue(token, "validateur", 200, "pending"),
-        fetchWorkflowQueue(token, "validateur", 200, "delivery"),
-      ]);
-      return { pending, delivery };
-    },
+    ["workflow-queue", "validateur", scope] as const,
+    (token) => fetchWorkflowQueue(token, "validateur", 200, scope),
   );
 
-  const queue = data?.pending ?? [];
-  const deliveryQueue = data?.delivery ?? [];
+  const queue = data ?? [];
   const loading = isLoading && !data;
   const errorMessage = error
     ? error instanceof ApiError
@@ -39,24 +33,30 @@ export default function WorkflowValidationPage() {
       : t("common.error")
     : null;
 
-  const pendingView = useQueueView(queue);
-  const deliveryView = useQueueView(deliveryQueue);
-  const pendingPagination = usePagination(pendingView.view, WORKFLOW_QUEUE_PAGE_SIZE, `pending-${pendingView.resetKey}`);
-  const deliveryPagination = usePagination(deliveryView.view, WORKFLOW_QUEUE_PAGE_SIZE, `delivery-${deliveryView.resetKey}`);
+  const { view, controls, resetKey } = useQueueView(queue);
+  const pagination = usePagination(view, WORKFLOW_QUEUE_PAGE_SIZE, `validation-${scope}-${resetKey}`);
 
   if (legacyJobId) {
     return <Navigate to={`/workflow/validation/${legacyJobId}`} replace />;
   }
 
+  const title =
+    scope === "delivery"
+      ? t("workflow.queueDelivery")
+      : scope === "history"
+        ? t("workflow.queueHistory")
+        : t("workflow.queueValidation");
+  const emptyMessage =
+    scope === "delivery"
+      ? t("workflow.queueDeliveryEmpty")
+      : scope === "history"
+        ? t("workflow.historyEmpty")
+        : t("workflow.queueValidationEmpty");
+
   return (
     <>
-      <PageMeta title={t("nav.workflowValidation")} description={t("workflow.validationDesc")} />
-      <AdminBreadcrumb pageTitle={t("nav.workflowValidation")} />
-
-      <Card>
-        <p className="text-muted">{t("workflow.validationDesc")}</p>
-        <WorkflowProcessGuide role="validateur" />
-      </Card>
+      <PageMeta title={`${t("nav.workflowValidation")} — ${title}`} description={t("workflow.validationDesc")} />
+      <AdminBreadcrumb pageTitle={title} />
 
       {errorMessage ? (
         <div className="mb-4">
@@ -64,42 +64,25 @@ export default function WorkflowValidationPage() {
         </div>
       ) : null}
 
-      <div className="row">
-        <div className="col-xl-6">
-          <Card title={t("workflow.queueValidation")}>
-            {pendingView.controls}
-            <WorkflowQueueList
-              items={pendingView.view}
-              loading={loading}
-              emptyTitle={t("ux.workflowEmptyTitle")}
-              emptyMessage={t("workflow.queueValidationEmpty")}
-              emptyAction={
-                <Link to="/workflow/controle" className="btn btn-sm btn-default">
-                  {t("nav.workflowControle")}
-                </Link>
-              }
-              basePath="/workflow/validation"
-              pagination={pendingPagination}
-              t={t}
-            />
-          </Card>
-        </div>
-
-        <div className="col-xl-6">
-          <Card title={t("workflow.queueDelivery")} className="mb-4">
-            {deliveryView.controls}
-            <WorkflowQueueList
-              items={deliveryView.view}
-              loading={loading}
-              emptyTitle={t("ux.workflowEmptyTitle")}
-              emptyMessage={t("workflow.queueDeliveryEmpty")}
-              basePath="/workflow/validation"
-              pagination={deliveryPagination}
-              t={t}
-            />
-          </Card>
-        </div>
-      </div>
+      <Card title={title}>
+        {controls}
+        <WorkflowQueueList
+          items={view}
+          loading={loading}
+          emptyTitle={t("ux.workflowEmptyTitle")}
+          emptyMessage={emptyMessage}
+          emptyAction={
+            scope === "pending" ? (
+              <Link to="/workflow/controle" className="btn btn-sm btn-default">
+                {t("nav.workflowControle")}
+              </Link>
+            ) : undefined
+          }
+          basePath="/workflow/validation"
+          pagination={pagination}
+          t={t}
+        />
+      </Card>
     </>
   );
 }

@@ -409,3 +409,53 @@ export function eventDays(start: string | null, end: string | null): string[] {
   }
   return out;
 }
+
+export interface StatBucket {
+  key: string;
+  total: number;
+  present: number;
+}
+
+export interface EventAttendanceStats {
+  total: number;
+  present_unique: number;
+  present_all_days: number;
+  days_count: number;
+  rate: number;
+  by_day: Array<{ day: string; present: number; total: number; rate: number; sessions: number }>;
+  by_role: StatBucket[];
+  by_gender: StatBucket[];
+  by_institution: StatBucket[];
+  payment: Record<string, number>;
+  methods: Record<string, number>;
+  scanners: Array<{ user_id: number | null; name: string; total: number; scans: number; manual: number; last_at: string | null }>;
+  hourly: Array<{ hour: number; n: number }>;
+  first_checkin: string | null;
+  last_checkin: string | null;
+  sessions_total: number;
+}
+
+export function fetchEventAttendanceStats(token: string | null, eventId: string) {
+  return apiFetch<EventAttendanceStats>(`/v1/events/${eventId}/attendance/stats`, token);
+}
+
+export interface RosterItem {
+  id: string;
+  full_name: string;
+  role: string;
+  institution: string | null;
+  email: string | null;
+  phone: string | null;
+  gender: string | null;
+  payment_status: string;
+  badge_code: string | null;
+  badge_sent_at: string | null;
+  days_present: number;
+  last_checkin: string | null;
+  certificate_code: string | null;
+  certificate_revoked: boolean;
+}
+
+export function fetchRoster(token: string | null, eventId: string) {
+  return apiFetch<{ days_count: number; items: RosterItem[] }>(`/v1/events/${eventId}/attendance/roster`, token);
+}

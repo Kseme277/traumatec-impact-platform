@@ -199,7 +199,7 @@ export default function GlobalSearch() {
         if (results[selectedIndex]) goTo(results[selectedIndex]);
       }}
     >
-      <div className="input-group input-group-sm" style={{ width: 270 }}>
+      <div className="input-group input-group-sm" style={{ width: isOpen ? 520 : 270, maxWidth: "50vw", transition: "width .25s ease" }}>
         <input
           ref={inputRef}
           className="form-control form-control-navbar tip-nav-input border-0 rounded-0"
@@ -231,7 +231,7 @@ export default function GlobalSearch() {
           role="dialog"
           aria-label={t("search.dialogLabel")}
           className="dropdown-menu show shadow"
-          style={{ top: "100%", left: 0, width: 430, maxWidth: "90vw", maxHeight: 420, overflowY: "auto" }}
+          style={{ top: "100%", left: 0, width: 520, maxWidth: "90vw", maxHeight: 420, overflowY: "auto" }}
         >
           {trimmedQuery.length >= 2 && (
             <button type="button" className="dropdown-item text-info border-bottom" onClick={askAssistant}>

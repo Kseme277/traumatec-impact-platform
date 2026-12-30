@@ -1,6 +1,7 @@
+import BackLink from "../components/common/BackLink";
 import { useAuth } from "../context/AuthContext";
 import { useState } from "react";
-import { Link, Navigate, useParams } from "react-router";
+import { Navigate, useParams } from "react-router";
 import PageMeta from "../components/common/PageMeta";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
 import SpinnerLoader from "../components/common/SpinnerLoader";
@@ -70,9 +71,9 @@ export default function WorkflowControleDetailPage() {
     return (
       <div className="py-5 text-center">
         <p className="text-muted">{t("workflow.packageNotFound")}</p>
-        <Link to="/workflow/controle" className="btn btn-default mt-3">
+        <BackLink to="/workflow/controle" className="btn btn-default mt-3">
           {t("workflow.backToQueue")}
-        </Link>
+        </BackLink>
       </div>
     );
   }
@@ -154,10 +155,10 @@ export default function WorkflowControleDetailPage() {
       />
 
       <div className="mb-3">
-        <Link to="/workflow/controle" className="btn btn-sm btn-default">
+        <BackLink to="/workflow/controle" className="btn btn-sm btn-default">
           <i className="fas fa-arrow-left mr-1" />
           {t("workflow.backToQueue")}
-        </Link>
+        </BackLink>
       </div>
 
       <WorkflowControleDetailPanel

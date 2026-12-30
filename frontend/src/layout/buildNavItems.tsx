@@ -65,15 +65,22 @@ export function buildNavItemDefs(t: (key: string) => string): NavItemDef[] {
       id: "workflow-controle",
       icon: <i className="nav-icon fas fa-clipboard-check" />,
       name: t("nav.workflowControle"),
-      path: "/workflow/controle",
       roles: ["administrateur", "controle_procedure"],
+      subItems: [
+        { name: t("workflow.navToReview"), path: "/workflow/controle", roles: ["administrateur", "controle_procedure"] },
+        { name: t("workflow.queueHistory"), path: "/workflow/controle/historique", roles: ["administrateur", "controle_procedure"] },
+      ],
     },
     {
       id: "workflow-validation",
       icon: <i className="nav-icon fas fa-check-double" />,
       name: t("nav.workflowValidation"),
-      path: "/workflow/validation",
       roles: ["administrateur", "validateur"],
+      subItems: [
+        { name: t("workflow.navAwaiting"), path: "/workflow/validation", roles: ["administrateur", "validateur"] },
+        { name: t("workflow.navDelivery"), path: "/workflow/validation/livraison", roles: ["administrateur", "validateur"] },
+        { name: t("workflow.queueHistory"), path: "/workflow/validation/historique", roles: ["administrateur", "validateur"] },
+      ],
     },
     {
       id: "users-readonly",

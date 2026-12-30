@@ -1,5 +1,6 @@
+import BackLink from "../components/common/BackLink";
 import { useAuth } from "../context/AuthContext";
-import { Link, Navigate, useParams } from "react-router";
+import { Navigate, useParams } from "react-router";
 import PageMeta from "../components/common/PageMeta";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
 import SpinnerLoader from "../components/common/SpinnerLoader";
@@ -52,9 +53,9 @@ export default function WorkflowValidationDetailPage() {
     return (
       <div className="py-5 text-center">
         <p className="text-muted">{t("workflow.packageNotFound")}</p>
-        <Link to="/workflow/validation" className="btn btn-default mt-3">
+        <BackLink to="/workflow/validation" className="btn btn-default mt-3">
           {t("workflow.backToQueue")}
-        </Link>
+        </BackLink>
       </div>
     );
   }
@@ -111,10 +112,10 @@ export default function WorkflowValidationDetailPage() {
       />
 
       <div className="mb-3">
-        <Link to="/workflow/validation" className="btn btn-sm btn-default">
+        <BackLink to="/workflow/validation" className="btn btn-sm btn-default">
           <i className="fas fa-arrow-left mr-1" />
           {t("workflow.backToQueue")}
-        </Link>
+        </BackLink>
       </div>
 
       <WorkflowValidationDetailPanel

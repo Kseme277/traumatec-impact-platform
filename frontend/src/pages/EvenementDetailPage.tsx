@@ -1,3 +1,4 @@
+import BackLink from "../components/common/BackLink";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useAuth } from "../context/AuthContext";
@@ -14,6 +15,8 @@ import { formatDateRangeFr } from "../features/events/eventDates";
 import EventRegistrationCard from "../features/events/EventRegistrationCard";
 import EventKanban from "../features/events/EventKanban";
 import EventProgramme from "../features/events/EventProgramme";
+import EventStatsPanel from "../features/events/EventStatsPanel";
+import { EventCertificatesPanel, EventPeoplePanel } from "../features/events/EventPeoplePanel";
 import type { EventTask } from "../api/eventTasks";
 import EventProgressBar from "../features/events/EventProgressBar";
 import ProjectStatusBadge from "../features/events/ProjectStatusBadge";
@@ -58,8 +61,8 @@ export default function EvenementDetailPage() {
   const { close, remove, update } = useEvents();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchParams] = useSearchParams();
-  const [tab, setTab] = useState<"info" | "participants" | "tasks" | "programme" | "documents" | "certificates">(
-    searchParams.get("tab") === "tasks" ? "tasks" : "info",
+  const [tab, setTab] = useState<"info" | "participants" | "tasks" | "programme" | "stats" | "badges" | "documents" | "certificates">(
+    searchParams.get("tab") === "tasks" ? "tasks" : (["stats", "badges", "participants", "certificates"] as const).find((k) => k === searchParams.get("tab")) ?? "info",
   );
   const [taskStats, setTaskStats] = useState<{ done: number; total: number } | null>(null);
   const onTasksChange = (tasks: EventTask[]) =>
@@ -112,9 +115,9 @@ export default function EvenementDetailPage() {
         <p className="text-muted">
           {eventError instanceof ApiError && eventError.status === 403 ? t("events.forbidden") : t("events.notFound")}
         </p>
-        <Link to="/evenements" className="btn btn-default mt-3">
+        <BackLink to="/evenements" className="btn btn-default mt-3">
           {t("events.backToList")}
-        </Link>
+        </BackLink>
       </div>
     );
   }
@@ -199,6 +202,8 @@ export default function EvenementDetailPage() {
             ["participants", t("nav.participants")],
             ["tasks", taskStats && taskStats.total > 0 ? `Tâches (${taskStats.done}/${taskStats.total})` : "Tâches"],
             ["programme", t("programme.tab")],
+            ["stats", t("attendance.statsTab")],
+            ["badges", t("badges.pageTitle")],
             ["documents", t("nav.documents")],
             ["certificates", t("nav.certificates")],
           ] as const
@@ -302,21 +307,9 @@ export default function EvenementDetailPage() {
         </Card>
       )}
 
-      {tab === "participants" && (
-        <Card collapsible title={t("nav.participants")}>
-          <div className="d-flex flex-wrap" style={{ gap: ".5rem" }}>
-            <Link to={`/participants?event=${event.id}`} className="btn btn-default">
-              {t("nav.participants")}
-            </Link>
-            <Link to={`/evenements/${event.id}/presence`} className="btn btn-default">
-              {t("attendance.pageTitle")}
-            </Link>
-            <Link to={`/evenements/${event.id}/badges`} className="btn btn-default">
-              {t("badges.pageTitle")}
-            </Link>
-          </div>
-        </Card>
-      )}
+      {tab === "participants" && <EventPeoplePanel eventId={event.id} view="participants" />}
+
+      {tab === "badges" && <EventPeoplePanel eventId={event.id} view="badges" />}
 
       {tab === "tasks" && (
         <Card collapsible title="Préparation de l'événement">
@@ -336,6 +329,8 @@ export default function EvenementDetailPage() {
           <EventKanban eventId={event.id} onOpenRegistration={() => setTab("info")} onTasksChange={onTasksChange} onChanged={() => void revalidateTipKeys("events", "event")} />
         </Card>
       )}
+
+      {tab === "stats" && <EventStatsPanel eventId={event.id} />}
 
       {tab === "programme" && (
         <Card collapsible title={t("programme.title")}>
@@ -361,13 +356,7 @@ export default function EvenementDetailPage() {
         </>
       )}
 
-      {tab === "certificates" && (
-        <Card collapsible title={t("nav.certificates")}>
-          <Link to={`/certificats?event=${event.id}`} className="btn btn-default">
-            {t("participants.generateFromEvent")}
-          </Link>
-        </Card>
-      )}
+      {tab === "certificates" && <EventCertificatesPanel eventId={event.id} />}
     </>
   );
 }

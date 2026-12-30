@@ -1,0 +1,53 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { TipNotification } from "../../api/notifications";
+
+type Permission = NotificationPermission | "unsupported";
+
+function currentPermission(): Permission {
+  return typeof Notification === "undefined" ? "unsupported" : Notification.permission;
+}
+
+/**
+ * Notifications du système (bureau / téléphone) pour les nouvelles notifications TIP.
+ * - La permission se demande sur clic (`enable`) : les navigateurs ignorent une demande automatique.
+ * - Au premier chargement on ne notifie pas l'existant ; seules les notifications arrivées ensuite sont affichées.
+ * - Une notification regroupée (ex. « 5 présents pointés ») est ré-affichée quand son contenu change.
+ */
+export function useDesktopNotifications(items: TipNotification[], onOpen: (link: string) => void) {
+  const [permission, setPermission] = useState<Permission>(currentPermission);
+  const seen = useRef<Set<string> | null>(null);
+
+  const enable = useCallback(async () => {
+    if (typeof Notification === "undefined") return;
+    setPermission(await Notification.requestPermission());
+  }, []);
+
+  useEffect(() => {
+    const keys = items.map((n) => `${n.id}:${n.created_at}`);
+    if (seen.current === null) {
+      seen.current = new Set(keys);
+      return;
+    }
+    if (permission !== "granted") {
+      keys.forEach((k) => seen.current?.add(k));
+      return;
+    }
+    for (const n of items.filter((i) => !i.read_at)) {
+      const key = `${n.id}:${n.created_at}`;
+      if (seen.current.has(key)) continue;
+      seen.current.add(key);
+      try {
+        const notif = new Notification(n.title, { body: n.body, tag: n.id, icon: "/favicon.svg" });
+        notif.onclick = () => {
+          window.focus();
+          if (n.link) onOpen(n.link);
+          notif.close();
+        };
+      } catch {
+        /* contexte non autorisé (ex. HTTP hors localhost) */
+      }
+    }
+  }, [items, permission, onOpen]);
+
+  return { permission, enable };
+}

@@ -1,3 +1,4 @@
+import BackLink from "../../components/common/BackLink";
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useAuth } from "../../context/AuthContext";
@@ -83,9 +84,9 @@ export default function PackageCatalogAdminPage() {
           </button>
         </li>
         <li className="nav-item ml-auto">
-          <Link to="/documents/templates" className="btn btn-default btn-sm">
+          <BackLink to="/documents/templates" className="btn btn-default btn-sm">
             {t("documents.backToTemplates")}
-          </Link>
+          </BackLink>
         </li>
       </ul>
 

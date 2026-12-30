@@ -1,3 +1,4 @@
+import BackLink from "../components/common/BackLink";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { QRCodeSVG } from "qrcode.react";
@@ -13,9 +14,12 @@ import { fetchEvent } from "../api/events";
 import { checkIn, eventDays, fetchAttendance, markAttendance } from "../api/registration";
 import { useRoleLabel } from "../features/participants/RoleSelect";
 import { useTranslation } from "../i18n/useTranslation";
-import { showError } from "../lib/swal";
+import { showError, showToast } from "../lib/swal";
+import { decodeQrFromImage } from "../lib/qrImage";
+import { getPublicBaseUrl, setPublicBaseUrl } from "../lib/publicUrl";
 
-type Feedback = { kind: "success" | "warning" | "danger"; title: string; text: string; sub?: string } | null;
+type ScanPerson = { name: string; role: string; institution?: string; code: string; at: Date; day: string };
+type Feedback = { kind: "success" | "warning" | "danger"; title: string; text: string; sub?: string; person?: ScanPerson } | null;
 type ScanEntry = { at: Date; code: string; kind: "success" | "warning" | "danger"; label: string };
 
 interface BarcodeDetectorLike {
@@ -97,9 +101,19 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
   const presentCount = attendance?.present ?? items.filter((r) => r.present).length;
   const total = attendance?.total ?? items.length;
 
-  const [feedback, setFeedback] = useState<Feedback>(null);
+  const [feedback, setFeedbackState] = useState<Feedback>(null);
+  // Les erreurs s'affichent en petite fenêtre (toast) ; seuls les résultats de pointage gardent le grand bandeau.
+  const setFeedback = useCallback((f: Feedback) => {
+    if (f && f.kind === "danger") {
+      void showToast(f.text || f.title, "error");
+      setFeedbackState(null);
+    } else {
+      setFeedbackState(f);
+    }
+  }, []);
   const [recent, setRecent] = useState<ScanEntry[]>([]);
   const [manualCode, setManualCode] = useState("");
+  const [baseUrl, setBaseUrl] = useState(() => getPublicBaseUrl());
   const [scanning, setScanning] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
@@ -108,6 +122,11 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
   const streamRef = useRef<MediaStream | null>(null);
   const lastScanRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
   const hasCamera = !!navigator.mediaDevices?.getUserMedia;
+  // En HTTP (hors localhost) le navigateur désactive la caméra : on l'explique au lieu de laisser un bouton grisé.
+  const insecureContext = !window.isSecureContext;
+  useEffect(() => {
+    if (insecureContext) void showToast(t("attendance.cameraInsecureTitle"), "warning");
+  }, [insecureContext, t]);
   const coarsePointer = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 
   const focusReader = useCallback(() => {
@@ -139,6 +158,7 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
           title: already ? t("attendance.scanAlreadyTitle") : t("attendance.scanOkTitle"),
           text: role ? `${name} — ${role}` : name,
           sub: res.participant?.institution ?? undefined,
+          person: { name, role, institution: res.participant?.institution ?? undefined, code, at: new Date(), day },
         });
         push(kind, role ? `${name} — ${role}` : name);
         beep(kind, soundOn);
@@ -180,7 +200,7 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
       try {
         setCameraStarting(true);
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } },
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false,
         });
         if (cancelled) {
@@ -214,14 +234,14 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
               if (detector) {
                 value = (await detector.detect(video))[0]?.rawValue;
               } else if (jsQR) {
-                const scale = Math.min(1, 640 / video.videoWidth);
+                const scale = Math.min(1, 960 / video.videoWidth);
                 canvas.width = Math.round(video.videoWidth * scale);
                 canvas.height = Math.round(video.videoHeight * scale);
                 const ctx = canvas.getContext("2d", { willReadFrequently: true });
                 if (ctx) {
                   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
                   const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                  value = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" })?.data;
+                  value = jsQR(img.data, img.width, img.height, { inversionAttempts: "attemptBoth" })?.data;
                 }
               }
             }
@@ -229,11 +249,20 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
           } catch {
             /* frame non lisible */
           }
-          timer = window.setTimeout(tick, 250);
+          timer = window.setTimeout(tick, 150);
         };
         void tick();
-      } catch {
-        setFeedback({ kind: "danger", title: t("attendance.error"), text: t("attendance.cameraError") });
+      } catch (err) {
+        const name = err instanceof DOMException ? err.name : "";
+        const reason =
+          name === "NotFoundError" || name === "DevicesNotFoundError"
+            ? t("attendance.cameraNone")
+            : name === "NotAllowedError" || name === "SecurityError"
+              ? t("attendance.cameraDenied")
+              : name === "NotReadableError" || name === "AbortError"
+                ? t("attendance.cameraBusy")
+                : t("attendance.cameraError");
+        setFeedback({ kind: "danger", title: t("attendance.error"), text: reason });
         setScanning(false);
         setCameraStarting(false);
       }
@@ -250,6 +279,33 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
   useEffect(() => {
     if (mobile && day && hasCamera) setScanning(true);
   }, [mobile, day, hasCamera]);
+
+  const scanImage = useCallback(
+    async (file: Blob | null | undefined) => {
+      if (!file) return;
+      try {
+        const value = await decodeQrFromImage(file);
+        if (value) await submitCodeRef.current(value);
+        else setFeedback({ kind: "danger", title: t("attendance.error"), text: t("attendance.imageNoQr") });
+      } catch {
+        setFeedback({ kind: "danger", title: t("attendance.error"), text: t("attendance.imageNoQr") });
+      }
+    },
+    [t],
+  );
+
+  // Ctrl+V : coller une capture d'écran ou une image du badge.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith("image/"));
+      if (item) {
+        e.preventDefault();
+        void scanImage(item.getAsFile());
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [scanImage]);
 
   const submitCodeRef = useRef(submitCode);
   useEffect(() => {
@@ -313,6 +369,23 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
           )}
         </div>
 
+        <div className="text-center my-2">
+          <label className="btn btn-lg btn-outline-light mb-0">
+                <i className="fas fa-image mr-1" />
+                {t("attendance.scanImage")}
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  hidden
+                  onChange={(e) => {
+                    void scanImage(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+        </div>
+
         {feedback ? (
           <div className={`tip-att-m-fb tip-att-m-fb-${feedback.kind}`} role="status">
             <i className={`fas ${kindIcon(feedback.kind)}`} />
@@ -373,10 +446,10 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
         ]}
       />
       <div className="mb-3">
-        <Link to={`/certificats?event=${id}`} className="btn btn-default">
+        <BackLink to={`/certificats?event=${id}`} className="btn btn-default">
           <i className="fas fa-arrow-left mr-1" />
           {t("attendance.backToParticipants")}
-        </Link>
+        </BackLink>
       </div>
 
       <div className="row">
@@ -399,10 +472,36 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
       <Card title={t("attendance.mobileOpen")}>
         <div className="d-flex flex-wrap align-items-center" style={{ gap: 16 }}>
           <div style={{ background: "#fff", padding: 8, lineHeight: 0 }}>
-            <QRCodeSVG value={`${window.location.origin}/presence/${id}`} size={112} marginSize={0} />
+            <QRCodeSVG value={`${baseUrl}/presence/${id}`} size={112} marginSize={0} />
           </div>
           <div style={{ flex: 1, minWidth: 220 }}>
             <p className="text-muted small mb-2">{t("attendance.mobileHint")}</p>
+            <label className="small text-muted mb-1" htmlFor="att-base-url">
+              {t("attendance.mobileUrlLabel")}
+            </label>
+            <div className="input-group input-group-sm mb-2">
+              <input
+                id="att-base-url"
+                className="form-control"
+                value={baseUrl}
+                onChange={(e) => {
+                  setBaseUrl(e.target.value);
+                  setPublicBaseUrl(e.target.value);
+                }}
+              />
+              <div className="input-group-append">
+                <button
+                  type="button"
+                  className="btn btn-default"
+                  onClick={() => {
+                    setPublicBaseUrl("");
+                    setBaseUrl(getPublicBaseUrl());
+                  }}
+                >
+                  {t("attendance.mobileUrlReset")}
+                </button>
+              </div>
+            </div>
             <Link to={`/presence/${id}`} className="btn btn-sm btn-default">
               <i className="fas fa-mobile-alt mr-1" />
               {t("attendance.mobileOpen")}
@@ -436,8 +535,24 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
                 {scanning ? t("attendance.stopScan") : t("attendance.cameraStart")}
               </button>
             ) : (
-              <small className="text-muted">{t("attendance.noScanner")}</small>
+              <small className={insecureContext ? "text-danger" : "text-muted"}>
+                {insecureContext ? t("attendance.cameraInsecureTitle") : t("attendance.noScanner")}
+              </small>
             )}
+<label className="btn btn-lg btn-outline-secondary mb-0">
+              <i className="fas fa-image mr-1" />
+                {t("attendance.scanImage")}
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  hidden
+                  onChange={(e) => {
+                    void scanImage(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
             <div className="custom-control custom-switch">
               <input type="checkbox" className="custom-control-input" id="att-sound" checked={soundOn} onChange={(e) => setSoundOn(e.target.checked)} />
               <label className="custom-control-label" htmlFor="att-sound">
@@ -490,20 +605,44 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
           />
         </div>
 
-        {feedback ? (
-          <div
-            className={`alert alert-${feedback.kind} mb-0 mt-3 text-center`}
-            role="status"
-            style={{ fontSize: "1.25rem", padding: "1.25rem" }}
-          >
-            <div className="text-uppercase small font-weight-bold">
-              <i className={`fas ${feedback.kind === "success" ? "fa-check-circle" : feedback.kind === "warning" ? "fa-exclamation-circle" : "fa-times-circle"} mr-1`} />
-              {feedback.title}
+        {feedback?.person ? (
+          <div className={`tip-scan-card mt-3${feedback.kind === "warning" ? " is-warning" : ""}`} role="status">
+            <span className="tip-avatar-initials tip-avatar-lg" style={{ background: feedback.kind === "warning" ? "#f39c12" : "#28a745" }}>
+              {feedback.person.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")}
+            </span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="tip-scan-status" style={{ color: feedback.kind === "warning" ? "#d68910" : "#1e8e3e" }}>
+                <i className={`fas ${feedback.kind === "warning" ? "fa-exclamation-circle" : "fa-check-circle"} mr-1`} />
+                {feedback.kind === "warning" ? t("attendance.cardAlready") : t("attendance.cardPresent")}
+              </div>
+              <div className="tip-scan-name text-truncate">{feedback.person.name}</div>
+              <div className="tip-scan-meta">
+                {feedback.person.role ? (
+                  <span>
+                    <i className="fas fa-user-tag mr-1" />
+                    {feedback.person.role}
+                  </span>
+                ) : null}
+                {feedback.person.institution ? (
+                  <span>
+                    <i className="fas fa-hospital mr-1" />
+                    {feedback.person.institution}
+                  </span>
+                ) : null}
+                <span>
+                  <i className="fas fa-id-badge mr-1" />
+                  <code>{feedback.person.code}</code>
+                </span>
+                <span>
+                  <i className="far fa-calendar mr-1" />
+                  {fmtDay(feedback.person.day)}
+                </span>
+                <span>
+                  <i className="far fa-clock mr-1" />
+                  {feedback.person.at.toLocaleTimeString(localeTag)}
+                </span>
+              </div>
             </div>
-            <div className="font-weight-bold" style={{ fontSize: "1.6rem" }}>
-              {feedback.kind === "success" || feedback.kind === "warning" ? `${feedback.title} : ${feedback.text}` : feedback.text}
-            </div>
-            {feedback.sub ? <div className="small">{feedback.sub}</div> : null}
           </div>
         ) : null}
       </Card>

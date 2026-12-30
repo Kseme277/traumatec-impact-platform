@@ -1,5 +1,5 @@
+import BackLink from "../../../components/common/BackLink";
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
 import Card from "../../../components/adminlte/Card";
 import Switch from "../../../components/form/switch/Switch";
 import { useTranslation } from "../../../i18n/useTranslation";
@@ -134,9 +134,9 @@ export default function UtilisateurDetailCard({
             </div>
           ) : null}
 
-          <Link to="/admin/utilisateurs" className="btn btn-default btn-block btn-sm mt-3">
+          <BackLink to="/admin/utilisateurs" className="btn btn-default btn-block btn-sm mt-3">
             {t("common.backToList")}
-          </Link>
+          </BackLink>
         </Card>
       </div>
     </div>

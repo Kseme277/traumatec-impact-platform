@@ -1,10 +1,8 @@
-import { useEffect, useState } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import PageMeta from "../components/common/PageMeta";
 import AdminBreadcrumb from "../components/common/AdminBreadcrumb";
 import Card from "../components/adminlte/Card";
 import HelpTipAlert from "../components/common/HelpTipAlert";
-import WorkflowProcessGuide from "../features/workflow/WorkflowProcessGuide";
 import WorkflowQueueList from "../features/workflow/WorkflowQueueList";
 import { useQueueView } from "../features/workflow/useQueueView";
 import { fetchWorkflowQueue } from "../api/workflow";
@@ -15,12 +13,11 @@ import { useTipSWR } from "../lib/swr";
 
 const WORKFLOW_QUEUE_PAGE_SIZE = 8;
 
-export default function WorkflowControlePage() {
+export default function WorkflowControlePage({ scope = "pending" }: { scope?: "pending" | "history" }) {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const legacyJobId = searchParams.get("job");
-  const initialScope = searchParams.get("scope") === "history" ? "history" : "pending";
-  const [queueScope, setQueueScope] = useState<"pending" | "history">(initialScope);
+  const queueScope = scope;
 
   const { data, isLoading, error } = useTipSWR(
     ["workflow-queue", "controle", queueScope] as const,
@@ -35,10 +32,6 @@ export default function WorkflowControlePage() {
       : t("common.error")
     : null;
 
-  useEffect(() => {
-    setQueueScope(searchParams.get("scope") === "history" ? "history" : "pending");
-  }, [searchParams]);
-
   const { view, controls, resetKey } = useQueueView(queue);
   const queuePagination = usePagination(view, WORKFLOW_QUEUE_PAGE_SIZE, `controle-${queueScope}-${resetKey}`);
 
@@ -49,12 +42,7 @@ export default function WorkflowControlePage() {
   return (
     <>
       <PageMeta title={t("nav.workflowControle")} description={t("workflow.controleDesc")} />
-      <AdminBreadcrumb pageTitle={t("nav.workflowControle")} />
-
-      <Card>
-        <p className="text-muted">{t("workflow.controleDesc")}</p>
-        <WorkflowProcessGuide role="controle" />
-      </Card>
+      <AdminBreadcrumb pageTitle={queueScope === "history" ? t("workflow.queueHistory") : t("workflow.queueControle")} />
 
       {errorMessage ? (
         <div className="mb-4">
@@ -62,27 +50,7 @@ export default function WorkflowControlePage() {
         </div>
       ) : null}
 
-      <Card title={t("workflow.queueControle")}>
-        <ul className="nav nav-tabs mb-3">
-          <li className="nav-item">
-            <button
-              type="button"
-              className={`nav-link ${queueScope === "pending" ? "active" : ""}`}
-              onClick={() => setQueueScope("pending")}
-            >
-              {t("workflow.queuePending")}
-            </button>
-          </li>
-          <li className="nav-item">
-            <button
-              type="button"
-              className={`nav-link ${queueScope === "history" ? "active" : ""}`}
-              onClick={() => setQueueScope("history")}
-            >
-              {t("workflow.queueHistory")}
-            </button>
-          </li>
-        </ul>
+      <Card title={queueScope === "history" ? t("workflow.queueHistory") : t("workflow.queueControle")}>
         {controls}
         <WorkflowQueueList
           items={view}

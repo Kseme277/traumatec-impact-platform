@@ -1,6 +1,10 @@
-import { defineConfig, type ProxyOptions } from "vite";
+import { defineConfig, loadEnv, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 import svgr from "vite-plugin-svgr";
+
+// IP du poste sur le réseau local (LAN_HOST du .env racine) : sert au QR code de la page Présence.
+const rootEnv = loadEnv(process.env.NODE_ENV ?? "development", `${process.cwd()}/..`, "");
+const lanHost = process.env.LAN_HOST ?? rootEnv.LAN_HOST ?? "";
 
 const isDockerDev = process.env.VITE_DOCKER_DEV === "true";
 
@@ -85,8 +89,11 @@ const apiProxies =
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: { __LAN_HOST__: JSON.stringify(lanHost), __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? "0.1.0") },
   server: {
     host: "0.0.0.0",
+    // Autorise les URL de tunnel HTTPS (test du scan sur téléphone) : Vite refuse sinon les Host inconnus.
+    allowedHosts: [".trycloudflare.com", ".ngrok-free.app", ".ngrok.app"],
     port: 5173,
     strictPort: true,
     proxy: {

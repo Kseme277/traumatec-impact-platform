@@ -104,11 +104,14 @@ export default function App() {
             <Route path="/utilisateurs" element={<UtilisateursRoutePage />} />
 
             <Route element={<ProtectedRoute requireAnyRole={["administrateur", "controle_procedure"]} />}>
-              <Route path="/workflow/controle" element={<WorkflowControlePage />} />
+              <Route path="/workflow/controle" element={<WorkflowControlePage scope="pending" />} />
+              <Route path="/workflow/controle/historique" element={<WorkflowControlePage scope="history" />} />
               <Route path="/workflow/controle/:jobId" element={<WorkflowControleDetailPage />} />
             </Route>
             <Route element={<ProtectedRoute requireAnyRole={["administrateur", "validateur"]} />}>
-              <Route path="/workflow/validation" element={<WorkflowValidationPage />} />
+              <Route path="/workflow/validation" element={<WorkflowValidationPage scope="pending" />} />
+              <Route path="/workflow/validation/livraison" element={<WorkflowValidationPage scope="delivery" />} />
+              <Route path="/workflow/validation/historique" element={<WorkflowValidationPage scope="history" />} />
               <Route path="/workflow/validation/:jobId" element={<WorkflowValidationDetailPage />} />
               <Route path="/workflow/validation/:jobId/envoyer" element={<WorkflowDeliveryComposePage />} />
             </Route>

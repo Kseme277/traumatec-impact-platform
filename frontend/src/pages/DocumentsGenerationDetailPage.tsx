@@ -1,3 +1,4 @@
+import BackLink from "../components/common/BackLink";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import HelpTipAlert from "../components/common/HelpTipAlert";
@@ -69,6 +70,7 @@ import PackageFileRemarksPanel from "../features/documents/PackageFileRemarksPan
 import { isEventPackageApproved } from "../features/documents/eventWorkflowUi";
 import { getCentralRejectComment, getRemarksJob } from "../features/documents/workflowRemarks";
 import Select from "../components/form/Select";
+import SearchSelect from "../components/form/SearchSelect";
 
 export default function DocumentsGenerationDetailPage() {
   const { t } = useTranslation();
@@ -532,9 +534,9 @@ export default function DocumentsGenerationDetailPage() {
     return (
       <div className="py-5 text-center">
         <p className="text-muted">{t("events.notFound")}</p>
-        <Link to="/documents/generation" className="btn btn-default mt-3">
+        <BackLink to="/documents/generation" className="btn btn-default mt-3">
           {t("documents.backToGenerationList")}
-        </Link>
+        </BackLink>
       </div>
     );
   }
@@ -563,10 +565,10 @@ export default function DocumentsGenerationDetailPage() {
       />
 
       <div className="mb-3">
-        <Link to="/documents/generation" className="btn btn-sm btn-default">
+        <BackLink to="/documents/generation" className="btn btn-sm btn-default">
           <i className="fas fa-arrow-left mr-1" />
           {t("documents.backToGenerationList")}
-        </Link>
+        </BackLink>
       </div>
 
       <Card>
@@ -841,10 +843,11 @@ export default function DocumentsGenerationDetailPage() {
           <p className="text-muted">{t("workflow.selectReviewer")}</p>
           <div style={{ maxWidth: 420 }}>
             <Label>{t("workflow.assignReviewer")}</Label>
-            <Select
-              options={[{ value: "", label: t("workflow.selectReviewerPlaceholder") }, ...reviewerOptions]}
+            <SearchSelect
+              options={reviewerOptions}
               value={submitReviewerId}
               onChange={setSubmitReviewerId}
+              placeholder={t("workflow.selectReviewerPlaceholder")}
             />
           </div>
         </Card>

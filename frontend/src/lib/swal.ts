@@ -73,7 +73,7 @@ export function showSuccess(title: string, text?: string) {
 }
 
 /** Court message non bloquant (toast) en haut à droite. */
-export function showToast(title: string, icon: "info" | "success" | "warning" = "info") {
+export function showToast(title: string, icon: "info" | "success" | "warning" | "error" = "info") {
   return swalBase.fire({
     toast: true,
     position: "top-end",
@@ -81,7 +81,7 @@ export function showToast(title: string, icon: "info" | "success" | "warning" = 
     icon,
     title,
     showConfirmButton: false,
-    timer: 3000,
+    timer: icon === "error" || icon === "warning" ? 5000 : 3000,
     timerProgressBar: true,
   });
 }

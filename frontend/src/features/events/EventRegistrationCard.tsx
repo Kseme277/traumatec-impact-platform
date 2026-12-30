@@ -68,13 +68,7 @@ export default function EventRegistrationCard({ event, onUpdated }: Props) {
 
   return (
     <Card title={t("registration.onlineCardTitle")}>
-      <div className={`alert ${open ? "alert-success" : "alert-warning"} tip-reg-alert mb-0`}>
-        <div className="tip-reg-hero-text">
-          <i className={`fas ${open ? "fa-door-open" : "fa-lock"} tip-reg-alert-icon`} />
-          <div>
-            {open ? t("registration.onlineOpenMsg") : t("registration.onlineClosedMsg")}
-          </div>
-        </div>
+      <div className="d-flex align-items-center flex-wrap" style={{ gap: ".75rem 1.25rem" }}>
         <div className="custom-control custom-switch tip-reg-switch">
           <input
             id="event-reg-open"
@@ -84,10 +78,14 @@ export default function EventRegistrationCard({ event, onUpdated }: Props) {
             disabled={saving}
             onChange={(e) => void patch({ registration_open: e.target.checked })}
           />
-          <label className="custom-control-label font-weight-bold" htmlFor="event-reg-open">
+          <label className="custom-control-label" htmlFor="event-reg-open">
             {t("registration.onlineSwitchLabel")}
           </label>
         </div>
+        <span className="text-muted small">
+          <i className={`fas fa-circle mr-1 ${open ? "text-success" : "text-secondary"}`} style={{ fontSize: ".5rem", verticalAlign: "middle" }} />
+          {open ? t("registration.onlineOpenMsg") : t("registration.onlineClosedMsg")}
+        </span>
       </div>
 
       {open && (

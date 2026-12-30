@@ -10,6 +10,15 @@ export type NotificationVisual = {
 };
 
 export function notificationVisual(type: TipNotification["type"]): NotificationVisual {
+  if (type.startsWith("security.")) {
+    return { colorClass: "text-danger", bgClass: "bg-danger", iconClass: "fas fa-shield-alt" };
+  }
+  if (type.startsWith("registration.")) {
+    return { colorClass: "text-info", bgClass: "bg-info", iconClass: "fas fa-user-plus" };
+  }
+  if (type.startsWith("attendance.")) {
+    return { colorClass: "text-success", bgClass: "bg-success", iconClass: "fas fa-user-check" };
+  }
   if (type.includes("failed") || type.includes("rejected")) {
     return { colorClass: "text-danger", bgClass: "bg-danger", iconClass: "fas fa-times-circle" };
   }

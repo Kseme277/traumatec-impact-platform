@@ -1,5 +1,6 @@
+import BackLink from "../../components/common/BackLink";
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
 import AdminBreadcrumb from "../../components/common/AdminBreadcrumb";
 import PageMeta from "../../components/common/PageMeta";
 import UtilisateurDetailCard from "../../features/admin/users/UtilisateurDetailCard";
@@ -71,9 +72,9 @@ export default function UtilisateurDetailPage() {
     return (
       <div className="py-5 text-center">
         <p className="text-muted">{t("users.notFound")}</p>
-        <Link to="/admin/utilisateurs" className="btn btn-default btn-sm">
+        <BackLink to="/admin/utilisateurs" className="btn btn-default btn-sm">
           {t("common.backToList")}
-        </Link>
+        </BackLink>
       </div>
     );
   }
