@@ -190,6 +190,26 @@ Un PC fixe n'a souvent pas de webcam (le navigateur répond alors « caméra int
 Les messages d'erreur de la caméra distinguent : aucune caméra, accès refusé (icône caméra de la barre d'adresse), caméra occupée
 par une autre application, connexion HTTP.
 
+### La caméra marche une fois puis disparaît (Linux)
+
+Symptôme : le scan démarre la première fois, puis « Aucune caméra détectée » ; `ls /dev/video*` ne montre rien. Le journal du noyau
+(`sudo dmesg | grep -i "usb 1-7"`) contient `USB disconnect` : la webcam USB interne (ici une Azurewave `13d3:56a2`) sort du bus après usage,
+typiquement à cause de la mise en veille automatique USB (`autosuspend`, 2 s par défaut). Ce n'est pas un défaut de l'application.
+
+Correctif (droits administrateur) :
+
+```bash
+# remettre la caméra tout de suite
+sudo modprobe -r uvcvideo && sudo modprobe uvcvideo
+# l'empêcher de se mettre en veille, de façon permanente
+echo 'ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="13d3", ATTR{idProduct}=="56a2", TEST=="power/control", ATTR{power/control}="on"' \
+  | sudo tee /etc/udev/rules.d/50-webcam-no-autosuspend.rules
+sudo udevadm control --reload && sudo udevadm trigger
+```
+
+Si ça persiste : ajouter `usbcore.autosuspend=-1` aux options du noyau (`/etc/default/grub`, puis `sudo update-grub`). Côté navigateur, fermer
+la page ou arrêter le scan libère bien la caméra ; un autre onglet ou une visioconférence qui l'utilise donne « Caméra déjà utilisée ».
+
 ## QR illisible : Micro QR (corrigé)
 
 Le QR du badge était un **Micro QR** (version M4, un seul repère) : `segno` le choisit seul pour un texte court. Presque aucun lecteur
