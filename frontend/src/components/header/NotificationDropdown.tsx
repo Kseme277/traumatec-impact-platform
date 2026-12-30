@@ -27,7 +27,7 @@ export default function NotificationDropdown() {
     ["notifications-dropdown"] as const,
     async (token) => {
       const [list, count] = await Promise.all([
-        fetchNotifications(token, false, 8),
+        fetchNotifications(token, true, 8),
         fetchUnreadCount(token),
       ]);
       return { items: list, unread: count.count };
@@ -38,7 +38,7 @@ export default function NotificationDropdown() {
   const items = data?.items ?? [];
   const unread = data?.unread ?? 0;
   const openLink = useCallback((link: string) => navigate(link), [navigate]);
-  const { permission, enable } = useDesktopNotifications(items, openLink);
+  const { permission, enable } = useDesktopNotifications(items, unread, openLink);
 
   const refresh = useCallback(async () => {
     await mutate();
@@ -86,7 +86,7 @@ export default function NotificationDropdown() {
   }
 
   return (
-    <li ref={ref} className="nav-item dropdown">
+    <li ref={ref} className="nav-item dropdown" data-tour="header-notifications">
       <button
         type="button"
         className="nav-link btn btn-link border-0"
@@ -94,8 +94,8 @@ export default function NotificationDropdown() {
         aria-expanded={isOpen}
         onClick={() => void handleToggle()}
       >
-        <i className="fas fa-envelope" />
-        {unread > 0 ? <span className="badge badge-warning navbar-badge">{unread}</span> : null}
+        <i className="fas fa-bell" />
+        {unread > 0 ? <span className="badge badge-danger navbar-badge tip-badge-blink">{unread > 99 ? "99+" : unread}</span> : null}
       </button>
 
       <div className={`dropdown-menu dropdown-menu-lg dropdown-menu-right tip-notif-menu ${isOpen ? "show" : ""}`}>

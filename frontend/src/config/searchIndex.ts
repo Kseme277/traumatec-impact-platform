@@ -30,6 +30,14 @@ export const SEARCH_ENTRIES: SearchEntry[] = [
     roles: ["administrateur"],
   },
   {
+    id: "documentation",
+    title: "Documentation",
+    subtitle: "Guide de l'application et visites guidées interactives",
+    path: "/documentation",
+    category: "Navigation",
+    keywords: ["documentation", "aide", "guide", "tutoriel", "visite guidée", "tour", "help", "manuel"],
+  },
+  {
     id: "notifications",
     title: "Notifications",
     subtitle: "Alertes fin de génération DocGen",
@@ -53,7 +61,7 @@ export const SEARCH_ENTRIES: SearchEntry[] = [
     path: "/evenements/nouveau",
     category: "Événements",
     keywords: ["créer", "ajouter", "event"],
-    roles: ["administrateur", "support_administratif"],
+    roles: ["administrateur"],
   },
   {
     id: "participants",

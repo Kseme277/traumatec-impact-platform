@@ -41,6 +41,22 @@ export default function ParticipantsListPage() {
   const [targetEvent, setTargetEvent] = useState("");
   const [importEvent, setImportEvent] = useState<string | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
+  // Vue cartes (style AdminLTE « Contacts ») par défaut ; le tableau reste disponible. Le choix est mémorisé.
+  const [view, setViewState] = useState<"cards" | "table">(() => {
+    try {
+      return localStorage.getItem("tip.participantsView") === "table" ? "table" : "cards";
+    } catch {
+      return "cards";
+    }
+  });
+  const setView = (v: "cards" | "table") => {
+    setViewState(v);
+    try {
+      localStorage.setItem("tip.participantsView", v);
+    } catch {
+      /* stockage indisponible */
+    }
+  };
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -162,6 +178,16 @@ export default function ParticipantsListPage() {
       <ParticipantsStatsStrip year={year} country={country} />
 
       <Card>
+        <div className="d-flex justify-content-end mb-2">
+          <div className="btn-group btn-group-sm" role="group" aria-label="view">
+            <button type="button" className={`btn ${view === "cards" ? "btn-tip" : "btn-default"}`} onClick={() => setView("cards")} title="Cartes">
+              <i className="fas fa-th-large" />
+            </button>
+            <button type="button" className={`btn ${view === "table" ? "btn-tip" : "btn-default"}`} onClick={() => setView("table")} title="Tableau">
+              <i className="fas fa-list" />
+            </button>
+          </div>
+        </div>
         <div className="form-row mb-3">
           <div className="col-md-6 col-lg-4 mb-2">
             <input
@@ -228,6 +254,8 @@ export default function ParticipantsListPage() {
           <p className="text-center text-muted py-4 mb-0">{t("pm.empty")}</p>
         ) : (
           <>
+            {view === "table" ? (
+              <>
             <div className="table-responsive">
               <table className="table table-hover">
                 <thead>
@@ -300,6 +328,85 @@ export default function ParticipantsListPage() {
                 </tbody>
               </table>
             </div>
+              </>
+            ) : (
+              <>
+            <div className="row">
+              {items.map((p) => (
+                <div className="col-12 col-md-6 col-xl-4 d-flex align-items-stretch mb-3" key={p.id}>
+                  <div className="tip-contact-card" onClick={() => navigate(`/participants/${p.id}`)}>
+                    <div className="tip-contact-head">
+                      <span className="text-muted">{[p.profession, p.role === "enseignant" ? t("registration.roleEnseignant") : null].filter(Boolean).join(" · ") || "\u00a0"}</span>
+                      {eventId ? (
+                        <input
+                          type="checkbox"
+                          aria-label={p.full_name}
+                          checked={checked.has(p.id)}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={() => toggleChecked(p.id)}
+                        />
+                      ) : null}
+                    </div>
+                    <div className="tip-contact-body">
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <h3 className="tip-contact-name">{p.full_name}</h3>
+                        <div className="mb-2">
+                          <RoleBadge role={p.role} /> <PaymentBadge status={p.payment_status} />
+                        </div>
+                        <ul className="tip-contact-meta">
+                          {p.institution ? (
+                            <li>
+                              <i className="fas fa-lg fa-building" />
+                              <span>{p.institution}</span>
+                            </li>
+                          ) : null}
+                          <li>
+                            <i className="fas fa-lg fa-calendar-alt" />
+                            <span>
+                              {p.event_title}
+                              <small className="d-block text-muted">
+                                {[formatEventDateRange({ start_date: p.event_start_date, end_date: p.event_end_date }), p.event_country].filter(Boolean).join(" · ")}
+                              </small>
+                            </span>
+                          </li>
+                          {p.phone ? (
+                            <li>
+                              <i className="fas fa-lg fa-phone" />
+                              <span>{p.phone}</span>
+                            </li>
+                          ) : null}
+                          {p.email ? (
+                            <li>
+                              <i className="fas fa-lg fa-envelope" />
+                              <span className="text-truncate">{p.email}</span>
+                            </li>
+                          ) : null}
+                        </ul>
+                      </div>
+                      <div className="tip-contact-photo">
+                        <ParticipantAvatar participantId={p.id} name={p.full_name} hasPhoto={Boolean(p.has_photo)} size={96} />
+                      </div>
+                    </div>
+                    <div className="tip-contact-foot">
+                      {p.email ? <BadgeSentIcon sentAt={p.badge_sent_at} localeTag={localeTag} /> : <span />}
+                      <div className="d-flex" style={{ gap: ".4rem" }}>
+                        {p.email ? (
+                          <a href={`mailto:${p.email}`} className="btn btn-sm bg-teal" onClick={(e) => e.stopPropagation()} title={p.email}>
+                            <i className="fas fa-envelope" />
+                          </a>
+                        ) : null}
+                        <Link to={`/participants/${p.id}`} className="btn btn-sm btn-primary" onClick={(e) => e.stopPropagation()}>
+                          <i className="fas fa-user mr-1" />
+                          {t("pm.viewProfile")}
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+              </>
+            )}
             <DataTablePagination
               page={page}
               totalPages={totalPages}

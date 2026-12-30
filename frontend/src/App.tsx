@@ -1,3 +1,4 @@
+import DocumentationPage from "./pages/DocumentationPage";
 import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from "react-router";
 import { lazy, Suspense } from "react";
 const NotFound = lazy(() => import("./pages/OtherPage/NotFound"));
@@ -7,6 +8,9 @@ import { ScrollToTop } from "./components/common/ScrollToTop";
 const Home = lazy(() => import("./pages/Dashboard/Home"));
 const EvenementsPage = lazy(() => import("./pages/EvenementsPage"));
 const EvenementDetailPage = lazy(() => import("./pages/EvenementDetailPage"));
+const IntegrationsPage = lazy(() => import("./pages/admin/IntegrationsPage"));
+const IntegrationDetailPage = lazy(() => import("./pages/admin/IntegrationDetailPage"));
+const ApiKeysPage = lazy(() => import("./pages/admin/ApiKeysPage"));
 const EvenementCreatePage = lazy(() => import("./pages/EvenementCreatePage"));
 const EvenementEditPage = lazy(() => import("./pages/EvenementEditPage"));
 const CertificatesPage = lazy(() => import("./pages/CertificatesPage"));
@@ -77,7 +81,6 @@ export default function App() {
             <Route path="/dashboard" element={<Home />} />
             <Route element={<ProtectedRoute requireAnyRole={["administrateur", "support_administratif"]} />}>
               <Route path="/evenements" element={<EvenementsPage />} />
-              <Route path="/evenements/nouveau" element={<EvenementCreatePage />} />
               <Route path="/evenements/:id" element={<EvenementDetailPage />} />
               <Route path="/evenements/:id/modifier" element={<EvenementEditPage />} />
               <Route path="/certificats" element={<CertificatesPage />} />
@@ -101,6 +104,8 @@ export default function App() {
 
             <Route path="/documents/edition/:kind/:id" element={<DocumentEditorPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/documentation" element={<DocumentationPage />} />
+            <Route path="/documentation/:moduleId" element={<DocumentationPage />} />
             <Route path="/utilisateurs" element={<UtilisateursRoutePage />} />
 
             <Route element={<ProtectedRoute requireAnyRole={["administrateur", "controle_procedure"]} />}>
@@ -118,6 +123,7 @@ export default function App() {
             <Route path="/profil" element={<UserProfiles />} />
 
             <Route element={<ProtectedRoute requireAdmin />}>
+              <Route path="/evenements/nouveau" element={<EvenementCreatePage />} />
               <Route path="/admin/utilisateurs" element={<UtilisateursListPage />} />
               <Route path="/admin/utilisateurs/nouveau" element={<UtilisateurCreatePage />} />
               <Route path="/admin/utilisateurs/:id" element={<UtilisateurDetailPage />} />
@@ -126,6 +132,9 @@ export default function App() {
               <Route path="/admin/referentiels/types-paquets/types/nouveau" element={<PackageTypeFormPage />} />
               <Route path="/admin/referentiels/types-paquets/types/:code/modifier" element={<PackageTypeFormPage />} />
               <Route path="/admin/audit" element={<AuditPage />} />
+              <Route path="/admin/integrations" element={<IntegrationsPage />} />
+              <Route path="/admin/integrations/:id" element={<IntegrationDetailPage />} />
+              <Route path="/admin/api-keys" element={<ApiKeysPage />} />
             </Route>
           </Route>
         </Route>

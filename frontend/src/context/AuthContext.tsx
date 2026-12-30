@@ -179,6 +179,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(
     async (options?: { redirectUrl?: string }) => {
+      // Déconnexion : aucun écran de chargement. On masque l'application avant de vider la session (sinon un spinner
+      // apparaît le temps de la redirection) et on demande à index.html de ne pas afficher son écran de démarrage.
+      try {
+        sessionStorage.setItem("tip.loggedOut", "1");
+      } catch {
+        /* stockage indisponible */
+      }
+      document.getElementById("root")?.style.setProperty("visibility", "hidden");
       applySession(null);
       window.google?.accounts.id.disableAutoSelect();
       window.location.replace(options?.redirectUrl ?? "/");

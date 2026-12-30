@@ -469,6 +469,7 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
         </div>
       </div>
 
+      <div data-tour="att-qr">
       <Card title={t("attendance.mobileOpen")}>
         <div className="d-flex flex-wrap align-items-center" style={{ gap: 16 }}>
           <div style={{ background: "#fff", padding: 8, lineHeight: 0 }}>
@@ -509,7 +510,9 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
           </div>
         </div>
       </Card>
+      </div>
 
+      <div data-tour="att-scan">
       <Card title={t("attendance.scanTitle")}>
         <p className="text-muted small">{t("attendance.scanHowTo")}</p>
         <div className="form-row align-items-end">
@@ -646,7 +649,9 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
           </div>
         ) : null}
       </Card>
+      </div>
 
+      <div data-tour="att-recent">
       <Card title={t("attendance.recentScans")}>
         {recent.length === 0 ? (
           <p className="text-muted mb-0">{t("attendance.noScansYet")}</p>
@@ -665,7 +670,9 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
           </ul>
         )}
       </Card>
+      </div>
 
+      <div data-tour="att-list">
       <Card title={t("attendance.listTitle")} noPadding={items.length > 0}>
         {isLoading && items.length === 0 ? (
           <div className="py-3 text-muted">
@@ -725,6 +732,7 @@ export default function EventAttendancePage({ mobile = false }: { mobile?: boole
           </div>
         )}
       </Card>
+      </div>
     </>
   );
 }

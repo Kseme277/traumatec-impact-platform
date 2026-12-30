@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useSidebar } from "../../context/SidebarContext";
 import { useTutorial } from "../../context/TutorialContext";
+import { getTour } from "../../config/tutorialSteps";
 import { useTranslation } from "../../i18n/useTranslation";
 
 interface SpotlightRect {
@@ -16,28 +17,36 @@ const PADDING = 8;
 export default function AppTutorial() {
   const { isActive, currentStep, stepIndex, steps, nextStep, prevStep, stopTutorial } = useTutorial();
   const { isCollapsed, isMobileOpen, toggleSidebar } = useSidebar();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const { tourId } = useTutorial();
+  const retryRef = useRef<number | undefined>(undefined);
   const [rect, setRect] = useState<SpotlightRect | null>(null);
 
-  const updateRect = useCallback(() => {
-    if (!isActive || !currentStep?.target || currentStep.center) {
-      setRect(null);
-      return;
-    }
-    const element = document.querySelector(`[data-tour="${currentStep.target}"]`);
-    if (!element) {
-      setRect(null);
-      return;
-    }
-    const box = element.getBoundingClientRect();
-    setRect({
-      top: box.top - PADDING,
-      left: box.left - PADDING,
-      width: box.width + PADDING * 2,
-      height: box.height + PADDING * 2,
-    });
-    element.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [currentStep, isActive]);
+  const updateRect = useCallback(
+    (attempt = 0) => {
+      window.clearTimeout(retryRef.current);
+      if (!isActive || !currentStep?.target || currentStep.center) {
+        setRect(null);
+        return;
+      }
+      const element = document.querySelector(`[data-tour="${currentStep.target}"]`);
+      if (!element) {
+        // La page vient peut-être de s'ouvrir (données en cours de chargement) : on réessaie pendant ~4 s.
+        setRect(null);
+        if (attempt < 20) retryRef.current = window.setTimeout(() => updateRect(attempt + 1), 200);
+        return;
+      }
+      const box = element.getBoundingClientRect();
+      setRect({
+        top: box.top - PADDING,
+        left: box.left - PADDING,
+        width: box.width + PADDING * 2,
+        height: box.height + PADDING * 2,
+      });
+      if (attempt === 0 || attempt > 0) element.scrollIntoView({ block: "center", behavior: "smooth" });
+    },
+    [currentStep, isActive],
+  );
 
   useEffect(() => {
     if (!isActive) return;
@@ -64,13 +73,15 @@ export default function AppTutorial() {
 
   useEffect(() => {
     if (!isActive) return;
-    const timer = window.setTimeout(updateRect, 280);
-    window.addEventListener("resize", updateRect);
-    window.addEventListener("scroll", updateRect, true);
+    const timer = window.setTimeout(() => updateRect(0), 280);
+    const onMove = () => updateRect(99);
+    window.addEventListener("resize", onMove);
+    window.addEventListener("scroll", onMove, true);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("resize", updateRect);
-      window.removeEventListener("scroll", updateRect, true);
+      window.clearTimeout(retryRef.current);
+      window.removeEventListener("resize", onMove);
+      window.removeEventListener("scroll", onMove, true);
     };
   }, [isActive, currentStep, updateRect]);
 
@@ -78,8 +89,11 @@ export default function AppTutorial() {
 
   const isLast = stepIndex >= steps.length - 1;
   const isFirst = stepIndex === 0;
-  const title = t(currentStep.titleKey);
-  const body = t(currentStep.bodyKey);
+  const lang = locale === "en" ? "en" : "fr";
+  const title = currentStep.title?.[lang] ?? t(currentStep.titleKey ?? "");
+  const body = currentStep.body?.[lang] ?? t(currentStep.bodyKey ?? "");
+  const tour = getTour(tourId);
+  const tourLabel = tour ? tour.title[lang] : null;
   const stepLabel = t("tutorial.stepOf")
     .replace("{current}", String(stepIndex + 1))
     .replace("{total}", String(steps.length));
@@ -105,12 +119,18 @@ export default function AppTutorial() {
       };
 
   const tooltip = (
-    <div className="popover bs-popover-bottom show" style={{ ...popoverStyle, display: "block" }}>
+    <div className="popover bs-popover-bottom show" style={{ ...popoverStyle, display: "block", transition: "top .3s ease, left .3s ease" }}>
       <h3 className="popover-header">
-        <small className="d-block text-uppercase text-muted">{stepLabel}</small>
+        <small className="d-block text-uppercase text-muted">
+          {tourLabel ? `${tourLabel} · ` : ""}
+          {stepLabel}
+        </small>
         {title}
       </h3>
       <div className="popover-body">
+        <div className="progress mb-2" style={{ height: 4 }}>
+          <div className="progress-bar" style={{ width: `${Math.round(((stepIndex + 1) / steps.length) * 100)}%`, background: "#487a91" }} />
+        </div>
         <p>{body}</p>
         <div className="d-flex align-items-center justify-content-between">
           <button type="button" onClick={stopTutorial} className="btn btn-link btn-sm text-muted p-0">

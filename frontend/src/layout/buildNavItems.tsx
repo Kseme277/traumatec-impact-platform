@@ -18,7 +18,7 @@ export function buildNavItemDefs(t: (key: string) => string): NavItemDef[] {
       roles: ["administrateur", "support_administratif"],
       subItems: [
         { name: t("nav.allEvents"), path: "/evenements", roles: ["administrateur", "support_administratif"] },
-        { name: t("nav.createEvent"), path: "/evenements/nouveau", roles: ["administrateur", "support_administratif"] },
+        { name: t("nav.createEvent"), path: "/evenements/nouveau", roles: ["administrateur"] },
       ],
     },
     {
@@ -63,6 +63,7 @@ export function buildNavItemDefs(t: (key: string) => string): NavItemDef[] {
     },
     {
       id: "workflow-controle",
+      tourId: "nav-workflow-controle",
       icon: <i className="nav-icon fas fa-clipboard-check" />,
       name: t("nav.workflowControle"),
       roles: ["administrateur", "controle_procedure"],
@@ -73,6 +74,7 @@ export function buildNavItemDefs(t: (key: string) => string): NavItemDef[] {
     },
     {
       id: "workflow-validation",
+      tourId: "nav-workflow-validation",
       icon: <i className="nav-icon fas fa-check-double" />,
       name: t("nav.workflowValidation"),
       roles: ["administrateur", "validateur"],
@@ -101,10 +103,10 @@ export function buildNavItemDefs(t: (key: string) => string): NavItemDef[] {
       id: "docs",
       icon: <i className="nav-icon fas fa-book" />,
       name: t("nav.docs"),
+      path: "/documentation",
       tourId: "nav-docs",
       roles: [],
       alwaysVisible: true,
-      docs: true,
     },
     {
       id: "admin",
@@ -116,6 +118,8 @@ export function buildNavItemDefs(t: (key: string) => string): NavItemDef[] {
         { name: t("nav.users"), path: "/admin/utilisateurs", roles: ["administrateur"] },
         { name: t("nav.packageCatalog"), path: "/admin/referentiels/types-paquets", roles: ["administrateur"] },
         { name: t("nav.audit"), path: "/admin/audit", roles: ["administrateur"] },
+        { name: t("nav.integrations"), path: "/admin/integrations", roles: ["administrateur"] },
+        { name: t("nav.apiKeys"), path: "/admin/api-keys", roles: ["administrateur"] },
       ],
     },
   ];

@@ -15,6 +15,7 @@ import { formatDateRangeFr } from "../features/events/eventDates";
 import EventRegistrationCard from "../features/events/EventRegistrationCard";
 import EventKanban from "../features/events/EventKanban";
 import EventProgramme from "../features/events/EventProgramme";
+import EventActivitiesPanel from "../features/events/EventActivitiesPanel";
 import EventStatsPanel from "../features/events/EventStatsPanel";
 import { EventCertificatesPanel, EventPeoplePanel } from "../features/events/EventPeoplePanel";
 import type { EventTask } from "../api/eventTasks";
@@ -57,12 +58,12 @@ export default function EvenementDetailPage() {
   const navigate = useNavigate();
   const { getToken } = useAuth();
   const { isAdmin } = useTipAuth();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { close, remove, update } = useEvents();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchParams] = useSearchParams();
-  const [tab, setTab] = useState<"info" | "participants" | "tasks" | "programme" | "stats" | "badges" | "documents" | "certificates">(
-    searchParams.get("tab") === "tasks" ? "tasks" : (["stats", "badges", "participants", "certificates"] as const).find((k) => k === searchParams.get("tab")) ?? "info",
+  const [tab, setTab] = useState<"info" | "participants" | "tasks" | "programme" | "stats" | "activities" | "badges" | "documents" | "certificates">(
+    searchParams.get("tab") === "tasks" ? "tasks" : (["stats", "activities", "badges", "participants", "certificates"] as const).find((k) => k === searchParams.get("tab")) ?? "info",
   );
   const [taskStats, setTaskStats] = useState<{ done: number; total: number } | null>(null);
   const onTasksChange = (tasks: EventTask[]) =>
@@ -203,12 +204,13 @@ export default function EvenementDetailPage() {
             ["tasks", taskStats && taskStats.total > 0 ? `Tâches (${taskStats.done}/${taskStats.total})` : "Tâches"],
             ["programme", t("programme.tab")],
             ["stats", t("attendance.statsTab")],
+            ["activities", locale === "en" ? "Online activities" : "Activités en ligne"],
             ["badges", t("badges.pageTitle")],
             ["documents", t("nav.documents")],
             ["certificates", t("nav.certificates")],
           ] as const
         ).map(([key, label]) => (
-          <li className="nav-item" key={key}>
+          <li className="nav-item" key={key} data-tour={`event-tab-${key}`}>
             <button type="button" className={`nav-link ${tab === key ? "active" : ""}`} onClick={() => setTab(key)}>
               {label}
             </button>
@@ -308,6 +310,8 @@ export default function EvenementDetailPage() {
       )}
 
       {tab === "participants" && <EventPeoplePanel eventId={event.id} view="participants" />}
+
+      {tab === "activities" && <EventActivitiesPanel eventId={event.id} />}
 
       {tab === "badges" && <EventPeoplePanel eventId={event.id} view="badges" />}
 
