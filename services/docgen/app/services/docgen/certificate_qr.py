@@ -28,7 +28,7 @@ def qr_png_bytes(url: str) -> bytes:
     import segno
 
     buf = BytesIO()
-    segno.make(url, error="m", micro=False).save(buf, kind="png", scale=8, border=1)
+    segno.make(url, error="m", micro=False).save(buf, kind="png", scale=8, border=3)
     return buf.getvalue()
 
 

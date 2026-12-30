@@ -18,7 +18,7 @@ Aucun fichier séparé n'est ajouté au ZIP.
 
 Tous les modèles contiennent aussi, hors tableaux, des placeholders `{{Nom de l'événement}}`, `{{Date…}}`, `{{Ville}}`, `{{Pays}}`,
 `{{Nom du responsable}}`, `{{Nom de l'Ens. N}}` et des zones surlignées (lieu, date) : ils restent traités par le moteur existant
-(`programme_doc_replace.py` pour les `.doc`, remplacement docx pour les autres).
+(remplacement docx ; `programme_doc_replace.py` ne reste que pour d'anciens `.doc`).
 
 ## Conversion des anciens `.doc`
 
@@ -31,6 +31,22 @@ soffice --headless --convert-to docx "02_Modèle_Programme_PBO.doc"
 Les `.docx` remplacent les `.doc` dans `Packages/<TYPE>/` et `package-zips/<TYPE>.zip`, et le modèle actif en base / MinIO a été
 mis à jour (nom, chemin, champs de remplacement). `soffice` n'est pas dans les conteneurs : un nouveau paquet contenant un
 programme `.doc` doit être converti **avant** l'import du ZIP.
+
+### Sources dans `Template/` (décembre 2026)
+
+Les sources officielles `Template/Paquet_Sem/*/02_*` sont désormais aussi en **`.docx`** (les `.doc` ont été retirés de git) :
+`scripts/sync_template_to_packages.py` recopie `Template/` vers `Packages/` et réintroduisait sinon les `.doc`.
+
+Pourquoi : le remplissage binaire d'un `.doc` (`programme_doc_replace.py`) doit garder la même longueur de texte. Un titre long
+déplaçait le caractère `\x01` qui ancre le logo (logo perdu), tronquait le titre et mélangeait les polices. Le `.docx` remplace le
+texte proprement : logo conservé, titre complet, mise en forme intacte.
+
+**Test de non-régression** : `python scripts/test_programme_cover.py` génère les trois programmes séminaire et vérifie que
+les images (logo) sont conservées, que le titre complet est présent et qu'aucun `{{…}}` ne reste (hors bloc enseignants).
+Il demande les dépendances du service docgen (`python-docx`, `docxtpl`, `docxcompose`).
+
+Après changement de modèle, **régénérer le paquet** (les paquets déjà générés restent en `.doc`) et, si le catalogue garde ses
+propres copies, réimporter les paquets.
 
 ## Algorithme de remplissage (`services/docgen/app/services/docgen/programme_table_fill.py`)
 

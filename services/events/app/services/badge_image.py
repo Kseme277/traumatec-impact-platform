@@ -258,7 +258,8 @@ def qr_png(code: str, px: int = 400) -> bytes:
     import segno
 
     buf = io.BytesIO()
-    segno.make(code or "-", error="q").save(buf, kind="png", scale=10, border=2, dark=NAVY, light=(255, 255, 255))
+    # micro=False : sans cela segno choisit un Micro QR (M4) pour un code court, illisible par les scanners courants.
+    segno.make(code or "-", error="q", micro=False).save(buf, kind="png", scale=10, border=4, dark=NAVY, light=(255, 255, 255))
     img = Image.open(io.BytesIO(buf.getvalue())).convert("RGB").resize((px, px), Image.NEAREST)
     out = io.BytesIO()
     img.save(out, format="PNG", optimize=True)

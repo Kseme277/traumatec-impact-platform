@@ -8,6 +8,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+_STATIC_ORG_MARKERS = ("Clavadelerstrasse", "Organisation du séminaire", "Organisation du cours", "Davos")
 _AO_MARKERS = ("AO Alliance", "AOA—", "AOA-", "Cours AOA", "Séminaire AO", "Séminaire AOA")
 
 _LEGACY_SEMINAR_TITLES = (
@@ -923,16 +924,19 @@ def _build_nom_event_expandable_region(old_region: str, title: str) -> str | Non
     title = _normalize_for_doc_text(title.strip())
     max_len = len(old_region)
     x01_idx = old_region.find("\x01")
-    if x01_idx != _NOM_EVENT_X01_INDEX or max_len < _NOM_EVENT_TAIL_START + 8:
-        suffix = _nom_event_control_suffix(old_region.split("\x00", 1)[0])
-        if not suffix:
-            suffix = "\r\r\r\r\r\r\r\r\r\r\r\x01\r\r\r\r"
-        if len(title) + len(suffix) > max_len:
-            title = _truncate_at_word(title, max(8, max_len - len(suffix)))
-        content = (title + suffix)[:max_len]
-        if len(content) < max_len:
-            content = content + "\x00" * (max_len - len(content))
+    if x01_idx > 0 and (x01_idx != _NOM_EVENT_X01_INDEX or max_len < _NOM_EVENT_TAIL_START + 8):
+        # Le \x01 est l'ancre du logo (position de caractère fixe dans le .doc) : il doit rester
+        # exactement au même index, sinon le logo et les zones de texte se désalignent.
+        before = old_region[:x01_idx]
+        after = old_region[x01_idx:]
+        keep_cr = 1 if before.endswith("\r") else 0
+        budget = max(8, x01_idx - keep_cr)
+        shown = title if len(title) <= budget else _truncate_at_word(title, budget)
+        head = (shown + "\r" * (x01_idx - len(shown)))[:x01_idx]
+        content = head + after
         return content if len(content) == max_len else None
+    if x01_idx != _NOM_EVENT_X01_INDEX or max_len < _NOM_EVENT_TAIL_START + 8:
+        return None
 
     head_budget = _NOM_EVENT_X01_INDEX
     tail_budget = max_len - _NOM_EVENT_TAIL_START
@@ -1691,6 +1695,8 @@ def _build_safe_pairs(
                 safe.append((old, new, limits.get(old)))
             continue
         if any(old.startswith(prefix) for prefix in _STATIC_PREFIXES):
+            continue
+        if any(marker in old for marker in _STATIC_ORG_MARKERS):
             continue
         if old.strip() in {"Prénom Nom", "Prénom/ Nom", "Prénom/Nom"}:
             continue
