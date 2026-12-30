@@ -19,6 +19,13 @@ class Settings(BaseServiceSettings):
     smtp_from_email: str = "noreply@traumatec.org"
     smtp_from_name: str = "Processing Support Platform"
 
+    # Intégrations externes (facultatives) : sans valeur, le fournisseur apparaît « non configuré » et le suivi reste manuel.
+    moodle_url: str = ""
+    moodle_token: str = ""
+    surveymonkey_token: str = ""
+    # Secret de chiffrement des identifiants saisis dans l'interface (défaut : SESSION_JWT_SECRET)
+    integrations_encryption_key: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

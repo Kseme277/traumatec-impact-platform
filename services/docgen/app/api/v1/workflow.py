@@ -136,6 +136,7 @@ async def get_workflow(
 
     job = await wf._get_job_row(db, job_id)
     assert_event_access(user, job.get("organizer_responsible_user_id"))
+    wf.assert_job_role_scope(user, job)
     state = await wf.get_workflow_state(db, job_id)
     return WorkflowStateResponse(**state)
 

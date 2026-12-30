@@ -17,14 +17,25 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from contextvars import ContextVar
+
 from fastapi.responses import Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from tip_common.event_scope import scopes_events_to_organizer
 from tip_common.security import AuthenticatedUser, require_support_or_admin
 
-router = APIRouter()
+_SCOPE: ContextVar[int | None] = ContextVar("participants_scope", default=None)
+
+
+async def _set_scope(user: AuthenticatedUser = Depends(require_support_or_admin)) -> None:
+    """Support : les analyses ne portent que sur les événements dont il est responsable (voir _ALL_ROWS)."""
+    _SCOPE.set(user.id if scopes_events_to_organizer(user) else None)
+
+
+router = APIRouter(dependencies=[Depends(_set_scope)])
 
 ROLES = {"participant", "enseignant", "responsable"}
 EXPORT_LIMIT = 50000
@@ -54,6 +65,7 @@ all_rows AS (
               AND lower(c.full_name) = lower(p.full_name)) AS certified
   FROM events.participants p
   JOIN events.events e ON e.id = p.event_id
+  WHERE (CAST(:organizer_scope AS integer) IS NULL OR e.organizer_responsible_user_id = CAST(:organizer_scope AS integer))
 )"""
 
 
@@ -121,7 +133,7 @@ def _cte(f: Filters) -> tuple[str, dict[str, Any]]:
 
 
 async def _rows(db: AsyncSession, sql: str, params: dict[str, Any]) -> list[dict[str, Any]]:
-    res = await db.execute(text(sql), params)
+    res = await db.execute(text(sql), {**params, "organizer_scope": _SCOPE.get()})
     return [dict(r) for r in res.mappings().all()]
 
 

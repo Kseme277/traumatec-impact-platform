@@ -9,6 +9,7 @@ from sqlalchemy import extract, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.api.scope_guard import event_scope_guard
 from app.core.database import get_db
 from app.models.event import Event
 from app.models.participant import Attendance, Participant
@@ -33,13 +34,14 @@ from app.services.teacher_sync import sync_teacher_from_import_row
 from tip_common.audit import record_audit_event
 from tip_common.participant_identity import dedupe_participant_records, participant_identity_key
 from tip_common.redis_cache import invalidate_prefix
+from tip_common.event_scope import scopes_events_to_organizer
 from tip_common.security import AuthenticatedUser, require_support_or_admin
 from tip_common.storage import get_object_storage
 from tip_common.upload_validation import read_upload_bounded, read_validated_excel
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(event_scope_guard)])
 
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
@@ -67,11 +69,13 @@ async def search_participants(
     payment_status: str | None = Query(None, pattern="^(not_required|pending|paid)$"),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=MAX_PAGE_SIZE),
-    _: AuthenticatedUser = Depends(require_support_or_admin),
+    user: AuthenticatedUser = Depends(require_support_or_admin),
     db: AsyncSession = Depends(get_db),
 ) -> ParticipantSearchResponse:
     """Recherche globale paginée (déclarée avant /{participant_id})."""
     filters = []
+    if scopes_events_to_organizer(user):  # support : uniquement les événements dont il est responsable
+        filters.append(Event.organizer_responsible_user_id == user.id)
     if q and q.strip():
         pattern = f"%{q.strip().lower()}%"
         filters.append(

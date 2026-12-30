@@ -253,6 +253,70 @@ CREATE TABLE IF NOT EXISTS events.event_tasks (
     CREATE INDEX IF NOT EXISTS idx_events_attendance_event_day
         ON events.attendance(event_id, day);
     """,
+    """
+    CREATE TABLE IF NOT EXISTS events.event_integrations (
+        id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        event_id    UUID NOT NULL REFERENCES events.events(id) ON DELETE CASCADE,
+        provider    VARCHAR(24) NOT NULL CHECK (provider IN ('moodle', 'surveymonkey')),
+        external_id VARCHAR(128),
+        url         VARCHAR(512),
+        title       VARCHAR(255),
+        created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CONSTRAINT uq_events_event_integrations UNIQUE (event_id, provider)
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS events.activity_participation (
+        id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        event_id        UUID NOT NULL REFERENCES events.events(id) ON DELETE CASCADE,
+        participant_id  UUID NOT NULL REFERENCES events.participants(id) ON DELETE CASCADE,
+        provider        VARCHAR(24) NOT NULL CHECK (provider IN ('moodle', 'surveymonkey')),
+        status          VARCHAR(16) NOT NULL DEFAULT 'invited' CHECK (status IN ('invited', 'started', 'completed')),
+        score           NUMERIC(6, 2),
+        invited_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+        started_at      TIMESTAMPTZ,
+        completed_at    TIMESTAMPTZ,
+        updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CONSTRAINT uq_events_activity_participation UNIQUE (participant_id, provider)
+    );
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS idx_events_activity_participation_event
+        ON events.activity_participation(event_id, provider);
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS events.integration_settings (
+        provider    VARCHAR(24) PRIMARY KEY,
+        enabled     BOOLEAN NOT NULL DEFAULT TRUE,
+        updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_by  INTEGER
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS events.integration_credentials (
+        provider    VARCHAR(24) NOT NULL,
+        name        VARCHAR(48) NOT NULL,
+        value_enc   TEXT NOT NULL,
+        updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_by  INTEGER,
+        PRIMARY KEY (provider, name)
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS events.api_keys (
+        id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        name          VARCHAR(120) NOT NULL,
+        key_prefix    VARCHAR(16) NOT NULL,
+        key_last4     VARCHAR(4) NOT NULL,
+        key_hash      CHAR(64) NOT NULL UNIQUE,
+        scopes        TEXT[] NOT NULL DEFAULT ARRAY['participation:write'],
+        enabled       BOOLEAN NOT NULL DEFAULT TRUE,
+        created_by    INTEGER,
+        created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+        last_used_at  TIMESTAMPTZ
+    );
+    """,
 )
 
 

@@ -84,6 +84,18 @@ def _actor_name(user) -> str:
     return f"{user.prenom} {user.nom}".strip()
 
 
+def assert_job_role_scope(user, job: dict[str, Any]) -> None:
+    """Contrôleur et validateur n'accèdent qu'aux paquets qui leur sont assignés (le support suit son périmètre d'événements)."""
+    roles = set(user.roles)
+    if getattr(user, "is_admin", False) or "support_administratif" in roles:
+        return
+    if "controle_procedure" in roles and job.get("assigned_reviewer_id") == user.id:
+        return
+    if "validateur" in roles and job.get("assigned_validator_id") in (None, user.id):
+        return
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Ce paquet ne vous est pas assigné.")
+
+
 def assert_package_editable(job: dict[str, Any], user) -> None:
     assert_event_access(user, job.get("organizer_responsible_user_id"))
     if not can_submit_packages(list(user.roles)) and not getattr(user, "is_admin", False):
@@ -832,7 +844,19 @@ async def list_workflow_queue(
         statuses = tuple(WORKFLOW_STATUSES)
 
     scope_sql, scope_params = _support_scope_sql(role_filter, user_id)
-    if role_filter == "validateur" and queue_scope != "delivery":
+    if role_filter == "controle":
+        # Le contrôleur ne voit que les paquets qui lui sont assignés (l'administrateur voit tout).
+        scope_sql += """
+              AND (
+                j.assigned_reviewer_id = :reviewer_uid
+                OR EXISTS (
+                  SELECT 1 FROM identity.user_roles ur
+                  WHERE ur.user_id = :reviewer_uid AND ur.role = 'administrateur'
+                )
+              )
+        """
+        scope_params["reviewer_uid"] = user_id
+    if role_filter == "validateur":
         scope_sql += """
               AND (
                 j.assigned_validator_id IS NULL

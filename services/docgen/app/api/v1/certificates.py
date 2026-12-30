@@ -4,6 +4,7 @@ from collections import defaultdict, deque
 from uuid import UUID, uuid4
 
 from botocore.exceptions import ClientError
+from app.api.scope_guard import event_scope_guard
 from tip_common.http_security import rate_limit
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response
@@ -127,7 +128,7 @@ async def _get_generation_row(db: AsyncSession, generation_id: UUID) -> dict | N
     return dict(row) if row else None
 
 
-@router.get("/events/{event_id}/generations", response_model=CertificateGenerationListResponse)
+@router.get("/events/{event_id}/generations", response_model=CertificateGenerationListResponse, dependencies=[Depends(event_scope_guard)])
 async def list_certificate_generations(
     event_id: UUID,
     _: AuthenticatedUser = Depends(require_support_or_admin),
@@ -156,7 +157,7 @@ async def list_certificate_generations(
     )
 
 
-@router.get("/events/{event_id}/title-suggestion", response_model=CertificateTitleSuggestionResponse)
+@router.get("/events/{event_id}/title-suggestion", response_model=CertificateTitleSuggestionResponse, dependencies=[Depends(event_scope_guard)])
 async def suggest_certificate_title(
     event_id: UUID,
     refresh: bool = Query(False, description="Reformater le titre Excel avec l'IA"),
@@ -214,7 +215,7 @@ async def suggest_certificate_title(
     )
 
 
-@router.post("/events/{event_id}/generate", response_model=CertificateGenerationResponse)
+@router.post("/events/{event_id}/generate", response_model=CertificateGenerationResponse, dependencies=[Depends(event_scope_guard)])
 async def generate_event_certificates(
     event_id: UUID,
     payload: CertificateGenerateRequest,
@@ -398,7 +399,7 @@ class IssuedCertificateItem(BaseModel):
     revoked: bool = False
 
 
-@router.get("/events/{event_id}/issued")
+@router.get("/events/{event_id}/issued", dependencies=[Depends(event_scope_guard)])
 async def list_event_certificates(
     event_id: UUID,
     db: AsyncSession = Depends(get_db),
@@ -603,7 +604,7 @@ async def verify_certificate(code: str, db: AsyncSession = Depends(get_db)) -> C
     )
 
 
-@router.get("/generations/{generation_id}/download")
+@router.get("/generations/{generation_id}/download", dependencies=[Depends(event_scope_guard)])
 async def download_certificate_generation(
     generation_id: UUID,
     _: AuthenticatedUser = Depends(require_support_or_admin),
@@ -629,7 +630,7 @@ async def download_certificate_generation(
     )
 
 
-@router.get("/generations/{generation_id}/editor-config", response_model=CertificateEditorConfigResponse)
+@router.get("/generations/{generation_id}/editor-config", response_model=CertificateEditorConfigResponse, dependencies=[Depends(event_scope_guard)])
 async def certificate_editor_config(
     generation_id: UUID,
     member: str | None = Query(default=None, description="Certificat précis du lot (nom du .docx dans le ZIP)"),
@@ -693,7 +694,7 @@ async def certificate_onlyoffice_file(
     )
 
 
-@router.get("/generations/{generation_id}/members")
+@router.get("/generations/{generation_id}/members", dependencies=[Depends(event_scope_guard)])
 async def certificate_members(
     generation_id: UUID,
     _: AuthenticatedUser = Depends(get_current_user),

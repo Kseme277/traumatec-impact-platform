@@ -17,6 +17,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.scope_guard import event_scope_guard
 from app.core.database import get_db
 from app.models.event import Event
 from app.models.participant import Attendance, Participant
@@ -58,7 +59,7 @@ from tip_common.upload_validation import read_upload_bounded
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(event_scope_guard)])
 
 MAX_BLOCK_FILE_BYTES = 10 * 1024 * 1024
 MAX_EVENT_DAYS = 366

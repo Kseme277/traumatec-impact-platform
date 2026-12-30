@@ -667,7 +667,7 @@ async def dashboard_stats(
 @router.post("/", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
 async def create_event(
     payload: EventCreate,
-    user: AuthenticatedUser = Depends(require_support_or_admin),
+    user: AuthenticatedUser = Depends(require_admin),  # la création d'un événement est réservée aux administrateurs
     db: AsyncSession = Depends(get_db),
 ) -> Event:
     data = payload.model_dump()
